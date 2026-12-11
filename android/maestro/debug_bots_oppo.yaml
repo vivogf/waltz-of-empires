@@ -1,0 +1,27 @@
+# OPPO variant of debug_bots.yaml. ColorOS denies `pm clear` from the adb shell
+# (SecurityException: CLEAR_APP_USER_DATA), so Maestro's clearState fails there.
+# The debug screen keeps no persisted state, so stopping the app is enough.
+# The timeout is 10 min, the limit VAL-APP-014 allows on the slower phone.
+# The phone runs in Russian, so texts match both the en and ru strings.
+appId: com.waltzofempires
+---
+- launchApp:
+    stopApp: true
+- assertVisible:
+    id: "home-title"
+- tapOn:
+    id: "btn:debug-bots"
+- assertVisible:
+    id: "debug-status"
+    text: "idle|ожидание"
+- tapOn:
+    id: "btn:debug-run"
+- extendedWaitUntil:
+    visible:
+      id: "debug-status"
+      text: "done 1905"
+    timeout: 600000
+- assertVisible:
+    id: "phase-label"
+    text: "Fall 1905 Adjustment|Осень 1905 Строительство"
+- takeScreenshot: debug_bots_done_oppo

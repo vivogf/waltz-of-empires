@@ -1,0 +1,134 @@
+# VAL-CROSS-024: select, frame, confirm, Show and finish the turn (Ready confirmation, architecture §13).
+# English app locale, debug build, emulator-5582 under its lock. New game classical, France, normal;
+# Paris → Burgundy; Ready asks (2 units hold); Show lists Marseilles and Brest first; Marseilles
+# entered from its row, Brest from the map; Ready starts at once; Fall 1901: Ready asks (3 units), back cancels, End turn anyway.
+appId: com.waltzofempires
+---
+- launchApp:
+    stopApp: true
+    arguments:
+      seed: 1
+- tapOn:
+    id: "btn:new-game"
+- tapOn:
+    id: "variant:classical"
+- tapOn:
+    id: "power:France"
+- tapOn:
+    id: "level:normal"
+- tapOn:
+    id: "btn:start"
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+      text: "Spring 1901 Movement"
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: cross-024-00-default
+- tapOn:
+    id: "unit:par"
+- waitForAnimationToEnd
+- takeScreenshot: cross-024-01-framed
+- tapOn:
+    id: "order-type:Move"
+- tapOn:
+    id: "target:bur"
+- tapOn:
+    id: "btn:ready"
+- assertVisible:
+    id: "ready-confirm"
+- assertVisible:
+    id: "ready-confirm-text"
+    text: "2 units have no orders — they will hold"
+- assertVisible:
+    id: "btn:ready-show"
+- assertVisible:
+    id: "btn:ready-confirm"
+- takeScreenshot: cross-024-02-card
+- tapOn:
+    id: "btn:ready-show"
+- assertNotVisible:
+    id: "ready-confirm"
+- assertVisible:
+    id: "sheet:orders"
+- assertVisible:
+    id: "order-missing:mar"
+- assertVisible:
+    id: "order-missing:bre"
+- assertVisible:
+    id: "phase-label"
+    text: "Spring 1901 Movement"
+- takeScreenshot: cross-024-03-show
+# A missing row closes the sheet and selects its unit on the map.
+- tapOn:
+    id: "order-missing:mar"
+- tapOn:
+    id: "order-type:Move"
+- tapOn:
+    id: "target:spa"
+- waitForAnimationToEnd
+- takeScreenshot: cross-024-04-mar
+# Brest from the map: outside the Show path the sheet lists missing rows after the orders again.
+- tapOn:
+    id: "unit:bre"
+- tapOn:
+    id: "order-type:Move"
+- tapOn:
+    id: "target:mid"
+- waitForAnimationToEnd
+- takeScreenshot: cross-024-05-bre
+- tapOn:
+    id: "btn:ready"
+    retryTapIfNoChange: false
+- assertNotVisible:
+    id: "ready-confirm"
+- runFlow:
+    file: ../release/skip_anim.yaml
+- runFlow:
+    file: ../helpers/results_next.yaml
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+      text: "Fall 1901 Movement"
+    timeout: 120000
+- runFlow:
+    file: ../release/skip_anim.yaml
+- extendedWaitUntil:
+    visible:
+      id: "btn:ready"
+      enabled: true
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: cross-024-06-fall
+- tapOn:
+    id: "btn:ready"
+- assertVisible:
+    id: "ready-confirm-text"
+    text: "3 units have no orders — they will hold"
+- takeScreenshot: cross-024-07-card-fall
+- back
+- assertNotVisible:
+    id: "ready-confirm"
+- assertVisible:
+    id: "phase-label"
+    text: "Fall 1901 Movement"
+- tapOn:
+    id: "btn:ready"
+- tapOn:
+    id: "btn:ready-confirm"
+- runFlow:
+    file: ../release/skip_anim.yaml
+- runFlow:
+    file: ../helpers/results_next.yaml
+- extendedWaitUntil:
+    notVisible:
+      id: "phase-label"
+      text: "Fall 1901 Movement"
+    timeout: 120000
+- runFlow:
+    file: ../release/skip_anim.yaml
+- waitForAnimationToEnd
+- takeScreenshot: cross-024-08-after
+- back
+- assertVisible:
+    id: "btn:new-game"

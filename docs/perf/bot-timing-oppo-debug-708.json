@@ -1,0 +1,513 @@
+{
+  "schemaVersion": 1,
+  "device": "CPH2477",
+  "sdk": 31,
+  "variant": "classical",
+  "seed": 1,
+  "level": "hard",
+  "source": "PhaseReport.botThinkMs from shipped Go AAR via GoCoreEngine",
+  "compilationMode": "Ignore (no compilation or profile reset)",
+  "deviceMirroring": "off",
+  "percentileMethod": "nearest rank; median is mean of two middle samples",
+  "movementPhases": 10,
+  "sampleCount": 70,
+  "medianMs": 708.5,
+  "p50Ms": 707,
+  "p90Ms": 1017,
+  "p99Ms": 1276,
+  "maxMs": 1276,
+  "medianLimitMs": 2000,
+  "medianPass": true,
+  "samples": [
+    {
+      "year": 1901,
+      "season": "Spring",
+      "phaseType": "Movement",
+      "nation": "Austria",
+      "botThinkMs": 168
+    },
+    {
+      "year": 1901,
+      "season": "Spring",
+      "phaseType": "Movement",
+      "nation": "England",
+      "botThinkMs": 72
+    },
+    {
+      "year": 1901,
+      "season": "Spring",
+      "phaseType": "Movement",
+      "nation": "France",
+      "botThinkMs": 140
+    },
+    {
+      "year": 1901,
+      "season": "Spring",
+      "phaseType": "Movement",
+      "nation": "Germany",
+      "botThinkMs": 175
+    },
+    {
+      "year": 1901,
+      "season": "Spring",
+      "phaseType": "Movement",
+      "nation": "Italy",
+      "botThinkMs": 140
+    },
+    {
+      "year": 1901,
+      "season": "Spring",
+      "phaseType": "Movement",
+      "nation": "Russia",
+      "botThinkMs": 163
+    },
+    {
+      "year": 1901,
+      "season": "Spring",
+      "phaseType": "Movement",
+      "nation": "Turkey",
+      "botThinkMs": 73
+    },
+    {
+      "year": 1901,
+      "season": "Fall",
+      "phaseType": "Movement",
+      "nation": "Austria",
+      "botThinkMs": 194
+    },
+    {
+      "year": 1901,
+      "season": "Fall",
+      "phaseType": "Movement",
+      "nation": "England",
+      "botThinkMs": 81
+    },
+    {
+      "year": 1901,
+      "season": "Fall",
+      "phaseType": "Movement",
+      "nation": "France",
+      "botThinkMs": 72
+    },
+    {
+      "year": 1901,
+      "season": "Fall",
+      "phaseType": "Movement",
+      "nation": "Germany",
+      "botThinkMs": 204
+    },
+    {
+      "year": 1901,
+      "season": "Fall",
+      "phaseType": "Movement",
+      "nation": "Italy",
+      "botThinkMs": 93
+    },
+    {
+      "year": 1901,
+      "season": "Fall",
+      "phaseType": "Movement",
+      "nation": "Russia",
+      "botThinkMs": 144
+    },
+    {
+      "year": 1901,
+      "season": "Fall",
+      "phaseType": "Movement",
+      "nation": "Turkey",
+      "botThinkMs": 109
+    },
+    {
+      "year": 1902,
+      "season": "Spring",
+      "phaseType": "Movement",
+      "nation": "Austria",
+      "botThinkMs": 510
+    },
+    {
+      "year": 1902,
+      "season": "Spring",
+      "phaseType": "Movement",
+      "nation": "England",
+      "botThinkMs": 741
+    },
+    {
+      "year": 1902,
+      "season": "Spring",
+      "phaseType": "Movement",
+      "nation": "France",
+      "botThinkMs": 512
+    },
+    {
+      "year": 1902,
+      "season": "Spring",
+      "phaseType": "Movement",
+      "nation": "Germany",
+      "botThinkMs": 779
+    },
+    {
+      "year": 1902,
+      "season": "Spring",
+      "phaseType": "Movement",
+      "nation": "Italy",
+      "botThinkMs": 853
+    },
+    {
+      "year": 1902,
+      "season": "Spring",
+      "phaseType": "Movement",
+      "nation": "Russia",
+      "botThinkMs": 745
+    },
+    {
+      "year": 1902,
+      "season": "Spring",
+      "phaseType": "Movement",
+      "nation": "Turkey",
+      "botThinkMs": 354
+    },
+    {
+      "year": 1902,
+      "season": "Fall",
+      "phaseType": "Movement",
+      "nation": "Austria",
+      "botThinkMs": 662
+    },
+    {
+      "year": 1902,
+      "season": "Fall",
+      "phaseType": "Movement",
+      "nation": "England",
+      "botThinkMs": 515
+    },
+    {
+      "year": 1902,
+      "season": "Fall",
+      "phaseType": "Movement",
+      "nation": "France",
+      "botThinkMs": 591
+    },
+    {
+      "year": 1902,
+      "season": "Fall",
+      "phaseType": "Movement",
+      "nation": "Germany",
+      "botThinkMs": 903
+    },
+    {
+      "year": 1902,
+      "season": "Fall",
+      "phaseType": "Movement",
+      "nation": "Italy",
+      "botThinkMs": 630
+    },
+    {
+      "year": 1902,
+      "season": "Fall",
+      "phaseType": "Movement",
+      "nation": "Russia",
+      "botThinkMs": 895
+    },
+    {
+      "year": 1902,
+      "season": "Fall",
+      "phaseType": "Movement",
+      "nation": "Turkey",
+      "botThinkMs": 327
+    },
+    {
+      "year": 1903,
+      "season": "Spring",
+      "phaseType": "Movement",
+      "nation": "Austria",
+      "botThinkMs": 858
+    },
+    {
+      "year": 1903,
+      "season": "Spring",
+      "phaseType": "Movement",
+      "nation": "England",
+      "botThinkMs": 919
+    },
+    {
+      "year": 1903,
+      "season": "Spring",
+      "phaseType": "Movement",
+      "nation": "France",
+      "botThinkMs": 598
+    },
+    {
+      "year": 1903,
+      "season": "Spring",
+      "phaseType": "Movement",
+      "nation": "Germany",
+      "botThinkMs": 1269
+    },
+    {
+      "year": 1903,
+      "season": "Spring",
+      "phaseType": "Movement",
+      "nation": "Italy",
+      "botThinkMs": 927
+    },
+    {
+      "year": 1903,
+      "season": "Spring",
+      "phaseType": "Movement",
+      "nation": "Russia",
+      "botThinkMs": 1177
+    },
+    {
+      "year": 1903,
+      "season": "Spring",
+      "phaseType": "Movement",
+      "nation": "Turkey",
+      "botThinkMs": 812
+    },
+    {
+      "year": 1903,
+      "season": "Fall",
+      "phaseType": "Movement",
+      "nation": "Austria",
+      "botThinkMs": 624
+    },
+    {
+      "year": 1903,
+      "season": "Fall",
+      "phaseType": "Movement",
+      "nation": "England",
+      "botThinkMs": 1102
+    },
+    {
+      "year": 1903,
+      "season": "Fall",
+      "phaseType": "Movement",
+      "nation": "France",
+      "botThinkMs": 710
+    },
+    {
+      "year": 1903,
+      "season": "Fall",
+      "phaseType": "Movement",
+      "nation": "Germany",
+      "botThinkMs": 1012
+    },
+    {
+      "year": 1903,
+      "season": "Fall",
+      "phaseType": "Movement",
+      "nation": "Italy",
+      "botThinkMs": 989
+    },
+    {
+      "year": 1903,
+      "season": "Fall",
+      "phaseType": "Movement",
+      "nation": "Russia",
+      "botThinkMs": 639
+    },
+    {
+      "year": 1903,
+      "season": "Fall",
+      "phaseType": "Movement",
+      "nation": "Turkey",
+      "botThinkMs": 514
+    },
+    {
+      "year": 1904,
+      "season": "Spring",
+      "phaseType": "Movement",
+      "nation": "Austria",
+      "botThinkMs": 944
+    },
+    {
+      "year": 1904,
+      "season": "Spring",
+      "phaseType": "Movement",
+      "nation": "England",
+      "botThinkMs": 820
+    },
+    {
+      "year": 1904,
+      "season": "Spring",
+      "phaseType": "Movement",
+      "nation": "France",
+      "botThinkMs": 597
+    },
+    {
+      "year": 1904,
+      "season": "Spring",
+      "phaseType": "Movement",
+      "nation": "Germany",
+      "botThinkMs": 1122
+    },
+    {
+      "year": 1904,
+      "season": "Spring",
+      "phaseType": "Movement",
+      "nation": "Italy",
+      "botThinkMs": 959
+    },
+    {
+      "year": 1904,
+      "season": "Spring",
+      "phaseType": "Movement",
+      "nation": "Russia",
+      "botThinkMs": 1017
+    },
+    {
+      "year": 1904,
+      "season": "Spring",
+      "phaseType": "Movement",
+      "nation": "Turkey",
+      "botThinkMs": 776
+    },
+    {
+      "year": 1904,
+      "season": "Fall",
+      "phaseType": "Movement",
+      "nation": "Austria",
+      "botThinkMs": 711
+    },
+    {
+      "year": 1904,
+      "season": "Fall",
+      "phaseType": "Movement",
+      "nation": "England",
+      "botThinkMs": 585
+    },
+    {
+      "year": 1904,
+      "season": "Fall",
+      "phaseType": "Movement",
+      "nation": "France",
+      "botThinkMs": 547
+    },
+    {
+      "year": 1904,
+      "season": "Fall",
+      "phaseType": "Movement",
+      "nation": "Germany",
+      "botThinkMs": 598
+    },
+    {
+      "year": 1904,
+      "season": "Fall",
+      "phaseType": "Movement",
+      "nation": "Italy",
+      "botThinkMs": 658
+    },
+    {
+      "year": 1904,
+      "season": "Fall",
+      "phaseType": "Movement",
+      "nation": "Russia",
+      "botThinkMs": 812
+    },
+    {
+      "year": 1904,
+      "season": "Fall",
+      "phaseType": "Movement",
+      "nation": "Turkey",
+      "botThinkMs": 756
+    },
+    {
+      "year": 1905,
+      "season": "Spring",
+      "phaseType": "Movement",
+      "nation": "Austria",
+      "botThinkMs": 1276
+    },
+    {
+      "year": 1905,
+      "season": "Spring",
+      "phaseType": "Movement",
+      "nation": "England",
+      "botThinkMs": 814
+    },
+    {
+      "year": 1905,
+      "season": "Spring",
+      "phaseType": "Movement",
+      "nation": "France",
+      "botThinkMs": 899
+    },
+    {
+      "year": 1905,
+      "season": "Spring",
+      "phaseType": "Movement",
+      "nation": "Germany",
+      "botThinkMs": 1148
+    },
+    {
+      "year": 1905,
+      "season": "Spring",
+      "phaseType": "Movement",
+      "nation": "Italy",
+      "botThinkMs": 763
+    },
+    {
+      "year": 1905,
+      "season": "Spring",
+      "phaseType": "Movement",
+      "nation": "Russia",
+      "botThinkMs": 1169
+    },
+    {
+      "year": 1905,
+      "season": "Spring",
+      "phaseType": "Movement",
+      "nation": "Turkey",
+      "botThinkMs": 816
+    },
+    {
+      "year": 1905,
+      "season": "Fall",
+      "phaseType": "Movement",
+      "nation": "Austria",
+      "botThinkMs": 707
+    },
+    {
+      "year": 1905,
+      "season": "Fall",
+      "phaseType": "Movement",
+      "nation": "England",
+      "botThinkMs": 532
+    },
+    {
+      "year": 1905,
+      "season": "Fall",
+      "phaseType": "Movement",
+      "nation": "France",
+      "botThinkMs": 642
+    },
+    {
+      "year": 1905,
+      "season": "Fall",
+      "phaseType": "Movement",
+      "nation": "Germany",
+      "botThinkMs": 795
+    },
+    {
+      "year": 1905,
+      "season": "Fall",
+      "phaseType": "Movement",
+      "nation": "Italy",
+      "botThinkMs": 446
+    },
+    {
+      "year": 1905,
+      "season": "Fall",
+      "phaseType": "Movement",
+      "nation": "Russia",
+      "botThinkMs": 748
+    },
+    {
+      "year": 1905,
+      "season": "Fall",
+      "phaseType": "Movement",
+      "nation": "Turkey",
+      "botThinkMs": 763
+    }
+  ]
+}

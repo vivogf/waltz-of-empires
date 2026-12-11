@@ -1,0 +1,111 @@
+# VAL-CROSS-018: animation off, largest text and colour-blind patterns survive a force-stop.
+# English locale. clearState only on the first launch, so the second launch keeps preferences.
+appId: com.waltzofempires
+---
+- launchApp:
+    clearState: true
+    stopApp: true
+    arguments:
+      mapFit: true
+      seed: 1
+- extendedWaitUntil:
+    visible:
+      id: "btn:settings"
+    timeout: 30000
+- tapOn:
+    id: "btn:settings"
+- runFlow: helpers/settings_last_row.yaml
+- tapOn:
+    id: "setting:animation"
+- assertVisible:
+    id: "setting:animation-value"
+    text: "Off"
+- tapOn:
+    id: "setting:colour-blind"
+- assertVisible:
+    id: "setting:colour-blind-value"
+    text: "On"
+- swipe:
+    from:
+      id: "settings-scroll"
+    direction: DOWN
+- tapOn:
+    id: "setting:text-size:largest"
+- takeScreenshot: a11y-settings-set
+- stopApp
+- launchApp:
+    stopApp: false
+    arguments:
+      mapFit: true
+      seed: 1
+- extendedWaitUntil:
+    visible:
+      id: "btn:settings"
+    timeout: 30000
+- takeScreenshot: a11y-home-largest
+- tapOn:
+    id: "btn:settings"
+- assertVisible:
+    id: "setting:text-size:largest"
+    checked: true
+# Check the upper row first: scrolling to the bottom can hide its value.
+- repeat:
+    while:
+      notVisible:
+        id: "setting:colour-blind-value"
+    times: 5
+    commands:
+      - swipe:
+          start: 70%, 70%
+          end: 70%, 55%
+          duration: 1000
+- assertVisible:
+    id: "setting:colour-blind-value"
+    text: "On"
+- runFlow: helpers/settings_last_row.yaml
+- assertVisible:
+    id: "setting:animation-value"
+    text: "Off"
+- takeScreenshot: a11y-settings-after-restart
+- back
+- tapOn:
+    id: "btn:new-game"
+- tapOn:
+    id: "variant:classical"
+- tapOn:
+    id: "power:England"
+- tapOn:
+    id: "level:normal"
+- tapOn:
+    id: "btn:start"
+- extendedWaitUntil:
+    visible:
+      id: "unit:lon"
+    timeout: 30000
+- tapOn:
+    id: "unit:lon"
+- assertVisible:
+    id: "order-type:Move"
+- takeScreenshot: a11y-game-largest-patterns
+# System back closes the order arc (no pick is open, so there is no cancel button).
+- back
+- assertNotVisible:
+    id: "order-arc"
+- assertVisible:
+    id: "btn:ready"
+- tapOn:
+    id: "btn:ready"
+- tapOn:
+    id: "btn:ready-confirm"
+- assertNotVisible:
+    id: "btn:skip-anim"
+- runFlow:
+    file: helpers/results_next.yaml
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+      text: "Fall 1901 Movement"
+    timeout: 60000
+- assertNotVisible:
+    id: "btn:skip-anim"
+- takeScreenshot: a11y-game-after-ready

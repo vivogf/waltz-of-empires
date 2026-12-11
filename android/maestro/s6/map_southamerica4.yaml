@@ -1,0 +1,91 @@
+# VAL-CROSS-014/015: Home -> New game -> variant:southamerica4 -> first power (Argentina) -> level:easy -> game on
+# the southamerica4 map in its start phase (Spring 2000 Movement) with the core's start units -> Ready advances.
+# Generated from corecli variants/state; taps by test tag only. Run with the app locale en.
+appId: com.waltzofempires
+---
+- launchApp:
+    stopApp: true
+    arguments:
+      mapFit: true
+- tapOn:
+    id: "btn:new-game"
+- runFlow:
+    file: ../helpers/scroll_to_map.yaml
+    env:
+      MAP: southamerica4
+- tapOn:
+    id: "variant:southamerica4"
+- assertVisible:
+    id: "power:Argentina"
+- assertVisible:
+    id: "power:Brazil"
+- assertVisible:
+    id: "power:Chile"
+- assertVisible:
+    id: "power:Colombia"
+- takeScreenshot: southamerica4-powers
+- tapOn:
+    id: "power:Argentina"
+- tapOn:
+    id: "level:easy"
+- tapOn:
+    id: "btn:start"
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+      text: "Spring 2000 Movement"
+    timeout: 30000
+- assertVisible:
+    id: "unit:ant"
+- assertVisible:
+    id: "unit:bai"
+- assertVisible:
+    id: "unit:bar"
+- assertVisible:
+    id: "unit:bel"
+- assertVisible:
+    id: "unit:bog"
+- assertVisible:
+    id: "unit:bra"
+- assertVisible:
+    id: "unit:con"
+- assertVisible:
+    id: "unit:man"
+- assertVisible:
+    id: "unit:med"
+- assertVisible:
+    id: "unit:mpl"
+- assertVisible:
+    id: "unit:rja"
+- assertVisible:
+    id: "unit:san"
+- assertVisible:
+    id: "unit:sfe"
+- takeScreenshot: southamerica4-game
+- tapOn:
+    id: "btn:ready"
+- runFlow:
+    file: ../helpers/end_turn_anyway.yaml
+- runFlow:
+    when:
+      visible:
+        id: "btn:skip-anim"
+    commands:
+      - tapOn:
+          id: "btn:skip-anim"
+          optional: true
+- runFlow:
+    file: ../helpers/results_next.yaml
+- extendedWaitUntil:
+    notVisible:
+      id: "phase-label"
+      text: "Spring 2000 Movement"
+    timeout: 180000
+- extendedWaitUntil:
+    visible:
+      id: "btn:ready"
+    timeout: 60000
+- takeScreenshot: southamerica4-after-ready
+- back
+- assertVisible:
+    id: "btn:new-game"

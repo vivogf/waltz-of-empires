@@ -1,0 +1,21 @@
+# VAL-CROSS-021 step 7 end: after back sent the app to the background, the relaunch shows the
+# Home card and Continue opens the French game in the phase PHASE that part 3 reached.
+appId: com.waltzofempires
+---
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible:
+      id: "btn:continue"
+    timeout: 30000
+- tapOn:
+    id: "btn:continue"
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+      text: "${PHASE}"
+    timeout: 30000
+- assertVisible:
+    id: "power-label"
+    text: "France"
+- takeScreenshot: cross-021-07-relaunched

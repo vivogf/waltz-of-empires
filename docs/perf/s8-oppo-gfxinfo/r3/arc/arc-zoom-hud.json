@@ -1,0 +1,38 @@
+[
+ {
+  "at": "arc-zoom setup 0",
+  "hudVisible": true,
+  "problem": null,
+  "arcUnitOnScreen": true
+ },
+ {
+  "at": "arc-zoom end 0",
+  "hudVisible": true,
+  "problem": null,
+  "arcUnitOnScreen": true
+ },
+ {
+  "at": "arc-zoom setup 1",
+  "hudVisible": true,
+  "problem": null,
+  "arcUnitOnScreen": true
+ },
+ {
+  "at": "arc-zoom end 1",
+  "hudVisible": true,
+  "problem": null,
+  "arcUnitOnScreen": true
+ },
+ {
+  "at": "arc-zoom setup 2",
+  "hudVisible": true,
+  "problem": null,
+  "arcUnitOnScreen": true
+ },
+ {
+  "at": "arc-zoom end 2",
+  "hudVisible": true,
+  "problem": null,
+  "arcUnitOnScreen": true
+ }
+]

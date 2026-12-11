@@ -1,0 +1,26 @@
+# VAL-CROSS-019 part 2 on the OPPO: after a background kill, Continue restores PHASE; then the
+# Authors & Licenses screen opens from Home.
+appId: com.waltzofempires
+---
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "btn:continue"
+    timeout: 60000
+- tapOn:
+    id: "btn:continue"
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+      text: "${PHASE}"
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: oppo-07-continued
+- back
+- tapOn:
+    id: "btn:authors"
+- assertVisible:
+    id: "authors-title"
+- assertVisible:
+    id: "authors-source"
+- takeScreenshot: oppo-08-authors

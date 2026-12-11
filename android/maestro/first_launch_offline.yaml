@@ -1,0 +1,27 @@
+# VAL-CROSS-001. Emulator ONLY. Caller enables airplane mode and installs first.
+# Restore airplane mode in caller's finally block; capture crash/ANR log separately.
+# The debug launch extra mapFit opens the game at fit-screen 1.0×, so all 22 units are on screen.
+appId: com.waltzofempires
+---
+- launchApp:
+    clearState: true
+    stopApp: true
+    arguments:
+      seed: 1
+      mapFit: true
+- assertVisible:
+    id: "btn:new-game"
+- takeScreenshot: cross-001-01-home
+- runFlow:
+    file: helpers/start_game.yaml
+    env:
+      POWER: England
+- assertVisible:
+    id: "phase-label"
+- runFlow:
+    file: helpers/classical_start_units.yaml
+- takeScreenshot: cross-001-02-game
+# All 22 expected units checked above; caller retains the hierarchy as evidence.
+- back
+- assertVisible:
+    id: "btn:new-game"

@@ -1,0 +1,112 @@
+# VAL-CROSS-007: orders entered on the map animate with the bots and land on the next phase.
+# English locale. Seed 1, England, normal. Skip is used only on the second Ready.
+# The Norwegian Sea is "nrg" in the engine (the contract text calls it nwg).
+# animSlowdown (debug builds only) plays the animation 6x slower: on a software-rendered
+# emulator each hierarchy dump takes seconds while the map animates.
+appId: com.waltzofempires
+---
+- launchApp:
+    clearState: true
+    stopApp: true
+    arguments:
+      mapFit: true
+      seed: 1
+      animSlowdown: 6
+- tapOn:
+    id: "btn:new-game"
+- tapOn:
+    id: "variant:classical"
+- tapOn:
+    id: "power:England"
+- tapOn:
+    id: "level:normal"
+- tapOn:
+    id: "btn:start"
+- extendedWaitUntil:
+    visible:
+      id: "unit:lon"
+    timeout: 30000
+- assertVisible:
+    id: "phase-label"
+    text: "Spring 1901 Movement"
+- tapOn:
+    id: "unit:lon"
+- tapOn:
+    id: "order-type:Move"
+- tapOn:
+    id: "target:nth"
+- tapOn:
+    id: "unit:edi"
+- tapOn:
+    id: "order-type:Move"
+- tapOn:
+    id: "target:nrg"
+- tapOn:
+    id: "unit:lvp"
+- tapOn:
+    id: "order-type:Move"
+- tapOn:
+    id: "target:yor"
+# Do not wait for the screen to settle or compare hierarchies after Ready: a hierarchy dump
+# while the board animates takes seconds on an emulator and would wait out the animation.
+- tapOn:
+    id: "btn:ready"
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 100
+- extendedWaitUntil:
+    visible:
+      id: "btn:skip-anim"
+    timeout: 60000
+- takeScreenshot: anim-1
+# About half a second of the same animation, so anim-2 is a later frame than anim-1.
+- evalScript: ${(function () { var t = Date.now(); while (Date.now() - t < 500) {} })()}
+- takeScreenshot: anim-2
+- extendedWaitUntil:
+    notVisible:
+      id: "btn:skip-anim"
+    timeout: 20000
+- runFlow:
+    file: helpers/results_next.yaml
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+      text: "Fall 1901 Movement"
+    timeout: 20000
+- runFlow:
+    when:
+      notVisible:
+        id: "sheet:orders"
+    commands:
+      - tapOn:
+          id: "orders-handle"
+- assertNotVisible:
+    id: "order-row:.*"
+- takeScreenshot: anim-final
+- runFlow:
+    when:
+      visible:
+        id: "sheet:orders"
+    commands:
+      - tapOn:
+          id: "orders-handle"
+- tapOn:
+    id: "unit:nth"
+- tapOn:
+    id: "order-type:Hold"
+- tapOn:
+    id: "btn:ready"
+- tapOn:
+    id: "btn:ready-confirm"
+- extendedWaitUntil:
+    visible:
+      id: "btn:skip-anim"
+    timeout: 60000
+- tapOn:
+    id: "btn:skip-anim"
+- extendedWaitUntil:
+    notVisible:
+      id: "btn:skip-anim"
+    timeout: 20000
+- runFlow:
+    file: helpers/results_next.yaml
+- takeScreenshot: anim-skipped

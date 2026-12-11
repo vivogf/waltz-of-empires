@@ -1,0 +1,38 @@
+[
+ {
+  "at": "arc-pan setup 0",
+  "hudVisible": true,
+  "problem": null,
+  "arcUnitOnScreen": true
+ },
+ {
+  "at": "arc-pan end 0",
+  "hudVisible": true,
+  "problem": null,
+  "arcUnitOnScreen": false
+ },
+ {
+  "at": "arc-pan setup 1",
+  "hudVisible": true,
+  "problem": null,
+  "arcUnitOnScreen": true
+ },
+ {
+  "at": "arc-pan end 1",
+  "hudVisible": true,
+  "problem": null,
+  "arcUnitOnScreen": false
+ },
+ {
+  "at": "arc-pan setup 2",
+  "hudVisible": true,
+  "problem": null,
+  "arcUnitOnScreen": true
+ },
+ {
+  "at": "arc-pan end 2",
+  "hudVisible": true,
+  "problem": null,
+  "arcUnitOnScreen": false
+ }
+]

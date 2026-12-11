@@ -1,0 +1,76 @@
+# VAL-SAVE-010 prepare (one run of the five): France vs hard bots at Spring 1901, three real
+# orders, Ready. The launch argument animSlowdown 40 stretches the turn animation, so a caller
+# Kill at 0.2-4 s after the Ready tap lands in the safe window: the submitted orders are
+# already saved (architecture §9) and the post-Advance save is not written until the
+# animation finishes. The flow ends with the animation still playing.
+appId: com.waltzofempires
+---
+- launchApp:
+    stopApp: true
+    arguments:
+      mapFit: true
+      seed: 1
+      animSlowdown: 40
+- tapOn:
+    id: "btn:new-game"
+- tapOn:
+    id: "variant:classical"
+- tapOn:
+    id: "power:France"
+- tapOn:
+    id: "level:hard"
+- tapOn:
+    id: "btn:start"
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+    timeout: 30000
+- tapOn:
+    id: "unit:par"
+- tapOn:
+    id: "order-type:Move"
+- tapOn:
+    id: "target:bur"
+- tapOn:
+    id: "unit:mar"
+- tapOn:
+    id: "order-type:Move"
+- tapOn:
+    id: "target:gas"
+- tapOn:
+    id: "unit:bre"
+- tapOn:
+    id: "order-type:Move"
+- tapOn:
+    id: "target:mid"
+- runFlow:
+    when:
+      notVisible:
+        id: "sheet:orders"
+    commands:
+      - tapOn:
+          id: "orders-handle"
+- assertVisible:
+    id: "order-row:par"
+- assertVisible:
+    id: "order-row:mar"
+# The sheet shows about two rows; swipe inside it to bring the third into view.
+- swipe:
+    from:
+      id: "sheet:orders"
+    direction: UP
+- assertVisible:
+    id: "order-row:bre"
+- runFlow:
+    when:
+      visible:
+        id: "sheet:orders"
+    commands:
+      - tapOn:
+          id: "orders-handle"
+- tapOn:
+    id: "btn:ready"
+- extendedWaitUntil:
+    visible:
+      id: "btn:skip-anim"
+    timeout: 90000

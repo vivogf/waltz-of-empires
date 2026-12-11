@@ -1,0 +1,199 @@
+# S8 overlays (VAL-UI-006/007/009, VAL-VAR-033, VAL-A11Y-001): the New game stepper with back per
+# step and Rules from the sheet, Start, the game menu, sheets closed by btn:close-sheet, system back
+# and a tap on the map outside them. Debug build, emulator-5582, app locale en, clean state.
+appId: com.waltzofempires
+---
+- launchApp:
+    clearState: true
+    stopApp: true
+    arguments:
+      mapFit: true
+- extendedWaitUntil:
+    visible:
+      id: "btn:new-game"
+    timeout: 30000
+- assertNotVisible:
+    id: "btn:continue"
+# New game, step 1: map rows in a vertical list.
+- tapOn:
+    id: "btn:new-game"
+- assertVisible:
+    id: "sheet:newgame"
+- assertVisible:
+    id: "variant:classical"
+- assertNotVisible:
+    id: "phase-pill"
+- takeScreenshot: s8-newgame-step1
+# Scroll down to the last row of the list.
+- runFlow:
+    file: ../helpers/scroll_to_map.yaml
+    env:
+      MAP: atlanticcolonies
+- takeScreenshot: s8-newgame-step1-end
+# Back on step 1 closes the sheet.
+- back
+- assertNotVisible:
+    id: "sheet:newgame"
+- assertVisible:
+    id: "btn:new-game"
+- tapOn:
+    id: "btn:new-game"
+- tapOn:
+    id: "variant:classical"
+# Step 2: powers of the picked map, Rules from the sheet.
+- assertVisible:
+    id: "power:England"
+- assertVisible:
+    id: "picked-map"
+    text: ".*Classic.*"
+- takeScreenshot: s8-newgame-step2
+- tapOn:
+    id: "btn:rules"
+- assertVisible:
+    id: "sheet:rules"
+- assertVisible:
+    id: "rules-text"
+- back
+- assertVisible:
+    id: "power:England"
+# Step 3: level segments, summary, Start.
+- tapOn:
+    id: "power:England"
+- assertVisible:
+    id: "level:easy"
+- assertVisible:
+    id: "level:normal"
+- assertVisible:
+    id: "level:hard"
+- assertVisible:
+    id: "summary-power"
+    text: "England"
+- assertVisible:
+    id: "btn:start"
+- takeScreenshot: s8-newgame-step3
+# The back arrow goes 3 -> 2, system back 2 -> 1.
+- tapOn:
+    id: "btn:back"
+- assertVisible:
+    id: "power:England"
+- back
+- assertVisible:
+    id: "variant:classical"
+- tapOn:
+    id: "variant:classical"
+- tapOn:
+    id: "power:England"
+- tapOn:
+    id: "level:easy"
+- tapOn:
+    id: "btn:start"
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+      text: "Spring 1901 Movement"
+    timeout: 30000
+- assertVisible:
+    id: "power-label"
+    text: "England"
+- takeScreenshot: s8-game-hud
+# Game menu: Home, Rules, Settings; a tap on the map outside closes it.
+- tapOn:
+    id: "btn:menu"
+- assertVisible:
+    id: "sheet:menu"
+- assertVisible:
+    id: "menu:home"
+- assertVisible:
+    id: "btn:rules"
+- assertVisible:
+    id: "menu:settings"
+- takeScreenshot: s8-menu
+- tapOn:
+    point: "30%,70%"
+- assertNotVisible:
+    id: "sheet:menu"
+- assertVisible:
+    id: "phase-label"
+    text: "Spring 1901 Movement"
+# Settings from the menu, closed by its close control.
+- tapOn:
+    id: "btn:menu"
+- tapOn:
+    id: "menu:settings"
+- assertVisible:
+    id: "sheet:settings"
+- assertVisible:
+    id: "setting:text-size:normal"
+- assertVisible:
+    id: "setting:text-size:large"
+- assertVisible:
+    id: "setting:text-size:largest"
+- assertVisible:
+    id: "setting:colour-blind"
+- runFlow: ../helpers/settings_last_row.yaml
+- takeScreenshot: s8-settings-from-game
+- tapOn:
+    id: "btn:close-sheet"
+- assertNotVisible:
+    id: "sheet:settings"
+- assertVisible:
+    id: "phase-label"
+# Rules from the menu, closed by system back.
+- tapOn:
+    id: "btn:menu"
+- tapOn:
+    id: "btn:rules"
+- assertVisible:
+    id: "sheet:rules"
+- back
+- assertNotVisible:
+    id: "sheet:rules"
+- assertVisible:
+    id: "phase-label"
+# Home keeps the game: Continue names it.
+- tapOn:
+    id: "btn:menu"
+- tapOn:
+    id: "menu:home"
+- assertVisible:
+    id: "btn:continue"
+# Saved games: a tap on the map outside closes it.
+- tapOn:
+    id: "btn:saved-games"
+- assertVisible:
+    id: "sheet:saves"
+- takeScreenshot: s8-saves
+- tapOn:
+    point: "15%,60%"
+- assertNotVisible:
+    id: "sheet:saves"
+# Settings and Authors from Home.
+- tapOn:
+    id: "btn:settings"
+- assertVisible:
+    id: "sheet:settings"
+- takeScreenshot: s8-settings
+- back
+- assertVisible:
+    id: "btn:continue"
+- tapOn:
+    id: "btn:authors"
+- assertVisible:
+    id: "sheet:authors"
+- assertVisible:
+    id: "authors-source"
+- takeScreenshot: s8-authors
+- tapOn:
+    id: "btn:close-sheet"
+- assertVisible:
+    id: "btn:continue"
+- tapOn:
+    id: "btn:continue"
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+      text: "Spring 1901 Movement"
+    timeout: 30000
+- back
+- assertVisible:
+    id: "home-card"

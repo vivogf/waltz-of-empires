@@ -1,0 +1,95 @@
+Applications Graphics Acceleration Info:
+Uptime: 930033800 Realtime: 930033800
+
+** Graphics info for pid 9921 [io.github.ray.greatpowers] **
+
+Stats since: 930032563922894ns
+Total frames rendered: 6
+Janky frames: 0 (0.00%)
+Janky frames (legacy): 0 (0.00%)
+50th percentile: 13ms
+90th percentile: 16ms
+95th percentile: 16ms
+99th percentile: 16ms
+Number Missed Vsync: 0
+Number High input latency: 0
+Number Slow UI thread: 0
+Number Slow bitmap uploads: 0
+Number Slow issue draw commands: 0
+Number Frame deadline missed: 0
+Number Frame deadline missed (legacy): 0
+HISTOGRAM: 5ms=0 6ms=0 7ms=0 8ms=0 9ms=0 10ms=0 11ms=0 12ms=2 13ms=2 14ms=0 15ms=1 16ms=1 17ms=0 18ms=0 19ms=0 20ms=0 21ms=0 22ms=0 23ms=0 24ms=0 25ms=0 26ms=0 27ms=0 28ms=0 29ms=0 30ms=0 31ms=0 32ms=0 34ms=0 36ms=0 38ms=0 40ms=0 42ms=0 44ms=0 46ms=0 48ms=0 53ms=0 57ms=0 61ms=0 65ms=0 69ms=0 73ms=0 77ms=0 81ms=0 85ms=0 89ms=0 93ms=0 97ms=0 101ms=0 105ms=0 109ms=0 113ms=0 117ms=0 121ms=0 125ms=0 129ms=0 133ms=0 150ms=0 200ms=0 250ms=0 300ms=0 350ms=0 400ms=0 450ms=0 500ms=0 550ms=0 600ms=0 650ms=0 700ms=0 750ms=0 800ms=0 850ms=0 900ms=0 950ms=0 1000ms=0 1050ms=0 1100ms=0 1150ms=0 1200ms=0 1250ms=0 1300ms=0 1350ms=0 1400ms=0 1450ms=0 1500ms=0 1550ms=0 1600ms=0 1650ms=0 1700ms=0 1750ms=0 1800ms=0 1850ms=0 1900ms=0 1950ms=0 2000ms=0 2050ms=0 2100ms=0 2150ms=0 2200ms=0 2250ms=0 2300ms=0 2350ms=0 2400ms=0 2450ms=0 2500ms=0 2550ms=0 2600ms=0 2650ms=0 2700ms=0 2750ms=0 2800ms=0 2850ms=0 2900ms=0 2950ms=0 3000ms=0 3050ms=0 3100ms=0 3150ms=0 3200ms=0 3250ms=0 3300ms=0 3350ms=0 3400ms=0 3450ms=0 3500ms=0 3550ms=0 3600ms=0 3650ms=0 3700ms=0 3750ms=0 3800ms=0 3850ms=0 3900ms=0 3950ms=0 4000ms=0 4050ms=0 4100ms=0 4150ms=0 4200ms=0 4250ms=0 4300ms=0 4350ms=0 4400ms=0 4450ms=0 4500ms=0 4550ms=0 4600ms=0 4650ms=0 4700ms=0 4750ms=0 4800ms=0 4850ms=0 4900ms=0 4950ms=0
+50th gpu percentile: 6ms
+90th gpu percentile: 8ms
+95th gpu percentile: 8ms
+99th gpu percentile: 8ms
+GPU HISTOGRAM: 1ms=0 2ms=0 3ms=0 4ms=0 5ms=0 6ms=4 7ms=1 8ms=1 9ms=0 10ms=0 11ms=0 12ms=0 13ms=0 14ms=0 15ms=0 16ms=0 17ms=0 18ms=0 19ms=0 20ms=0 21ms=0 22ms=0 23ms=0 24ms=0 25ms=0 4950ms=0
+Pipeline=Skia (OpenGL)
+CPU Caches:
+  Glyph Cache: 325.47 KB (1 entry)
+  Glyph Count: 57 
+Total CPU memory usage:
+  333281 bytes, 325.47 KB (0.00 bytes is purgeable)
+GPU Caches:
+  Other:
+    Other: 5.16 KB (1 entry)
+    Buffer Object: 2.05 KB (2 entries)
+  SW Path Mask:
+    Texture: 16.81 KB (26 entries)
+  Scratch:
+    RenderTarget: 9.75 MB (2 entries)
+    Texture: 2.01 MB (8 entries)
+    Buffer Object: 78.00 KB (2 entries)
+  Image:
+    Texture: 15.50 MB (38 entries)
+Total GPU memory usage:
+  28685598 bytes, 27.36 MB (20.40 MB is purgeable)
+
+Profile data in ms:
+
+	io.github.ray.greatpowers/io.github.ray.greatpowers.MainActivity/android.view.ViewRootImpl@1fb34a7 (visibility=0)
+Window: io.github.ray.greatpowers/io.github.ray.greatpowers.MainActivity
+Stats since: 930032563921587ns
+Total frames rendered: 6
+Janky frames: 0 (0.00%)
+Janky frames (legacy): 0 (0.00%)
+50th percentile: 13ms
+90th percentile: 16ms
+95th percentile: 16ms
+99th percentile: 16ms
+Number Missed Vsync: 0
+Number High input latency: 0
+Number Slow UI thread: 0
+Number Slow bitmap uploads: 0
+Number Slow issue draw commands: 0
+Number Frame deadline missed: 0
+Number Frame deadline missed (legacy): 0
+HISTOGRAM: 5ms=0 6ms=0 7ms=0 8ms=0 9ms=0 10ms=0 11ms=0 12ms=2 13ms=2 14ms=0 15ms=1 16ms=1 17ms=0 18ms=0 19ms=0 20ms=0 21ms=0 22ms=0 23ms=0 24ms=0 25ms=0 26ms=0 27ms=0 28ms=0 29ms=0 30ms=0 31ms=0 32ms=0 34ms=0 36ms=0 38ms=0 40ms=0 42ms=0 44ms=0 46ms=0 48ms=0 53ms=0 57ms=0 61ms=0 65ms=0 69ms=0 73ms=0 77ms=0 81ms=0 85ms=0 89ms=0 93ms=0 97ms=0 101ms=0 105ms=0 109ms=0 113ms=0 117ms=0 121ms=0 125ms=0 129ms=0 133ms=0 150ms=0 200ms=0 250ms=0 300ms=0 350ms=0 400ms=0 450ms=0 500ms=0 550ms=0 600ms=0 650ms=0 700ms=0 750ms=0 800ms=0 850ms=0 900ms=0 950ms=0 1000ms=0 1050ms=0 1100ms=0 1150ms=0 1200ms=0 1250ms=0 1300ms=0 1350ms=0 1400ms=0 1450ms=0 1500ms=0 1550ms=0 1600ms=0 1650ms=0 1700ms=0 1750ms=0 1800ms=0 1850ms=0 1900ms=0 1950ms=0 2000ms=0 2050ms=0 2100ms=0 2150ms=0 2200ms=0 2250ms=0 2300ms=0 2350ms=0 2400ms=0 2450ms=0 2500ms=0 2550ms=0 2600ms=0 2650ms=0 2700ms=0 2750ms=0 2800ms=0 2850ms=0 2900ms=0 2950ms=0 3000ms=0 3050ms=0 3100ms=0 3150ms=0 3200ms=0 3250ms=0 3300ms=0 3350ms=0 3400ms=0 3450ms=0 3500ms=0 3550ms=0 3600ms=0 3650ms=0 3700ms=0 3750ms=0 3800ms=0 3850ms=0 3900ms=0 3950ms=0 4000ms=0 4050ms=0 4100ms=0 4150ms=0 4200ms=0 4250ms=0 4300ms=0 4350ms=0 4400ms=0 4450ms=0 4500ms=0 4550ms=0 4600ms=0 4650ms=0 4700ms=0 4750ms=0 4800ms=0 4850ms=0 4900ms=0 4950ms=0
+50th gpu percentile: 6ms
+90th gpu percentile: 8ms
+95th gpu percentile: 8ms
+99th gpu percentile: 8ms
+GPU HISTOGRAM: 1ms=0 2ms=0 3ms=0 4ms=0 5ms=0 6ms=4 7ms=1 8ms=1 9ms=0 10ms=0 11ms=0 12ms=0 13ms=0 14ms=0 15ms=0 16ms=0 17ms=0 18ms=0 19ms=0 20ms=0 21ms=0 22ms=0 23ms=0 24ms=0 25ms=0 4950ms=0
+
+
+---PROFILEDATA---
+Flags,FrameTimelineVsyncId,IntendedVsync,Vsync,InputEventId,HandleInputStart,AnimationStart,PerformTraversalsStart,DrawStart,FrameDeadline,FrameInterval,FrameStartTime,SyncQueued,SyncStart,IssueDrawCommandsStart,SwapBuffers,FrameCompleted,DequeueBufferDuration,QueueBufferDuration,GpuCompleted,SwapBuffersCompleted,DisplayPresentTime,
+2,5753211,930033713459208,930033713459208,0,930033713459208,930033713459208,930033713459208,930033713459208,930033733459208,0,16666667,930033717773279,930033717774818,930033718155433,930033721184433,930033726473587,53153,1285461,930033726473587,930033723726587,0,
+2,5753213,930033728916550,930033728916550,0,930033728916550,930033728916550,930033728916550,930033728916550,930033748916550,0,16666667,930033733234894,930033733236125,930033733591818,930033736454202,930033741764433,48385,1371385,930033741764433,930033739051202,0,
+2,5753215,930033745589332,930033745589332,0,930033745589332,930033745589332,930033745589332,930033745589332,930033765589332,0,16666667,930033749770279,930033749771202,930033750129664,930033752772048,930033757923741,43385,868538,930033757923741,930033754617279,0,
+0,5753217,930033762218042,930033762218042,0,930033762877664,930033762880664,930033764099741,930033764180356,930033782218042,930033762819202,16666667,930033766010587,930033766260125,930033766763202,930033772711818,930033778722818,48923,1113538,930033778722818,930033774645356,0,
+0,5753219,930033778880750,930033778880750,0,930033779540741,930033779543741,930033780877664,930033780993664,930033798880750,930033779468664,16666667,930033782167202,930033782432433,930033782919818,930033785810279,930033792901971,43077,1071692,930033792901971,930033787884433,0,
+0,5753221,930033795542701,930033795542701,0,930033796580664,930033796583818,930033798379741,930033798472664,930033815542701,930033796503433,16666667,930033799967202,930033800127510,930033800711433,930033805143818,930029694282894,55462,2505846,930029694282894,930033809293356,0,
+---PROFILEDATA---
+
+
+View hierarchy:
+
+  io.github.ray.greatpowers/io.github.ray.greatpowers.MainActivity/android.view.ViewRootImpl@1fb34a7
+  11 views, 19,78 kB of render nodes
+
+
+Total ViewRootImpl   : 1
+Total attached Views : 11
+Total RenderNode     : 19,78 kB (used) / 47,64 kB (capacity)
+

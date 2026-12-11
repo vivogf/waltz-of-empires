@@ -1,0 +1,31 @@
+# Pure (godip `pure`, 7 provinces, every pair adjacent): a hand-designed schematic map, not geographic.
+# The seven capitals sit on a ring in rough European order; every graph edge is drawn as a road between two
+# territories (a complete graph of seven cannot share borders on a flat map). Verify checks node coverage
+# and one road per edge. No geographic data is used; both tile styles are procedural (mapgen/schematic.py).
+kind: schematic
+variant: pure
+width: 4096   # map units; the map is a 4:3 board
+height: 3072
+seed: 1901
+layout:
+  centre: [2048, 1560]
+  ring_radius: 1240
+  territory_radius: 215
+  start_deg: -90          # first territory at the top, then clockwise
+  order: [ber, mos, con, vie, rom, par, lon]
+
+tiles:
+  A: {tileSize: 512, scales: [0.25, 0.5, 1.0], quality: 80}
+  B: {tileSize: 512, scales: [0.25, 0.5], quality: 80}
+
+attribution:
+  - "Schematic board drawn by mapgen (no map data)"
+
+powers:
+  Austria: {color: "#C23B3B", pattern: diag, home: [vie]}
+  England: {color: "#2B4C9B", pattern: hstripe, home: [lon]}
+  France: {color: "#56A3D9", pattern: vstripe, home: [par]}
+  Germany: {color: "#5B5148", pattern: cross, home: [ber]}
+  Italy: {color: "#3E9A4A", pattern: dots, home: [rom]}
+  Russia: {color: "#8A5CB8", pattern: grid, home: [mos]}
+  Turkey: {color: "#E0B13C", pattern: checker, home: [con]}

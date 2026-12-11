@@ -1,0 +1,182 @@
+# VAL-UI-025 screenshot tour: one screenshot per Variant A mockup state (the mockups are not in this
+# repository), named tour-<state>-${LANG}. Debug build, emulator-5582; the caller clears the app
+# data (pm clear: it also resets the app locale), then sets the app locale (cmd locale
+# set-app-locales) and passes -e LANG=en|ru. Selectors are tags only.
+appId: com.waltzofempires
+---
+- launchApp:
+    stopApp: true
+    arguments:
+      seed: 1
+- extendedWaitUntil:
+    visible:
+      id: "home-card"
+    timeout: 30000
+- tapOn:
+    id: "btn:new-game"
+- assertVisible:
+    id: "variant:classical"
+- waitForAnimationToEnd
+- takeScreenshot: tour-newgame-step1-${LANG}
+- tapOn:
+    id: "variant:classical"
+- assertVisible:
+    id: "power:England"
+- waitForAnimationToEnd
+- takeScreenshot: tour-newgame-step2-${LANG}
+- tapOn:
+    id: "power:England"
+- tapOn:
+    id: "level:normal"
+- assertVisible:
+    id: "btn:start"
+- waitForAnimationToEnd
+- takeScreenshot: tour-newgame-step3-${LANG}
+- tapOn:
+    id: "btn:start"
+- extendedWaitUntil:
+    visible:
+      id: "btn:ready"
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: tour-game-${LANG}
+- tapOn:
+    id: "unit:lon"
+- assertVisible:
+    id: "order-arc"
+- waitForAnimationToEnd
+- takeScreenshot: tour-select-${LANG}
+- tapOn:
+    id: "order-type:Move"
+- assertVisible:
+    id: "target:nth"
+- takeScreenshot: tour-move-${LANG}
+- tapOn:
+    id: "target:nth"
+- waitForAnimationToEnd
+- takeScreenshot: tour-ordered-${LANG}
+- tapOn:
+    id: "orders-handle"
+- assertVisible:
+    id: "sheet:orders"
+- waitForAnimationToEnd
+- takeScreenshot: tour-orders-${LANG}
+- tapOn:
+    id: "orders-handle"
+- tapOn:
+    id: "btn:menu"
+- assertVisible:
+    id: "sheet:menu"
+- waitForAnimationToEnd
+- takeScreenshot: tour-menu-${LANG}
+- tapOn:
+    id: "btn:menu"
+- assertNotVisible:
+    id: "sheet:menu"
+- tapOn:
+    id: "btn:ready"
+- runFlow:
+    file: ../helpers/end_turn_anyway.yaml
+- takeScreenshot: tour-ready-${LANG}
+- runFlow:
+    file: ../release/skip_anim.yaml
+- runFlow:
+    file: ../helpers/results_next.yaml
+- extendedWaitUntil:
+    visible:
+      id: "btn:ready"
+    timeout: 120000
+- runFlow:
+    file: ../release/skip_anim.yaml
+- waitForAnimationToEnd
+- takeScreenshot: tour-resolved-${LANG}
+- tapOn:
+    id: "btn:menu"
+- tapOn:
+    id: "menu:home"
+- extendedWaitUntil:
+    visible:
+      id: "btn:continue"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: tour-home-${LANG}
+- tapOn:
+    id: "btn:saved-games"
+- assertVisible:
+    id: "sheet:saves"
+- waitForAnimationToEnd
+- takeScreenshot: tour-saves-${LANG}
+- back
+- tapOn:
+    id: "btn:settings"
+- assertVisible:
+    id: "sheet:settings"
+- waitForAnimationToEnd
+- takeScreenshot: tour-settings-${LANG}
+- tapOn:
+    id: "setting:colour-blind"
+- back
+- tapOn:
+    id: "btn:continue"
+- extendedWaitUntil:
+    visible:
+      id: "btn:ready"
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: tour-colorblind-${LANG}
+- back
+- tapOn:
+    id: "btn:settings"
+- tapOn:
+    id: "setting:colour-blind"
+- back
+- tapOn:
+    id: "btn:tutorial"
+- extendedWaitUntil:
+    visible:
+      id: "coach-mark"
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: tour-tutorial-${LANG}
+- tapOn:
+    id: "tutorial:next"
+- waitForAnimationToEnd
+- takeScreenshot: tour-tutorial-step2-${LANG}
+- tapOn:
+    id: "tutorial:exit"
+- extendedWaitUntil:
+    visible:
+      id: "home-card"
+    timeout: 10000
+# Game over: the crafted save f-solo (England one Move from a solo), animation off.
+- launchApp:
+    stopApp: true
+    arguments:
+      mapFit: true
+      scenario: f-solo
+- extendedWaitUntil:
+    visible:
+      id: "btn:ready"
+    timeout: 30000
+- tapOn:
+    id: "unit:ukr"
+- tapOn:
+    id: "order-type:Move"
+- tapOn:
+    id: "target:rum"
+- tapOn:
+    id: "btn:ready"
+- runFlow:
+    file: ../helpers/end_turn_anyway.yaml
+- runFlow:
+    file: ../release/skip_anim.yaml
+- runFlow:
+    file: ../helpers/results_next.yaml
+- extendedWaitUntil:
+    visible:
+      id: "game-over"
+    timeout: 120000
+- runFlow:
+    file: ../release/skip_anim.yaml
+- waitForAnimationToEnd
+- takeScreenshot: tour-end-${LANG}

@@ -1,0 +1,142 @@
+# VAL-CROSS-014/015: Home -> New game -> variant:wwii -> first power (Britain) -> level:easy -> game on
+# the wwii map in its start phase (Spring 1938 Movement) with the core's start units -> Ready advances.
+# Generated from corecli variants/state; taps by test tag only. Run with the app locale en.
+appId: com.waltzofempires
+---
+- launchApp:
+    stopApp: true
+    arguments:
+      mapFit: true
+- tapOn:
+    id: "btn:new-game"
+- runFlow:
+    file: ../helpers/scroll_to_map.yaml
+    env:
+      MAP: wwii
+- tapOn:
+    id: "variant:wwii"
+- assertVisible:
+    id: "power:Britain"
+- assertVisible:
+    id: "power:France"
+- assertVisible:
+    id: "power:Germany"
+- assertVisible:
+    id: "power:Italy"
+- assertVisible:
+    id: "power:Soviet Russia"
+- takeScreenshot: wwii-powers
+- tapOn:
+    id: "power:Britain"
+- tapOn:
+    id: "level:easy"
+- tapOn:
+    id: "btn:start"
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+      text: "Spring 1938 Movement"
+    timeout: 30000
+- assertVisible:
+    id: "unit:ale"
+- assertVisible:
+    id: "unit:alg"
+- assertVisible:
+    id: "unit:ber"
+- assertVisible:
+    id: "unit:bor"
+- assertVisible:
+    id: "unit:brl"
+- assertVisible:
+    id: "unit:brs"
+- assertVisible:
+    id: "unit:fra"
+- assertVisible:
+    id: "unit:geo"
+- assertVisible:
+    id: "unit:gib"
+- assertVisible:
+    id: "unit:han"
+- assertVisible:
+    id: "unit:inv"
+- assertVisible:
+    id: "unit:kie"
+- assertVisible:
+    id: "unit:kiv"
+- assertVisible:
+    id: "unit:kon"
+- assertVisible:
+    id: "unit:len"
+- assertVisible:
+    id: "unit:liv"
+- assertVisible:
+    id: "unit:lon"
+- assertVisible:
+    id: "unit:mar"
+- assertVisible:
+    id: "unit:mil"
+- assertVisible:
+    id: "unit:min"
+- assertVisible:
+    id: "unit:mos"
+- assertVisible:
+    id: "unit:mun"
+- assertVisible:
+    id: "unit:mur"
+- assertVisible:
+    id: "unit:nap"
+- assertVisible:
+    id: "unit:new"
+- assertVisible:
+    id: "unit:orl"
+- assertVisible:
+    id: "unit:pal"
+- assertVisible:
+    id: "unit:par"
+- assertVisible:
+    id: "unit:rom"
+- assertVisible:
+    id: "unit:sar"
+- assertVisible:
+    id: "unit:sic"
+- assertVisible:
+    id: "unit:sta"
+- assertVisible:
+    id: "unit:tou"
+- assertVisible:
+    id: "unit:tre"
+# Tripoli lies under the orders handle at 1.0× on emulator-5582 (2400 × 1080): Compose leaves a
+# node out of the accessibility tree while the HUD covers it whole. helpers/unit_visible.yaml
+# asserts it strictly when shown and records it with a covered-unit-tri screenshot otherwise.
+- runFlow:
+    file: ../helpers/unit_visible.yaml
+    env:
+      UNIT: tri
+- takeScreenshot: wwii-game
+- tapOn:
+    id: "btn:ready"
+- runFlow:
+    file: ../helpers/end_turn_anyway.yaml
+- runFlow:
+    when:
+      visible:
+        id: "btn:skip-anim"
+    commands:
+      - tapOn:
+          id: "btn:skip-anim"
+          optional: true
+- runFlow:
+    file: ../helpers/results_next.yaml
+- extendedWaitUntil:
+    notVisible:
+      id: "phase-label"
+      text: "Spring 1938 Movement"
+    timeout: 180000
+- extendedWaitUntil:
+    visible:
+      id: "btn:ready"
+    timeout: 60000
+- takeScreenshot: wwii-after-ready
+- back
+- assertVisible:
+    id: "btn:new-game"

@@ -1,0 +1,42 @@
+# VAL-ANIM-019 (c): the animation switch defaults to on, and off survives a force-stop.
+# English locale. clearState only on the first launch, so the second launch keeps preferences.
+appId: com.waltzofempires
+---
+- launchApp:
+    clearState: true
+    stopApp: true
+- extendedWaitUntil:
+    visible:
+      id: "btn:settings"
+    timeout: 30000
+- tapOn:
+    id: "btn:settings"
+- runFlow: helpers/settings_last_row.yaml
+- assertVisible:
+    id: "setting:animation-value"
+    text: "On"
+- tapOn:
+    id: "setting:animation"
+- assertVisible:
+    id: "setting:animation-value"
+    text: "Off"
+- takeScreenshot: anim-settings-off
+- stopApp
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible:
+      id: "btn:settings"
+    timeout: 30000
+- tapOn:
+    id: "btn:settings"
+- runFlow: helpers/settings_last_row.yaml
+- assertVisible:
+    id: "setting:animation-value"
+    text: "Off"
+- tapOn:
+    id: "setting:animation"
+- assertVisible:
+    id: "setting:animation-value"
+    text: "On"
+- takeScreenshot: anim-settings-on

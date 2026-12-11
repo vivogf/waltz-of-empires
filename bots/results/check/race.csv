@@ -1,0 +1,5 @@
+game,seed,test_seats,winner,end_year,secs,test_think_median,test_think_max,sc_Austria,sc_England,sc_France,sc_Germany,sc_Italy,sc_Turkey,sc_Russia,sos_Austria,sos_England,sos_France,sos_Germany,sos_Italy,sos_Turkey,sos_Russia
+3,1000003,Austria+Italy,,1904,0.53,0.0037,0.1117,3,4,6,4,4,5,6,0.05844,0.10390,0.23377,0.10390,0.10390,0.16234,0.23377
+2,1000002,Austria+Germany,,1904,0.57,0.0738,0.1105,3,5,6,5,5,5,4,0.05590,0.15528,0.22360,0.15528,0.15528,0.15528,0.09938
+1,1000001,Austria+France,,1904,0.61,0.0717,0.0816,3,4,6,6,7,4,4,0.05056,0.08989,0.20225,0.20225,0.27528,0.08989,0.08989
+0,1000000,Austria+England,,1904,0.80,0.0769,0.1116,4,6,5,4,6,4,4,0.09938,0.22360,0.15528,0.09938,0.22360,0.09938,0.09938

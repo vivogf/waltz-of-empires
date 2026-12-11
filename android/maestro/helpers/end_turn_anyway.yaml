@@ -1,0 +1,17 @@
+# After a tap on btn:ready: with orders missing, Ready opens the confirmation card
+# (ready-confirm); this taps End turn anyway (btn:ready-confirm). With complete orders the
+# turn has started and there is no card (the optional wait gives up after 1.5 s).
+appId: com.waltzofempires
+---
+- extendedWaitUntil:
+    visible:
+      id: "ready-confirm"
+    timeout: 1500
+    optional: true
+- runFlow:
+    when:
+      visible:
+        id: "ready-confirm"
+    commands:
+      - tapOn:
+          id: "btn:ready-confirm"

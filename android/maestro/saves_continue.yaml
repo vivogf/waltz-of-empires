@@ -1,0 +1,127 @@
+# VAL-SAVE-008/014 (first half): one game, one phase, Home, Continue opens it.
+# Continue is hidden until the first save exists; here the game saved at start and after Ready.
+# English emulator, seed 1. Run on a test emulator under the device lock.
+appId: com.waltzofempires
+---
+- launchApp:
+    stopApp: true
+    arguments:
+      mapFit: true
+      seed: 1
+- tapOn:
+    id: "btn:new-game"
+- tapOn:
+    id: "variant:classical"
+- tapOn:
+    id: "power:France"
+- tapOn:
+    id: "level:easy"
+- tapOn:
+    id: "btn:start"
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+    timeout: 30000
+- tapOn:
+    id: "unit:par"
+- tapOn:
+    id: "order-type:Move"
+- tapOn:
+    id: "target:bur"
+- runFlow:
+    when:
+      notVisible:
+        id: "sheet:orders"
+    commands:
+      - tapOn:
+          id: "orders-handle"
+- assertVisible:
+    id: "order-row:par"
+- runFlow:
+    when:
+      visible:
+        id: "sheet:orders"
+    commands:
+      - tapOn:
+          id: "orders-handle"
+- tapOn:
+    id: "btn:ready"
+- tapOn:
+    id: "btn:ready-confirm"
+- runFlow:
+    file: helpers/results_next.yaml
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+      text: "Fall 1901 Movement"
+    timeout: 90000
+- takeScreenshot: saves-continue-phase
+- back
+- assertVisible:
+    id: "btn:continue"
+- assertVisible:
+    id: "btn:saved-games"
+- tapOn:
+    id: "btn:continue"
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+      text: "Fall 1901 Movement"
+    timeout: 30000
+- assertVisible:
+    id: "power-label"
+    text: "France"
+- takeScreenshot: saves-continue-opened
+# Second game becomes the most recent: Continue must open it after a real restart.
+- back
+- tapOn:
+    id: "btn:new-game"
+- tapOn:
+    id: "variant:classical"
+- tapOn:
+    id: "power:Italy"
+- tapOn:
+    id: "level:easy"
+- tapOn:
+    id: "btn:start"
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+    timeout: 30000
+- tapOn:
+    id: "unit:rom"
+- tapOn:
+    id: "order-type:Move"
+- tapOn:
+    id: "target:ven"
+- tapOn:
+    id: "btn:ready"
+- tapOn:
+    id: "btn:ready-confirm"
+- runFlow:
+    file: helpers/results_next.yaml
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+      text: "Fall 1901 Movement"
+    timeout: 90000
+- back
+- launchApp:
+    stopApp: true
+    arguments:
+      mapFit: true
+- extendedWaitUntil:
+    visible:
+      id: "btn:continue"
+    timeout: 30000
+- tapOn:
+    id: "btn:continue"
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+      text: "Fall 1901 Movement"
+    timeout: 30000
+- assertVisible:
+    id: "power-label"
+    text: "Italy"
+- takeScreenshot: saves-continue-most-recent

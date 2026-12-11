@@ -1,0 +1,23 @@
+# Brings the map row variant:${MAP} of the New game list into Maestro's view and leaves it there.
+# The rows scroll down with the whole sheet. Short slow upward swipes in the middle of the sheet
+# (a quarter of the height, about one row at normal text) cannot jump a row past the window; at
+# text x2 the last row needs about 30 of them. Compose leaves a row
+# that is wholly out of the window out of the accessibility tree, so notVisible holds until it
+# shows; a tap hits the shown part of a row.
+appId: com.waltzofempires
+---
+- repeat:
+    while:
+      notVisible:
+        id: "variant:${MAP}"
+    times: 40
+    commands:
+      - swipe:
+          start: 50%, 70%
+          end: 50%, 45%
+          duration: 1000
+# A tap while the list still flings only stops the fling.
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertVisible:
+    id: "variant:${MAP}"

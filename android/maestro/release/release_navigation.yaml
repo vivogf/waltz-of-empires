@@ -1,0 +1,173 @@
+# VAL-CROSS-017 on the release build: every screen is reached from Home by taps only, and
+# system back returns one level (New game steps one step at a time, top-level screens to Home).
+# Clean install, English app locale, landscape. The caller checks afterwards that a final back on
+# Home sends the app to the background and that logcat has no crash or ANR.
+appId: com.waltzofempires
+---
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "btn:new-game"
+    timeout: 30000
+- assertNotVisible:
+    id: "btn:debug-bots"
+- assertNotVisible:
+    id: "btn:continue"
+- takeScreenshot: nav-00-home
+# New game: map list -> power step -> level step -> Rules, then back one step at a time.
+- tapOn:
+    id: "btn:new-game"
+- assertVisible:
+    id: "variant:classical"
+- takeScreenshot: nav-01-new-game-maps
+- tapOn:
+    id: "variant:classical"
+- assertVisible:
+    id: "power:England"
+- tapOn:
+    id: "power:England"
+- assertVisible:
+    id: "level:easy"
+- takeScreenshot: nav-02-new-game-power-level
+- tapOn:
+    id: "btn:rules"
+- assertVisible:
+    id: "rules-title"
+    text: ".*Classic.*"
+- assertVisible:
+    id: "rules-text"
+- takeScreenshot: nav-03-rules-classical
+- back
+- assertVisible:
+    id: "level:easy"
+- assertVisible:
+    id: "btn:start"
+- back
+- assertVisible:
+    id: "power:England"
+- assertVisible:
+    id: "picked-map"
+- back
+- assertVisible:
+    id: "variant:classical"
+- assertNotVisible:
+    id: "power:England"
+- back
+- assertVisible:
+    id: "btn:new-game"
+# Saved games (empty), Settings, Authors & Licenses, each back to Home.
+- tapOn:
+    id: "btn:saved-games"
+- assertVisible:
+    id: "saved-games-title"
+- takeScreenshot: nav-04-saved-games-empty
+- back
+- assertVisible:
+    id: "btn:new-game"
+- tapOn:
+    id: "btn:settings"
+- assertVisible:
+    id: "settings-title"
+- takeScreenshot: nav-05-settings
+- back
+- assertVisible:
+    id: "btn:new-game"
+- tapOn:
+    id: "btn:authors"
+- assertVisible:
+    id: "authors-title"
+- assertVisible:
+    text: ".*github.com/zond/godip, GPL-3.0.*"
+- assertVisible:
+    id: "authors-source"
+- takeScreenshot: nav-06-authors-top
+- scrollUntilVisible:
+    element:
+      id: "authors-map:civilwar"
+    direction: DOWN
+- takeScreenshot: nav-07-authors-map-credits
+- scrollUntilVisible:
+    element:
+      id: "authors-disclaimer"
+    direction: DOWN
+- takeScreenshot: nav-08-authors-data-disclaimer
+- back
+- assertVisible:
+    id: "btn:new-game"
+# Tutorial: back from step 1 goes Home; then exit it from a later step.
+- tapOn:
+    id: "btn:tutorial"
+- extendedWaitUntil:
+    visible:
+      id: "tutorial:step-1"
+    timeout: 10000
+- takeScreenshot: nav-09-tutorial
+- back
+- assertVisible:
+    id: "btn:new-game"
+- tapOn:
+    id: "btn:tutorial"
+- extendedWaitUntil:
+    visible:
+      id: "tutorial:step-1"
+    timeout: 10000
+- tapOn:
+    id: "tutorial:next"
+- assertVisible:
+    id: "tutorial:step-2"
+- tapOn:
+    id: "tutorial:exit"
+- extendedWaitUntil:
+    visible:
+      id: "btn:new-game"
+    timeout: 10000
+# After the tutorial a normal game starts; back from the game goes Home.
+- tapOn:
+    id: "btn:new-game"
+- tapOn:
+    id: "variant:classical"
+- tapOn:
+    id: "power:France"
+- tapOn:
+    id: "level:easy"
+- tapOn:
+    id: "btn:start"
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+      text: "Spring 1901 Movement"
+    timeout: 30000
+- assertVisible:
+    id: "unit:par"
+- takeScreenshot: nav-10-game
+- back
+- assertVisible:
+    id: "btn:new-game"
+# Continue and Saved games now that a game exists.
+- assertVisible:
+    id: "btn:continue"
+- tapOn:
+    id: "btn:continue"
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+      text: "Spring 1901 Movement"
+    timeout: 30000
+- assertVisible:
+    id: "power-label"
+    text: "France"
+- takeScreenshot: nav-11-continue
+- back
+- assertVisible:
+    id: "btn:new-game"
+- tapOn:
+    id: "btn:saved-games"
+- assertVisible:
+    id: "saved-games-title"
+- assertNotVisible:
+    id: "saved-games-empty"
+- takeScreenshot: nav-12-saved-games-one
+- back
+- assertVisible:
+    id: "btn:new-game"
+- takeScreenshot: nav-13-home-final

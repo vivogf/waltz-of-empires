@@ -1,0 +1,59 @@
+# VAL-LEGAL-008: Authors & Licenses shows the app licence, the source link, every map's credits,
+# the disclaimer and the EB Garamond OFL text; tapping the link opens it (ACTION_VIEW, see logcat).
+# The link text must equal SOURCE_URL in android/shared/.../ui/SourceCode.kt.
+appId: com.waltzofempires
+---
+- launchApp:
+    stopApp: true
+    arguments:
+      seed: 1
+- extendedWaitUntil:
+    visible:
+      id: "btn:authors"
+    timeout: 30000
+- tapOn:
+    id: "btn:authors"
+- assertVisible:
+    id: "authors-title"
+- assertVisible:
+    id: "authors-app"
+- assertVisible:
+    id: "authors-source"
+    text: "https://github.com/vivogf/waltz-of-empires"
+- takeScreenshot: authors-1-top
+- tapOn:
+    id: "authors-source"
+- waitForAnimationToEnd
+- takeScreenshot: authors-2-after-link
+- launchApp:
+    stopApp: true
+    arguments:
+      seed: 1
+- extendedWaitUntil:
+    visible:
+      id: "btn:authors"
+    timeout: 30000
+- tapOn:
+    id: "btn:authors"
+- scrollUntilVisible:
+    element:
+      id: "authors-map:civilwar"
+    direction: DOWN
+- takeScreenshot: authors-3-maps
+- scrollUntilVisible:
+    element:
+      id: "authors-map:pure"
+    direction: DOWN
+- takeScreenshot: authors-4-maps-end
+- scrollUntilVisible:
+    element:
+      id: "authors-disclaimer"
+    direction: DOWN
+- takeScreenshot: authors-5-disclaimer
+- scrollUntilVisible:
+    element:
+      id: "authors-font-licence"
+    direction: DOWN
+- assertVisible:
+    text: ".*Deborah Khodanovich.*"
+- takeScreenshot: authors-6-font-licence

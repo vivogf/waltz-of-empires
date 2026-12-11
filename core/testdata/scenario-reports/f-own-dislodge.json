@@ -1,0 +1,592 @@
+{
+ "about": "F-OWN-DISLODGE: Fall 1901 Movement, England A hol, F nth, F lon; Germany (bot) A ruh, F hel, A ber, A mun (kie removed); pending England hol Hold, nth Hold, lon Hold; pending Germany ruh Move hol, hel Support ruh hol, ber Hold, mun Hold: the English army in hol is dislodged and may retreat to bel or kie",
+ "advance": {
+  "phases": [
+   {
+    "botThinkMs": {
+     "Austria": 0,
+     "France": 0,
+     "Germany": 0,
+     "Italy": 0,
+     "Russia": 0,
+     "Turkey": 0
+    },
+    "bounces": [
+     {
+      "nations": [
+       "France"
+      ],
+      "province": "bre"
+     },
+     {
+      "nations": [
+       "Russia"
+      ],
+      "province": "mos"
+     }
+    ],
+    "built": [],
+    "disbanded": [],
+    "dislodged": [
+     {
+      "by": "ruh",
+      "nation": "England",
+      "province": "hol",
+      "type": "Army"
+     }
+    ],
+    "holds": [
+     {
+      "hold": 1,
+      "nation": "France",
+      "province": "bre",
+      "supports": []
+     },
+     {
+      "hold": 1,
+      "nation": "England",
+      "province": "hol",
+      "supports": []
+     },
+     {
+      "hold": 1,
+      "nation": "Russia",
+      "province": "mos",
+      "supports": []
+     }
+    ],
+    "moves": [
+     {
+      "from": "mar",
+      "nation": "France",
+      "to": "spa",
+      "type": "Army"
+     },
+     {
+      "from": "ruh",
+      "nation": "Germany",
+      "to": "hol",
+      "type": "Army"
+     }
+    ],
+    "orders": [
+     {
+      "nation": "Turkey",
+      "order": [
+       "ank",
+       "Hold"
+      ],
+      "result": "success"
+     },
+     {
+      "nation": "Germany",
+      "order": [
+       "ber",
+       "Hold"
+      ],
+      "result": "success"
+     },
+     {
+      "detail": "ErrInvalidSupporteeOrder",
+      "nation": "France",
+      "order": [
+       "bre",
+       "Support",
+       "lon",
+       "eng"
+      ],
+      "result": "void"
+     },
+     {
+      "nation": "Austria",
+      "order": [
+       "bud",
+       "Support",
+       "tri",
+       "tri"
+      ],
+      "result": "success"
+     },
+     {
+      "nation": "Turkey",
+      "order": [
+       "con",
+       "Hold"
+      ],
+      "result": "success"
+     },
+     {
+      "nation": "Germany",
+      "order": [
+       "hel",
+       "Support",
+       "ruh",
+       "hol"
+      ],
+      "result": "success"
+     },
+     {
+      "nation": "England",
+      "order": [
+       "hol",
+       "Hold"
+      ],
+      "result": "dislodged"
+     },
+     {
+      "nation": "England",
+      "order": [
+       "lon",
+       "Hold"
+      ],
+      "result": "success"
+     },
+     {
+      "nation": "France",
+      "order": [
+       "mar",
+       "Move",
+       "spa"
+      ],
+      "result": "success"
+     },
+     {
+      "nation": "Russia",
+      "order": [
+       "mos",
+       "Hold"
+      ],
+      "result": "success"
+     },
+     {
+      "nation": "Germany",
+      "order": [
+       "mun",
+       "Hold"
+      ],
+      "result": "success"
+     },
+     {
+      "nation": "Italy",
+      "order": [
+       "nap",
+       "Hold"
+      ],
+      "result": "success"
+     },
+     {
+      "nation": "England",
+      "order": [
+       "nth",
+       "Hold"
+      ],
+      "result": "success"
+     },
+     {
+      "detail": "ErrBounce:bre",
+      "nation": "France",
+      "order": [
+       "par",
+       "Move",
+       "bre"
+      ],
+      "result": "bounce"
+     },
+     {
+      "detail": "ErrInvalidSupporteeOrder",
+      "nation": "Italy",
+      "order": [
+       "rom",
+       "Support",
+       "ven",
+       "tus"
+      ],
+      "result": "void"
+     },
+     {
+      "nation": "Germany",
+      "order": [
+       "ruh",
+       "Move",
+       "hol"
+      ],
+      "result": "success"
+     },
+     {
+      "nation": "Russia",
+      "order": [
+       "sev",
+       "Hold"
+      ],
+      "result": "success"
+     },
+     {
+      "nation": "Turkey",
+      "order": [
+       "smy",
+       "Hold"
+      ],
+      "result": "success"
+     },
+     {
+      "nation": "Russia",
+      "order": [
+       "stp/sc",
+       "Hold"
+      ],
+      "result": "success"
+     },
+     {
+      "detail": "ErrInvalidSupporteeOrder",
+      "nation": "Austria",
+      "order": [
+       "tri",
+       "Support",
+       "rom",
+       "ven"
+      ],
+      "result": "void"
+     },
+     {
+      "detail": "ErrInvalidSupporteeOrder",
+      "nation": "Italy",
+      "order": [
+       "ven",
+       "Support",
+       "bud",
+       "tri"
+      ],
+      "result": "void"
+     },
+     {
+      "detail": "ErrInvalidSupporteeOrder",
+      "nation": "Austria",
+      "order": [
+       "vie",
+       "Support",
+       "mun",
+       "boh"
+      ],
+      "result": "void"
+     },
+     {
+      "detail": "ErrBounce:mos",
+      "nation": "Russia",
+      "order": [
+       "war",
+       "Move",
+       "mos"
+      ],
+      "result": "bounce"
+     }
+    ],
+    "phase": {
+     "season": "Fall",
+     "type": "Movement",
+     "year": 1901
+    },
+    "retreats": [],
+    "scChanges": [],
+    "strengths": [
+     {
+      "attack": 1,
+      "from": "mar",
+      "nation": "France",
+      "prevent": 1,
+      "supports": [],
+      "to": "spa"
+     },
+     {
+      "attack": 0,
+      "from": "par",
+      "nation": "France",
+      "prevent": 1,
+      "supports": [],
+      "to": "bre"
+     },
+     {
+      "attack": 2,
+      "from": "ruh",
+      "nation": "Germany",
+      "prevent": 2,
+      "supports": [
+       "hel"
+      ],
+      "to": "hol"
+     },
+     {
+      "attack": 0,
+      "from": "war",
+      "nation": "Russia",
+      "prevent": 1,
+      "supports": [],
+      "to": "mos"
+     }
+    ],
+    "supports": [
+     {
+      "at": "bre",
+      "nation": "France",
+      "notCutBy": [
+       {
+        "from": "par",
+        "reason": "sameNation"
+       }
+      ],
+      "result": "notMatched",
+      "to": "eng",
+      "unit": "lon"
+     },
+     {
+      "at": "bud",
+      "nation": "Austria",
+      "result": "counted",
+      "unit": "tri"
+     },
+     {
+      "at": "hel",
+      "nation": "Germany",
+      "result": "counted",
+      "to": "hol",
+      "unit": "ruh"
+     },
+     {
+      "at": "rom",
+      "nation": "Italy",
+      "result": "notMatched",
+      "to": "tus",
+      "unit": "ven"
+     },
+     {
+      "at": "tri",
+      "nation": "Austria",
+      "result": "notMatched",
+      "to": "ven",
+      "unit": "rom"
+     },
+     {
+      "at": "ven",
+      "nation": "Italy",
+      "result": "notMatched",
+      "to": "tri",
+      "unit": "bud"
+     },
+     {
+      "at": "vie",
+      "nation": "Austria",
+      "result": "notMatched",
+      "to": "boh",
+      "unit": "mun"
+     }
+    ]
+   }
+  ],
+  "state": {
+   "adjustments": {},
+   "control": {
+    "alb": "Austria",
+    "ank": "Turkey",
+    "apu": "Italy",
+    "ber": "Germany",
+    "bre": "France",
+    "bud": "Austria",
+    "cly": "England",
+    "con": "Turkey",
+    "edi": "England",
+    "fin": "Russia",
+    "gas": "France",
+    "kie": "Germany",
+    "lon": "England",
+    "lvn": "Russia",
+    "lvp": "England",
+    "mar": "France",
+    "mos": "Russia",
+    "mun": "Germany",
+    "nap": "Italy",
+    "par": "France",
+    "pic": "France",
+    "rom": "Italy",
+    "ruh": "Germany",
+    "sev": "Russia",
+    "smy": "Turkey",
+    "stp": "Russia",
+    "syr": "Turkey",
+    "tri": "Austria",
+    "tus": "Italy",
+    "ukr": "Russia",
+    "ven": "Italy",
+    "vie": "Austria",
+    "wal": "England",
+    "war": "Russia",
+    "yor": "England"
+   },
+   "dislodged": [
+    {
+     "attackerFrom": "ruh",
+     "nation": "England",
+     "province": "hol",
+     "type": "Army"
+    }
+   ],
+   "draw": false,
+   "finished": false,
+   "gameId": "g1",
+   "human": "England",
+   "pendingOrders": {},
+   "phase": {
+    "season": "Fall",
+    "type": "Retreat",
+    "year": 1901
+   },
+   "scCounts": {
+    "Austria": 3,
+    "England": 3,
+    "France": 3,
+    "Germany": 3,
+    "Italy": 3,
+    "Russia": 4,
+    "Turkey": 3
+   },
+   "seed": 1,
+   "supplyCenters": {
+    "ank": "Turkey",
+    "ber": "Germany",
+    "bre": "France",
+    "bud": "Austria",
+    "con": "Turkey",
+    "edi": "England",
+    "kie": "Germany",
+    "lon": "England",
+    "lvp": "England",
+    "mar": "France",
+    "mos": "Russia",
+    "mun": "Germany",
+    "nap": "Italy",
+    "par": "France",
+    "rom": "Italy",
+    "sev": "Russia",
+    "smy": "Turkey",
+    "stp": "Russia",
+    "tri": "Austria",
+    "ven": "Italy",
+    "vie": "Austria",
+    "war": "Russia"
+   },
+   "units": [
+    {
+     "nation": "Turkey",
+     "province": "ank",
+     "type": "Fleet"
+    },
+    {
+     "nation": "Germany",
+     "province": "ber",
+     "type": "Army"
+    },
+    {
+     "nation": "France",
+     "province": "bre",
+     "type": "Fleet"
+    },
+    {
+     "nation": "Austria",
+     "province": "bud",
+     "type": "Army"
+    },
+    {
+     "nation": "Turkey",
+     "province": "con",
+     "type": "Army"
+    },
+    {
+     "nation": "Germany",
+     "province": "hel",
+     "type": "Fleet"
+    },
+    {
+     "nation": "Germany",
+     "province": "hol",
+     "type": "Army"
+    },
+    {
+     "nation": "England",
+     "province": "lon",
+     "type": "Fleet"
+    },
+    {
+     "nation": "Russia",
+     "province": "mos",
+     "type": "Army"
+    },
+    {
+     "nation": "Germany",
+     "province": "mun",
+     "type": "Army"
+    },
+    {
+     "nation": "Italy",
+     "province": "nap",
+     "type": "Fleet"
+    },
+    {
+     "nation": "England",
+     "province": "nth",
+     "type": "Fleet"
+    },
+    {
+     "nation": "France",
+     "province": "par",
+     "type": "Army"
+    },
+    {
+     "nation": "Italy",
+     "province": "rom",
+     "type": "Army"
+    },
+    {
+     "nation": "Russia",
+     "province": "sev",
+     "type": "Fleet"
+    },
+    {
+     "nation": "Turkey",
+     "province": "smy",
+     "type": "Army"
+    },
+    {
+     "nation": "France",
+     "province": "spa",
+     "type": "Army"
+    },
+    {
+     "nation": "Russia",
+     "province": "stp/sc",
+     "type": "Fleet"
+    },
+    {
+     "nation": "Austria",
+     "province": "tri",
+     "type": "Fleet"
+    },
+    {
+     "nation": "Italy",
+     "province": "ven",
+     "type": "Army"
+    },
+    {
+     "nation": "Austria",
+     "province": "vie",
+     "type": "Army"
+    },
+    {
+     "nation": "Russia",
+     "province": "war",
+     "type": "Army"
+    }
+   ],
+   "variant": "classical",
+   "winner": ""
+  }
+ },
+ "submit": {}
+}

@@ -1,0 +1,19 @@
+# No reset here: caller controls first launch and locale.
+appId: com.waltzofempires
+---
+- assertVisible:
+    id: "btn:new-game"
+- tapOn:
+    id: "btn:new-game"
+- tapOn:
+    id: "variant:classical"
+- tapOn:
+    id: "power:${POWER}"
+- tapOn:
+    id: "level:easy"
+- tapOn:
+    id: "btn:start"
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+    timeout: 20000

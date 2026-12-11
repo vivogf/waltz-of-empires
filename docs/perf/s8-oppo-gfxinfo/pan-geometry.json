@@ -1,0 +1,305 @@
+{
+ "mapAreaPx": {
+  "left": 0,
+  "top": 0,
+  "width": 1612,
+  "height": 720
+ },
+ "fitMapSizePx": {
+  "width": 769,
+  "height": 720
+ },
+ "overlaysPx": [
+  {
+   "tag": "phase-label",
+   "left": 92,
+   "top": 24,
+   "right": 335,
+   "bottom": 112
+  },
+  {
+   "tag": "power-label",
+   "left": 367,
+   "top": 24,
+   "right": 502,
+   "bottom": 112
+  },
+  {
+   "tag": "btn:menu",
+   "left": 1464,
+   "top": -4,
+   "right": 1616,
+   "bottom": 148
+  },
+  {
+   "tag": "orders-handle",
+   "left": 634,
+   "top": 572,
+   "right": 1042,
+   "bottom": 724
+  },
+  {
+   "tag": "btn:ready",
+   "left": 1242,
+   "top": 564,
+   "right": 1616,
+   "bottom": 724
+  }
+ ],
+ "firstIteration": [
+  {
+   "zoom": 1.99,
+   "mapSizePx": {
+    "width": 1530,
+    "height": 1432
+   },
+   "dragCount": 8,
+   "drags": [
+    {
+     "axis": "y",
+     "dragPx": 320,
+     "mapMovedPx": 320,
+     "node": "province:cly"
+    },
+    {
+     "axis": "y",
+     "dragPx": -320,
+     "mapMovedPx": -320,
+     "node": "province:nwy"
+    },
+    {
+     "axis": "y",
+     "dragPx": -320,
+     "mapMovedPx": -320,
+     "node": "province:sev"
+    },
+    {
+     "axis": "y",
+     "dragPx": 320,
+     "mapMovedPx": 320,
+     "node": "province:bre"
+    },
+    {
+     "axis": "y",
+     "dragPx": 320,
+     "mapMovedPx": 320,
+     "node": "province:cly"
+    },
+    {
+     "axis": "y",
+     "dragPx": -320,
+     "mapMovedPx": -320,
+     "node": "province:nwy"
+    },
+    {
+     "axis": "y",
+     "dragPx": -320,
+     "mapMovedPx": -320,
+     "node": "province:sev"
+    },
+    {
+     "axis": "y",
+     "dragPx": 320,
+     "mapMovedPx": 320,
+     "node": "unit:bre"
+    }
+   ],
+   "rangePx": {
+    "x": -82,
+    "y": 712
+   },
+   "movedYPx": 2560
+  },
+  {
+   "zoom": 3.98,
+   "mapSizePx": {
+    "width": 3060,
+    "height": 2865
+   },
+   "dragCount": 13,
+   "drags": [
+    {
+     "axis": "x",
+     "dragPx": 652,
+     "mapMovedPx": 652,
+     "node": "province:ber"
+    },
+    {
+     "axis": "x",
+     "dragPx": -652,
+     "mapMovedPx": -652,
+     "node": "province:kie"
+    },
+    {
+     "axis": "x",
+     "dragPx": -652,
+     "mapMovedPx": -652,
+     "node": "province:gal"
+    },
+    {
+     "axis": "x",
+     "dragPx": 652,
+     "mapMovedPx": 652,
+     "node": "province:bal"
+    },
+    {
+     "axis": "x",
+     "dragPx": 652,
+     "mapMovedPx": 652,
+     "node": "province:ber"
+    },
+    {
+     "axis": "x",
+     "dragPx": -652,
+     "mapMovedPx": -652,
+     "node": "province:kie"
+    },
+    {
+     "axis": "x",
+     "dragPx": -652,
+     "mapMovedPx": -652,
+     "node": "province:gal"
+    },
+    {
+     "axis": "x",
+     "dragPx": 652,
+     "mapMovedPx": 652,
+     "node": "province:bal"
+    },
+    {
+     "axis": "y",
+     "dragPx": 468,
+     "mapMovedPx": 468,
+     "node": "province:den"
+    },
+    {
+     "axis": "y",
+     "dragPx": -234,
+     "mapMovedPx": -234,
+     "node": "province:bot"
+    },
+    {
+     "axis": "y",
+     "dragPx": -234,
+     "mapMovedPx": -234,
+     "node": "province:bal"
+    },
+    {
+     "axis": "y",
+     "dragPx": -468,
+     "mapMovedPx": -468,
+     "node": "province:lon"
+    },
+    {
+     "axis": "y",
+     "dragPx": 468,
+     "mapMovedPx": 468,
+     "node": "province:gal"
+    }
+   ],
+   "rangePx": {
+    "x": 1448,
+    "y": 2145
+   },
+   "movedXPx": 5216,
+   "movedYPx": 1872
+  }
+ ],
+ "iterations": [
+  {
+   "drags": 21,
+   "mapMovedXPx": 5216,
+   "mapMovedYPx": 4432,
+   "levels": [
+    {
+     "zoom": 1.99,
+     "drags": 8,
+     "movedXPx": 0,
+     "movedYPx": 2560
+    },
+    {
+     "zoom": 3.98,
+     "drags": 13,
+     "movedXPx": 5216,
+     "movedYPx": 1872
+    }
+   ]
+  },
+  {
+   "drags": 21,
+   "mapMovedXPx": 5216,
+   "mapMovedYPx": 4432,
+   "levels": [
+    {
+     "zoom": 1.99,
+     "drags": 8,
+     "movedXPx": 0,
+     "movedYPx": 2560
+    },
+    {
+     "zoom": 3.98,
+     "drags": 13,
+     "movedXPx": 5216,
+     "movedYPx": 1872
+    }
+   ]
+  },
+  {
+   "drags": 21,
+   "mapMovedXPx": 5216,
+   "mapMovedYPx": 4432,
+   "levels": [
+    {
+     "zoom": 1.99,
+     "drags": 8,
+     "movedXPx": 0,
+     "movedYPx": 2560
+    },
+    {
+     "zoom": 3.98,
+     "drags": 13,
+     "movedXPx": 5216,
+     "movedYPx": 1872
+    }
+   ]
+  },
+  {
+   "drags": 22,
+   "mapMovedXPx": 5216,
+   "mapMovedYPx": 4432,
+   "levels": [
+    {
+     "zoom": 1.99,
+     "drags": 8,
+     "movedXPx": 0,
+     "movedYPx": 2560
+    },
+    {
+     "zoom": 3.98,
+     "drags": 14,
+     "movedXPx": 5216,
+     "movedYPx": 1872
+    }
+   ]
+  },
+  {
+   "drags": 21,
+   "mapMovedXPx": 5216,
+   "mapMovedYPx": 4432,
+   "levels": [
+    {
+     "zoom": 1.99,
+     "drags": 8,
+     "movedXPx": 0,
+     "movedYPx": 2560
+    },
+    {
+     "zoom": 3.98,
+     "drags": 13,
+     "movedXPx": 5216,
+     "movedYPx": 1872
+    }
+   ]
+  }
+ ]
+}

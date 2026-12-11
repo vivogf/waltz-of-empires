@@ -1,0 +1,36 @@
+{
+  "title": "OPPO confirmation of the table/frame fix, release e320d3b vs a2cb0ed",
+  "date": "2026-11-16",
+  "session_utc": "12:47:57-13:13:22",
+  "device": "OPPO A17 CPH2477, Android 12, 1612x720",
+  "evidence": "<evidence>/borders-oppo-perf/confirm2/",
+  "builds": {
+    "e320d3b": {"apk": "release-main-e320d3b.apk", "sha256": "120a1484d0802f50c52bce5081eeff33490893659ccfad71ccd1562bdc891243", "built_from": "clean worktree", "same_as_fix_worker_apk": true},
+    "a2cb0ed": {"apk": "release-main-a2cb0ed.apk", "sha256": "895d206ade0f3a1f8d1501a43366e86a058cb4bc43a77151f5f7d192e64c0390"},
+    "driver": {"apk": "bench-test-e320d3b.apk", "sha256": "46c1170b0ebae41d771f23e22eab1ff6f6b7acb5c6a9c682133581e1d713dc50"}
+  },
+  "compilation": {"a2cb0ed": "verify, reason=install (before and after runs)", "e320d3b": "verify, reason=install (before and after runs, and before zoom/pan)"},
+  "mirroring": false,
+  "thermal": "Thermal Status 0 for all 91 samples; battery 20.5-23.2 C",
+  "open_classical_ms": {
+    "a2cb0ed": {"runs": [1456, 1432, 1513], "median": 1456},
+    "e320d3b": {"runs": [1535, 1596, 1387], "median": 1535},
+    "delta_ms": 79, "limit_ms": 150, "pass": true
+  },
+  "tutorial": {
+    "a2cb0ed": {"step1_frames": [206, 201], "step1_p50_ms": [34, 22], "step1_p90_ms": [150, 150], "step2_p50_ms": [22, 32], "step4_p50_ms": [23, 22], "step6_p50_ms": [113, 117], "cold_start_ms": [796, 863], "over700": 0},
+    "e320d3b": {"step1_frames": [207, 208], "step1_p50_ms": [28, 29], "step1_p90_ms": [93, 85], "step2_p50_ms": [31, 26], "step4_p50_ms": [34, 27], "step6_p50_ms": [69, 69], "cold_start_ms": [787, 812], "over700": 0},
+    "step1_p50_limit_ms": 33, "pass": true
+  },
+  "zoom_pan_classical_no_arc": {
+    "method": "MapZoomPanBenchmark -e gfxinfo true -e farZoom 0.9, 3 iterations, full HISTOGRAM percentiles",
+    "zoom": {"frames": 1416, "p50": 17, "p90": 20, "p99": 22, "perIterationP90": [20, 20, 20], "worstIterationP90": 20, "over700": 0, "swPathMaskMB": 0.07, "totalGpuMB": [65.92, 69.42]},
+    "pan": {"frames": 2713, "p50": 17, "p90": 20, "p99": 28, "perIterationP90": [20, 20, 20], "worstIterationP90": 20, "over700": 0, "swPathMaskMB": 0.07, "totalGpuMB": [63.92, 67.42]},
+    "limits": {"worstIterationP90Ms": 33, "over700": 0}, "pass": true
+  },
+  "memory_after_pan": {"totalPssMB": 273.6, "totalPssMBBefore": 201.4, "glMtrackMB": 75.4, "eglMtrackMB": 78.2, "graphicsMB": 153.6, "totalPssMB60s": 268.6,
+    "limit_pss_mb": 289.2, "limit_gl_mtrack_mb": 546, "pass": true, "reference_2de99cf_iter3_mb": 269.2},
+  "memory_owner_decision": {"date": "2026-11-16", "decision": "accept +47.8 MB (269.2 vs 221.4 MB TOTAL PSS after classical pan)", "new_limit_mb": 289.2},
+  "not_remeasured": "wwii and arc zoom/pan and province names keep the 2de99cf re-run evidence (docs/perf/borders-oppo-2de99cf.json)",
+  "saves": {"start": 222, "end": 230, "owner_saves_present": true, "new_test_games": 8}
+}

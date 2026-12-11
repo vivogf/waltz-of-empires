@@ -1,0 +1,91 @@
+# VAL-CROSS-014/015: Home -> New game -> variant:hundred -> first power (Burgundy) -> level:easy -> game on
+# the hundred map in its start phase (Year 1425 Movement) with the core's start units -> Ready advances.
+# Generated from corecli variants/state; taps by test tag only. Run with the app locale en.
+appId: com.waltzofempires
+---
+- launchApp:
+    stopApp: true
+    arguments:
+      mapFit: true
+- tapOn:
+    id: "btn:new-game"
+- runFlow:
+    file: ../helpers/scroll_to_map.yaml
+    env:
+      MAP: hundred
+- tapOn:
+    id: "variant:hundred"
+- assertVisible:
+    id: "power:Burgundy"
+- assertVisible:
+    id: "power:England"
+- assertVisible:
+    id: "power:France"
+- takeScreenshot: hundred-powers
+- tapOn:
+    id: "power:Burgundy"
+- tapOn:
+    id: "level:easy"
+- tapOn:
+    id: "btn:start"
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+      text: "Year 1425 Movement"
+    timeout: 30000
+- assertVisible:
+    id: "unit:cal"
+- assertVisible:
+    id: "unit:dau"
+- assertVisible:
+    id: "unit:dev"
+- assertVisible:
+    id: "unit:dij"
+- assertVisible:
+    id: "unit:fla"
+- assertVisible:
+    id: "unit:guy"
+- assertVisible:
+    id: "unit:hol"
+- assertVisible:
+    id: "unit:lon"
+- assertVisible:
+    id: "unit:lux"
+- assertVisible:
+    id: "unit:nom"
+- assertVisible:
+    id: "unit:orl"
+- assertVisible:
+    id: "unit:par"
+- assertVisible:
+    id: "unit:pro"
+- assertVisible:
+    id: "unit:tou"
+- takeScreenshot: hundred-game
+- tapOn:
+    id: "btn:ready"
+- runFlow:
+    file: ../helpers/end_turn_anyway.yaml
+- runFlow:
+    when:
+      visible:
+        id: "btn:skip-anim"
+    commands:
+      - tapOn:
+          id: "btn:skip-anim"
+          optional: true
+- runFlow:
+    file: ../helpers/results_next.yaml
+- extendedWaitUntil:
+    notVisible:
+      id: "phase-label"
+      text: "Year 1425 Movement"
+    timeout: 180000
+- extendedWaitUntil:
+    visible:
+      id: "btn:ready"
+    timeout: 60000
+- takeScreenshot: hundred-after-ready
+- back
+- assertVisible:
+    id: "btn:new-game"

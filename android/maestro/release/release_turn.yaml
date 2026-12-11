@@ -1,0 +1,63 @@
+# VAL-REL-009 on the release build (R8): England plays one turn. Run after a clean install.
+# Pass: Fall 1901 and the fleet in the North Sea; the caller greps logcat for crashes.
+appId: com.waltzofempires
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible:
+      id: "btn:new-game"
+    timeout: 30000
+- tapOn:
+    id: "btn:new-game"
+- tapOn:
+    id: "variant:classical"
+- tapOn:
+    id: "power:England"
+- tapOn:
+    id: "level:normal"
+- tapOn:
+    id: "btn:start"
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+      text: "Spring 1901 Movement"
+    timeout: 30000
+- tapOn:
+    id: "unit:lon"
+- tapOn:
+    id: "order-type:Move"
+- tapOn:
+    id: "target:nth"
+- runFlow:
+    when:
+      notVisible:
+        id: "sheet:orders"
+    commands:
+      - tapOn:
+          id: "orders-handle"
+- assertVisible:
+    id: "order-row:lon"
+- runFlow:
+    when:
+      visible:
+        id: "sheet:orders"
+    commands:
+      - tapOn:
+          id: "orders-handle"
+- tapOn:
+    id: "btn:ready"
+- runFlow:
+    file: ../helpers/end_turn_anyway.yaml
+- runFlow:
+    file: skip_anim.yaml
+- runFlow:
+    file: ../helpers/results_next.yaml
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+      text: "Fall 1901 Movement"
+    timeout: 120000
+- assertVisible:
+    id: "unit:nth"
+- takeScreenshot: release-turn-england-fall1901

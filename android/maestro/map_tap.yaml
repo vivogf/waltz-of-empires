@@ -1,0 +1,467 @@
+# Map selection in landscape at fit-screen 1.0x (whole map in the whole screen; the debug launch
+# extra mapFit opens the game there instead of the cover-width default view): tap province:par
+# and province:bla with screenshots,
+# then tap every province node by id and check selection. Selecting an English unit opens the
+# order fan, which can cover the province node: verify the unit's name in the order bar and close
+# the fan before the next tap.
+# 74 at 1.0x, then Barents Sea (under the hide-interface button at 1.0x) at the cover-width
+# default view after a pan (list and reason at the end). 75/75 in all. The list is for app language
+# English: the top bar's width, and so the hide button's place, follows the language.
+# The debug launch extra selectionCamera=false keeps the view still when a tap selects an English
+# unit (edi, lon, lvp): this flow checks taps at fixed views, not the selection camera
+# (VAL-UI-030..034 are SelectionCameraTest).
+appId: com.waltzofempires
+---
+- launchApp:
+    clearState: true
+    stopApp: true
+    arguments:
+      mapFit: true
+      selectionCamera: false
+- tapOn:
+    id: "btn:new-game"
+- tapOn:
+    id: "variant:classical"
+- tapOn:
+    id: "power:England"
+- tapOn:
+    id: "level:normal"
+- tapOn:
+    id: "btn:start"
+- extendedWaitUntil:
+    visible:
+      id: "province:par"
+    timeout: 30000
+- tapOn:
+    id: "province:par"
+- assertVisible:
+    id: "province:par"
+    selected: true
+- assertNotVisible:
+    id: "province:bla"
+    selected: true
+- takeScreenshot: map_tap_par
+- tapOn:
+    id: "province:bla"
+- assertVisible:
+    id: "province:bla"
+    selected: true
+- assertNotVisible:
+    id: "province:par"
+    selected: true
+- takeScreenshot: map_tap_bla
+- tapOn:
+    id: "province:adr"
+- assertVisible:
+    id: "province:adr"
+    selected: true
+- tapOn:
+    id: "province:aeg"
+- assertVisible:
+    id: "province:aeg"
+    selected: true
+- tapOn:
+    id: "province:alb"
+- assertVisible:
+    id: "province:alb"
+    selected: true
+- tapOn:
+    id: "province:ank"
+- assertVisible:
+    id: "province:ank"
+    selected: true
+- tapOn:
+    id: "province:apu"
+- assertVisible:
+    id: "province:apu"
+    selected: true
+- tapOn:
+    id: "province:arm"
+- assertVisible:
+    id: "province:arm"
+    selected: true
+- tapOn:
+    id: "province:bal"
+- assertVisible:
+    id: "province:bal"
+    selected: true
+- tapOn:
+    id: "province:bel"
+- assertVisible:
+    id: "province:bel"
+    selected: true
+- tapOn:
+    id: "province:ber"
+- assertVisible:
+    id: "province:ber"
+    selected: true
+- tapOn:
+    id: "province:bla"
+- assertVisible:
+    id: "province:bla"
+    selected: true
+- tapOn:
+    id: "province:boh"
+- assertVisible:
+    id: "province:boh"
+    selected: true
+- tapOn:
+    id: "province:bot"
+- assertVisible:
+    id: "province:bot"
+    selected: true
+- tapOn:
+    id: "province:bre"
+- assertVisible:
+    id: "province:bre"
+    selected: true
+- tapOn:
+    id: "province:bud"
+- assertVisible:
+    id: "province:bud"
+    selected: true
+- tapOn:
+    id: "province:bul"
+- assertVisible:
+    id: "province:bul"
+    selected: true
+- tapOn:
+    id: "province:bur"
+- assertVisible:
+    id: "province:bur"
+    selected: true
+- tapOn:
+    id: "province:cly"
+- assertVisible:
+    id: "province:cly"
+    selected: true
+- tapOn:
+    id: "province:con"
+- assertVisible:
+    id: "province:con"
+    selected: true
+- tapOn:
+    id: "province:den"
+- assertVisible:
+    id: "province:den"
+    selected: true
+- tapOn:
+    id: "province:eas"
+- assertVisible:
+    id: "province:eas"
+    selected: true
+- tapOn:
+    id: "province:edi"
+- assertVisible:
+    id: "order-unit"
+    text: "Edinburgh"
+- tapOn:
+    id: "btn:cancel-order"
+- assertNotVisible:
+    id: "order-unit"
+- tapOn:
+    id: "province:eng"
+- assertVisible:
+    id: "province:eng"
+    selected: true
+- tapOn:
+    id: "province:fin"
+- assertVisible:
+    id: "province:fin"
+    selected: true
+- tapOn:
+    id: "province:gal"
+- assertVisible:
+    id: "province:gal"
+    selected: true
+- tapOn:
+    id: "province:gas"
+- assertVisible:
+    id: "province:gas"
+    selected: true
+- tapOn:
+    id: "province:gol"
+- assertVisible:
+    id: "province:gol"
+    selected: true
+- tapOn:
+    id: "province:gre"
+- assertVisible:
+    id: "province:gre"
+    selected: true
+- tapOn:
+    id: "province:hel"
+- assertVisible:
+    id: "province:hel"
+    selected: true
+- tapOn:
+    id: "province:hol"
+- assertVisible:
+    id: "province:hol"
+    selected: true
+- tapOn:
+    id: "province:ion"
+- assertVisible:
+    id: "province:ion"
+    selected: true
+- tapOn:
+    id: "province:iri"
+- assertVisible:
+    id: "province:iri"
+    selected: true
+- tapOn:
+    id: "province:kie"
+- assertVisible:
+    id: "province:kie"
+    selected: true
+- tapOn:
+    id: "province:lon"
+- assertVisible:
+    id: "order-unit"
+    text: "London"
+- tapOn:
+    id: "btn:cancel-order"
+- assertNotVisible:
+    id: "order-unit"
+- tapOn:
+    id: "province:lvn"
+- assertVisible:
+    id: "province:lvn"
+    selected: true
+- tapOn:
+    id: "province:lvp"
+- assertVisible:
+    id: "order-unit"
+    text: "Liverpool"
+- tapOn:
+    id: "btn:cancel-order"
+- assertNotVisible:
+    id: "order-unit"
+- tapOn:
+    id: "province:mar"
+- assertVisible:
+    id: "province:mar"
+    selected: true
+- tapOn:
+    id: "province:mid"
+- assertVisible:
+    id: "province:mid"
+    selected: true
+- tapOn:
+    id: "province:mos"
+- assertVisible:
+    id: "province:mos"
+    selected: true
+- tapOn:
+    id: "province:mun"
+- assertVisible:
+    id: "province:mun"
+    selected: true
+- tapOn:
+    id: "province:naf"
+- assertVisible:
+    id: "province:naf"
+    selected: true
+- tapOn:
+    id: "province:nap"
+- assertVisible:
+    id: "province:nap"
+    selected: true
+- tapOn:
+    id: "province:nat"
+- assertVisible:
+    id: "province:nat"
+    selected: true
+- tapOn:
+    id: "province:nrg"
+- assertVisible:
+    id: "province:nrg"
+    selected: true
+- tapOn:
+    id: "province:nth"
+- assertVisible:
+    id: "province:nth"
+    selected: true
+- tapOn:
+    id: "province:nwy"
+- assertVisible:
+    id: "province:nwy"
+    selected: true
+- tapOn:
+    id: "province:par"
+- assertVisible:
+    id: "province:par"
+    selected: true
+- tapOn:
+    id: "province:pic"
+- assertVisible:
+    id: "province:pic"
+    selected: true
+- tapOn:
+    id: "province:pie"
+- assertVisible:
+    id: "province:pie"
+    selected: true
+- tapOn:
+    id: "province:por"
+- assertVisible:
+    id: "province:por"
+    selected: true
+- tapOn:
+    id: "province:pru"
+- assertVisible:
+    id: "province:pru"
+    selected: true
+- tapOn:
+    id: "province:rom"
+- assertVisible:
+    id: "province:rom"
+    selected: true
+- tapOn:
+    id: "province:ruh"
+- assertVisible:
+    id: "province:ruh"
+    selected: true
+- tapOn:
+    id: "province:rum"
+- assertVisible:
+    id: "province:rum"
+    selected: true
+- tapOn:
+    id: "province:ser"
+- assertVisible:
+    id: "province:ser"
+    selected: true
+- tapOn:
+    id: "province:sev"
+- assertVisible:
+    id: "province:sev"
+    selected: true
+- tapOn:
+    id: "province:sil"
+- assertVisible:
+    id: "province:sil"
+    selected: true
+- tapOn:
+    id: "province:ska"
+- assertVisible:
+    id: "province:ska"
+    selected: true
+- tapOn:
+    id: "province:smy"
+- assertVisible:
+    id: "province:smy"
+    selected: true
+- tapOn:
+    id: "province:spa"
+- assertVisible:
+    id: "province:spa"
+    selected: true
+- tapOn:
+    id: "province:stp"
+- assertVisible:
+    id: "province:stp"
+    selected: true
+- tapOn:
+    id: "province:swe"
+- assertVisible:
+    id: "province:swe"
+    selected: true
+- tapOn:
+    id: "province:syr"
+- assertVisible:
+    id: "province:syr"
+    selected: true
+- tapOn:
+    id: "province:tri"
+- assertVisible:
+    id: "province:tri"
+    selected: true
+- tapOn:
+    id: "province:tun"
+- assertVisible:
+    id: "province:tun"
+    selected: true
+- tapOn:
+    id: "province:tus"
+- assertVisible:
+    id: "province:tus"
+    selected: true
+- tapOn:
+    id: "province:tys"
+- assertVisible:
+    id: "province:tys"
+    selected: true
+- tapOn:
+    id: "province:tyr"
+- assertVisible:
+    id: "province:tyr"
+    selected: true
+- tapOn:
+    id: "province:ukr"
+- assertVisible:
+    id: "province:ukr"
+    selected: true
+- tapOn:
+    id: "province:ven"
+- assertVisible:
+    id: "province:ven"
+    selected: true
+- tapOn:
+    id: "province:vie"
+- assertVisible:
+    id: "province:vie"
+    selected: true
+- tapOn:
+    id: "province:wal"
+- assertVisible:
+    id: "province:wal"
+    selected: true
+- tapOn:
+    id: "province:war"
+- assertVisible:
+    id: "province:war"
+    selected: true
+- tapOn:
+    id: "province:wes"
+- assertVisible:
+    id: "province:wes"
+    selected: true
+- tapOn:
+    id: "province:yor"
+- assertVisible:
+    id: "province:yor"
+    selected: true
+# After-pan list (VAL-MAP-020/022): at fit-screen 1.0x on 2400x1080 the HUD is the top bar,
+# the right rail and the hide-interface button at the top centre. Only province:bar lies under a
+# HUD part there (the hide button; Compose leaves a covered node out of the accessibility tree),
+# so it is tapped after a pan. Re-derive the list when the HUD moves: dump the hierarchy at 1.0x
+# and keep the province ids that are missing or whose centre selects another province. The flow
+# relaunches without mapFit: Continue opens the same game at the default view, cover-width, and
+# Barents Sea is panned to the screen centre and tapped there.
+- takeScreenshot: map_tap_fit_done
+- assertVisible:
+    id: "ready-badge"
+    text: "0/3"
+- launchApp:
+    stopApp: true
+    arguments:
+      selectionCamera: false
+- tapOn:
+    id: "btn:continue"
+- extendedWaitUntil:
+    visible:
+      id: "btn:ready"
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      id: "province:bar"
+    direction: UP
+    centerElement: true
+    timeout: 30000
+- tapOn:
+    id: "province:bar"
+- assertVisible:
+    id: "province:bar"
+    selected: true
+- takeScreenshot: map_tap_after_pan

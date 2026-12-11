@@ -1,0 +1,244 @@
+package io.github.ray.greatpowers.shared.map
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.unit.dp
+import io.github.ray.greatpowers.shared.model.DislodgedDto
+import io.github.ray.greatpowers.shared.model.UnitDto
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.sin
+
+/** Highlight of the provinces offered as targets: a gold outline and a light gold fill that pulse. */
+val TargetColor = Color(0xFFF2CF63)
+
+/**
+ * An order mark is drawn in the colour of its unit's power; the order type is told apart by the
+ * line style. This ink is for a mark whose unit is not on the board (a disband of a unit the
+ * board does not show).
+ */
+val MarkFallbackInk = Color(0xFF7A1F12)
+
+/**
+ * The dark line under every order mark (as on the web map): a light power colour such as
+ * Turkey's yellow #E0B13C does not read as a thin line on paper without it.
+ */
+val MarkUnderlay = MapInk.copy(alpha = 0.8f)
+
+/**
+ * The one build green of a pending Build silhouette. It reads as "new unit" and stays clear of
+ * every power colour of classical and ancientmediterranean (the nearest, Italy/Persia #3E9A4A,
+ * is a lighter yellow-green); the paper halo keeps it apart from a dark fill under it.
+ */
+val BuildColor = Color(0xFF0E5C38)
+
+private val TARGET_BORDER = 2.5.dp
+private val MARK_WIDTH = 2.5.dp
+private val MARK_HALO = 1.25.dp
+
+/**
+ * Fill and outline of every province in [targets] (base ids), at a constant screen width.
+ * [pulse] (0..1, read only while drawing) widens the outline and strengthens the fill.
+ */
+@Composable
+internal fun TargetHighlight(model: MapModel, targets: Set<String>, viewport: MapViewport, modifier: Modifier, pulse: () -> Float = { 0f }) {
+    val paths = targets.mapNotNull { model.provincePaths[it] }
+    if (paths.isEmpty()) return
+    Canvas(modifier) {
+        val fit = viewport.fitScale
+        // The live zoom, read while drawing: the outline keeps its screen width mid-pinch.
+        val screenToMap = 1f / (fit * viewport.zoom.coerceAtLeast(0.01f))
+        val p = pulse()
+        val width = TARGET_BORDER.toPx() * (1f + 0.6f * p) * screenToMap
+        scale(fit, fit, pivot = Offset.Zero) {
+            paths.forEach { path ->
+                drawPath(path, TargetColor.copy(alpha = 0.18f + 0.17f * p))
+                drawPath(path, MapInk.copy(alpha = 0.7f), style = Stroke(width * 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                drawPath(path, TargetColor.copy(alpha = 0.75f + 0.25f * p), style = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            }
+        }
+    }
+}
+
+/**
+ * The entered orders drawn on the map, each in the colour of its unit's power: a move is an
+ * arrow from the unit to its destination (dashed when via convoy), a support a dashed line to the
+ * middle of the supported move (or a ring around a unit that is supported to hold), a convoy a
+ * dotted line to the middle of the convoyed move, a hold a ring around the unit, a build the
+ * army/fleet silhouette in build green, a disband a cross. [units] and [dislodged] give the power
+ * of each order's unit; the order of a unit in [dislodgedSources] is the dislodged unit's. The
+ * plain Move of a source in [convoyOnly] (the army gets there only by convoy) is dashed too.
+ */
+@Composable
+internal fun OrderMarks(
+    model: MapModel,
+    orders: List<List<String>>,
+    viewport: MapViewport,
+    modifier: Modifier,
+    dislodgedSources: Set<String> = emptySet(),
+    units: List<UnitDto> = emptyList(),
+    dislodged: List<DislodgedDto> = emptyList(),
+    convoyOnly: Set<String> = emptySet(),
+) {
+    if (orders.isEmpty()) return
+    val colours = remember(model, orders, units, dislodged, dislodgedSources) {
+        orders.map { markColour(model, markNation(it[0], units, dislodged, dislodgedSources)) }
+    }
+    Canvas(modifier) {
+        val fit = viewport.fitScale
+        // The live zoom, read while drawing: the marks keep their screen size relative to the
+        // unit tokens mid-pinch and do not snap on finger-up (the content box scales by it).
+        val zoom = viewport.zoom.coerceAtLeast(0.01f)
+        // Content pixels per screen pixel; marks keep a screen size that grows slowly with zoom.
+        val px = 1f / zoom
+        val token = tokenContentPx(TOKEN_SIZE.toPx(), zoom)
+        val ring = token * 0.75f
+        orders.forEachIndexed { i, o ->
+            // The order of a dislodged unit starts at its token beside the attacker.
+            val from = if (o[0] in dislodgedSources) dislodgedCenter(model, o[0], fit, token) else null
+            drawOrderMark(model, o, colours[i], fit, px, token, ring, from, dashedMove(o, convoyOnly))
+        }
+    }
+}
+
+/**
+ * The power of the unit that gives an order from [source] (a province or a coast node): the
+ * dislodged unit there when [source] is in [retreatFrom] (in a retreat phase the attacker stands
+ * in the same province), else the unit there. Null when no unit stands there (a build).
+ */
+internal fun markNation(source: String, units: List<UnitDto>, dislodged: List<DislodgedDto>, retreatFrom: Set<String>): String? {
+    val base = source.substringBefore('/')
+    fun at(province: String) = province == source || province.substringBefore('/') == base
+    return if (source in retreatFrom || base in retreatFrom) dislodged.firstOrNull { at(it.province) }?.nation
+    else units.firstOrNull { at(it.province) }?.nation
+}
+
+/**
+ * Whether the arrow of move [order] is dashed: a MoveViaConvoy, or a plain Move from a source in
+ * [convoyOnly] (its destination is reached only by convoy). A direct move is solid.
+ */
+internal fun dashedMove(order: List<String>, convoyOnly: Set<String>): Boolean =
+    order.getOrNull(1) == "MoveViaConvoy" || (order.getOrNull(1) == "Move" && order[0] in convoyOnly)
+
+/** The colour of an order mark of [nation]: its power colour, or [MarkFallbackInk] without one. */
+internal fun markColour(model: MapModel, nation: String?): Color = nation?.let { model.powerColors[it] } ?: MarkFallbackInk
+
+private fun DrawScope.drawOrderMark(model: MapModel, o: List<String>, colour: Color, fit: Float, px: Float, token: Float, ring: Float, from: Offset?, dashed: Boolean) {
+    fun at(node: String): Offset? = model.unitAnchor(node)?.let { it * fit }
+    val src = from ?: at(o[0]) ?: return
+    val w = MARK_WIDTH.toPx() * px
+    val halo = MARK_HALO.toPx() * px
+    when (o.getOrNull(1)) {
+        "Move", "MoveViaConvoy" -> {
+            val dst = o.getOrNull(2)?.let(::at) ?: return
+            markArrow(src, dst, ring, ring, colour, w, halo, if (dashed) PathEffect.dashPathEffect(floatArrayOf(w * 3f, w * 2f)) else null)
+        }
+        "Support" -> {
+            val a = o.getOrNull(2)?.let(::at) ?: return
+            val b = o.getOrNull(3)?.let(::at) ?: return
+            val dash = PathEffect.dashPathEffect(floatArrayOf(w * 3f, w * 2f))
+            if (o[2] == o[3]) {
+                markLine(src, a, ring, ring * 0.95f, colour, w, halo, dash)
+                markRing(a, ring * 0.95f, colour, w, halo)
+            } else {
+                val mid = (a + b) / 2f
+                markLine(src, mid, ring, w * 2f, colour, w, halo, dash)
+                markDot(mid, w * 2f, colour, halo)
+            }
+        }
+        "Convoy" -> {
+            val a = o.getOrNull(2)?.let(::at) ?: return
+            val b = o.getOrNull(3)?.let(::at) ?: return
+            val mid = (a + b) / 2f
+            markLine(src, mid, ring, w * 2f, colour, w, halo, PathEffect.dashPathEffect(floatArrayOf(w, w * 1.5f)))
+            markDot(mid, w * 2f, colour, halo)
+        }
+        "Hold" -> markRing(src, ring * 0.95f, colour, w, halo)
+        "Build" -> {
+            // The unit silhouette in the one build green, at the token size, on the build anchor
+            // (the chosen coast for a fleet). The paper halo keeps it apart from the fill under it.
+            val type = o.getOrNull(2) ?: "Army"
+            drawUnitToken(type, src, token, BuildColor, halo = MapPaper)
+        }
+        "Disband" -> {
+            val d = ring * 0.9f
+            markLine(src - Offset(d, d), src + Offset(d, d), 0f, 0f, colour, w, halo, null)
+            markLine(src - Offset(d, -d), src + Offset(d, -d), 0f, 0f, colour, w, halo, null)
+        }
+    }
+}
+
+/** Point [d] along the segment a→b from [a]. */
+private fun along(a: Offset, b: Offset, d: Float): Offset {
+    val v = b - a
+    val len = v.getDistance()
+    return if (len == 0f) a else a + v * (d / len)
+}
+
+/**
+ * Trims of a mark between two anchors: up to [start]/[end], but never more than a quarter of
+ * the distance, so neighbouring provinces still get a visible mark at fit-screen zoom.
+ */
+private fun trims(len: Float, start: Float, end: Float): Pair<Float, Float> = minOf(start, len * 0.25f) to minOf(end, len * 0.25f)
+
+/*
+ * The drawing primitives of the order marks, shared with the turn-results layer. Sizes are in
+ * the canvas's pixels: [w] the line width, [halo] the underlay width on each side of the line.
+ */
+
+/** A line a→b trimmed by [trimStart]/[trimEnd] (see [trims]), over the [underlay]. */
+internal fun DrawScope.markLine(a: Offset, b: Offset, trimStart: Float, trimEnd: Float, colour: Color, w: Float, halo: Float, effect: PathEffect?, underlay: Color = MarkUnderlay) {
+    val len = (b - a).getDistance()
+    if (len == 0f) return
+    val (ts, te) = trims(len, trimStart, trimEnd)
+    val s = along(a, b, ts)
+    val e = along(b, a, te)
+    drawLine(underlay, s, e, strokeWidth = w + 2f * halo, cap = StrokeCap.Round, pathEffect = effect)
+    drawLine(colour, s, e, strokeWidth = w, cap = StrokeCap.Round, pathEffect = effect)
+}
+
+/** An arrow a→b, trimmed like [markLine], with a solid head at b. */
+internal fun DrawScope.markArrow(a: Offset, b: Offset, trimStart: Float, trimEnd: Float, colour: Color, w: Float, halo: Float, effect: PathEffect?, underlay: Color = MarkUnderlay) {
+    val len = (b - a).getDistance()
+    if (len == 0f) return
+    val (ts, te) = trims(len, trimStart, trimEnd)
+    val head = minOf(w * 4f, (len - ts - te) * 0.5f)
+    val tip = along(b, a, te)
+    val base = along(tip, a, head)
+    markLine(along(a, b, ts), base, 0f, 0f, colour, w, halo, effect, underlay)
+    val angle = atan2(tip.y - a.y, tip.x - a.x)
+    val side = head * 0.6f
+    val left = base + Offset(-sin(angle) * side, cos(angle) * side)
+    val right = base + Offset(sin(angle) * side, -cos(angle) * side)
+    val path = Path().apply {
+        moveTo(tip.x, tip.y)
+        lineTo(left.x, left.y)
+        lineTo(right.x, right.y)
+        close()
+    }
+    drawPath(path, underlay, style = Stroke(halo * 2f, join = StrokeJoin.Round))
+    drawPath(path, colour)
+}
+
+/** A ring of radius [r] around [c]. */
+internal fun DrawScope.markRing(c: Offset, r: Float, colour: Color, w: Float, halo: Float, underlay: Color = MarkUnderlay) {
+    drawCircle(underlay, r, c, style = Stroke(w + 2f * halo))
+    drawCircle(colour, r, c, style = Stroke(w))
+}
+
+/** A filled dot of radius [r] at [c]. */
+internal fun DrawScope.markDot(c: Offset, r: Float, colour: Color, halo: Float, underlay: Color = MarkUnderlay) {
+    drawCircle(underlay, r + halo, c)
+    drawCircle(colour, r, c)
+}

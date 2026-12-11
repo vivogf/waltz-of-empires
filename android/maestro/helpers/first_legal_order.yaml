@@ -1,0 +1,88 @@
+# Only offered controls determine legality. Move/Retreat pick the first target of the orders
+# sheet's target list (helpers/pick_from_sheet.yaml): after the selection camera the dot of the
+# first target may lie off screen or under the HUD, while the list always shows it.
+# The caller has just selected the unit: the selection camera may still glide (~300 ms). Wait for
+# a still screen first, so that the target bounds read below are those of the settled view. The
+# pulsing target highlights keep the screen from going fully still, hence the short timeout.
+appId: com.waltzofempires
+---
+- waitForAnimationToEnd:
+    timeout: 1000
+- evalScript: ${output.ordered = false}
+- runFlow:
+    when:
+      visible:
+        id: "order-type:Move"
+    commands:
+      - tapOn:
+          id: "order-type:Move"
+      - runFlow:
+          file: pick_from_sheet.yaml
+      - evalScript: ${output.ordered = true}
+- runFlow:
+    when:
+      visible:
+        id: "order-type:Retreat"
+    commands:
+      - tapOn:
+          id: "order-type:Retreat"
+      - runFlow:
+          file: pick_from_sheet.yaml
+      - evalScript: ${output.ordered = true}
+- runFlow:
+    when:
+      visible:
+        id: "order-type:Build"
+    commands:
+      - tapOn:
+          id: "order-type:Build"
+      - tapOn:
+          id: "choice:.*"
+          index: 0
+      - evalScript: ${output.ordered = true}
+- runFlow:
+    when:
+      visible:
+        id: "order-type:Disband"
+    commands:
+      - tapOn:
+          id: "order-type:Disband"
+      - evalScript: ${output.ordered = true}
+- runFlow:
+    when:
+      visible:
+        id: "order-type:Hold"
+    commands:
+      - tapOn:
+          id: "order-type:Hold"
+      - evalScript: ${output.ordered = true}
+# A split-coast pick, if any, is still a real offered UI target.
+- runFlow:
+    when:
+      visible:
+        id: "target:.*"
+    commands:
+      - tapOn:
+          id: "target:.*"
+          index: 0
+- runFlow:
+    when:
+      true: ${output.ordered}
+    commands:
+      - runFlow:
+          when:
+            notVisible:
+              id: "sheet:orders"
+          commands:
+            - tapOn:
+                id: "orders-handle"
+      - assertVisible:
+          id: "order-row:.*"
+      - runFlow:
+          when:
+            visible:
+              id: "sheet:orders"
+          commands:
+            - tapOn:
+                id: "orders-handle"
+      - evalScript: ${output.phaseOrders = output.phaseOrders + 1}

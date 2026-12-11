@@ -1,0 +1,47 @@
+# No launchApp: do not stop or reset the process whose state we check.
+# Run once after resume and portrait attempt; caller records bounds/hierarchies at each step.
+appId: com.waltzofempires
+---
+- assertVisible:
+    id: "phase-label"
+    text: "Spring 1901 Movement"
+- runFlow:
+    when:
+      notVisible:
+        id: "sheet:orders"
+    commands:
+      - tapOn:
+          id: "orders-handle"
+- assertVisible:
+    id: "order-row:par"
+- assertVisible: "Paris: Move to Burgundy"
+- assertVisible:
+    id: "order-row:bre"
+- assertVisible: "Brest: Move to Mid-Atlantic Ocean"
+- takeScreenshot: cross-003-preserved
+- runFlow:
+    when:
+      visible:
+        id: "sheet:orders"
+    commands:
+      - tapOn:
+          id: "orders-handle"
+- tapOn:
+    id: "btn:ready"
+- tapOn:
+    id: "btn:ready-confirm"
+- runFlow:
+    file: helpers/results_next.yaml
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+      text: "Fall 1901 Movement"
+    timeout: 60000
+- assertVisible:
+    id: "unit:bur"
+- assertVisible:
+    id: "unit:mid"
+- takeScreenshot: cross-003-after-ready
+- back
+- assertVisible:
+    id: "btn:new-game"

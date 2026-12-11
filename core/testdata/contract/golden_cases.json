@@ -1,0 +1,6 @@
+[
+  {"name": "version", "call": "Version", "args": []},
+  {"name": "variants", "call": "Variants", "args": []},
+  {"name": "graph_classical", "call": "GraphJSON", "args": ["classical"]},
+  {"name": "graph_pure", "call": "GraphJSON", "args": ["pure"]}
+]

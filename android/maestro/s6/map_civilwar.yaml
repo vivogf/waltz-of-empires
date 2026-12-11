@@ -1,0 +1,86 @@
+# VAL-CROSS-014/015: Home -> New game -> variant:civilwar -> first power (Confederacy) -> level:easy -> game on
+# the civilwar map in its start phase (Spring 1860 Adjustment) with the core's start units -> Ready advances.
+# Generated from corecli variants/state; taps by test tag only. Run with the app locale en.
+appId: com.waltzofempires
+---
+- launchApp:
+    stopApp: true
+    arguments:
+      mapFit: true
+- tapOn:
+    id: "btn:new-game"
+- runFlow:
+    file: ../helpers/scroll_to_map.yaml
+    env:
+      MAP: civilwar
+- tapOn:
+    id: "variant:civilwar"
+- assertVisible:
+    id: "power:Confederacy"
+- assertVisible:
+    id: "power:Union"
+- takeScreenshot: civilwar-powers
+- tapOn:
+    id: "power:Confederacy"
+- tapOn:
+    id: "level:easy"
+- tapOn:
+    id: "btn:start"
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+      text: "Spring 1860 Adjustment"
+    timeout: 30000
+# Build start: an own empty home centre offers Build; build an army in Tennessee.
+- tapOn:
+    id: "province:ten"
+- tapOn:
+    id: "order-type:Build"
+- tapOn:
+    id: "choice:Army"
+- runFlow:
+    when:
+      notVisible:
+        id: "sheet:orders"
+    commands:
+      - tapOn:
+          id: "orders-handle"
+- assertVisible:
+    id: "order-row:ten"
+- takeScreenshot: civilwar-game
+- runFlow:
+    when:
+      visible:
+        id: "sheet:orders"
+    commands:
+      - tapOn:
+          id: "orders-handle"
+- tapOn:
+    id: "btn:ready"
+- runFlow:
+    file: ../helpers/end_turn_anyway.yaml
+- runFlow:
+    when:
+      visible:
+        id: "btn:skip-anim"
+    commands:
+      - tapOn:
+          id: "btn:skip-anim"
+          optional: true
+- runFlow:
+    file: ../helpers/results_next.yaml
+- extendedWaitUntil:
+    notVisible:
+      id: "phase-label"
+      text: "Spring 1860 Adjustment"
+    timeout: 180000
+- extendedWaitUntil:
+    visible:
+      id: "btn:ready"
+    timeout: 60000
+- assertVisible:
+    id: "unit:ten"
+- takeScreenshot: civilwar-after-ready
+- back
+- assertVisible:
+    id: "btn:new-game"

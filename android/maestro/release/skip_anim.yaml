@@ -1,0 +1,12 @@
+# Taps Skip if the turn animation overlay shows it; nothing otherwise. The tap is optional
+# because the animation can end between the visibility check and the tap.
+appId: com.waltzofempires
+---
+- runFlow:
+    when:
+      visible:
+        id: "btn:skip-anim"
+    commands:
+      - tapOn:
+          id: "btn:skip-anim"
+          optional: true

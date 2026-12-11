@@ -1,0 +1,124 @@
+# Largest text / font scale tour (VAL-A11Y-003/004): with TEXT=largest the in-app text size is set to
+# Largest in Settings first; with TEXT=normal the caller sets the system font_scale (1.3). Then one
+# screenshot per overlay state with text: New game steps, the idle frame, arc, prompt line, after an
+# order, orders sheet, menu, and the idle frame of a Retreat, a Build and a Disband phase
+# (crafted saves). Debug build, emulator-5582; the caller clears app data (pm clear), sets the app
+# locale (cmd locale set-app-locales) and passes -e LANG=en|ru -e TEXT=largest|normal.
+appId: com.waltzofempires
+---
+- launchApp:
+    stopApp: true
+    arguments:
+      seed: 1
+- extendedWaitUntil:
+    visible:
+      id: "home-card"
+    timeout: 30000
+- runFlow:
+    when:
+      true: ${TEXT == 'largest'}
+    commands:
+      - tapOn:
+          id: "btn:settings"
+      - tapOn:
+          id: "setting:text-size:largest"
+      - back
+- tapOn:
+    id: "btn:new-game"
+- assertVisible:
+    id: "variant:classical-fva"
+- assertVisible:
+    id: "variant-powers:classical-fva"
+- waitForAnimationToEnd
+- takeScreenshot: big-${TEXT}-newgame-step1-${LANG}
+- tapOn:
+    id: "variant:classical"
+- assertVisible:
+    id: "power:England"
+- waitForAnimationToEnd
+- takeScreenshot: big-${TEXT}-newgame-step2-${LANG}
+- tapOn:
+    id: "power:England"
+- tapOn:
+    id: "level:normal"
+- assertVisible:
+    id: "btn:start"
+- waitForAnimationToEnd
+- takeScreenshot: big-${TEXT}-newgame-step3-${LANG}
+- tapOn:
+    id: "btn:start"
+- extendedWaitUntil:
+    visible:
+      id: "btn:ready"
+    timeout: 30000
+- assertVisible:
+    id: "top-bar"
+- waitForAnimationToEnd
+- takeScreenshot: big-${TEXT}-game-${LANG}
+- tapOn:
+    id: "unit:lon"
+- assertVisible:
+    id: "order-arc"
+- waitForAnimationToEnd
+- takeScreenshot: big-${TEXT}-select-${LANG}
+- tapOn:
+    id: "order-type:Move"
+- assertVisible:
+    id: "prompt-pill"
+- takeScreenshot: big-${TEXT}-move-${LANG}
+- tapOn:
+    id: "target:nth"
+- assertNotVisible:
+    id: "prompt-pill"
+- waitForAnimationToEnd
+- takeScreenshot: big-${TEXT}-ordered-${LANG}
+- tapOn:
+    id: "orders-handle"
+- assertVisible:
+    id: "sheet:orders"
+- waitForAnimationToEnd
+- takeScreenshot: big-${TEXT}-orders-${LANG}
+- tapOn:
+    id: "orders-handle"
+- tapOn:
+    id: "btn:menu"
+- assertVisible:
+    id: "sheet:menu"
+- waitForAnimationToEnd
+- takeScreenshot: big-${TEXT}-menu-${LANG}
+- tapOn:
+    id: "btn:menu"
+# The idle frame of the other phases, from crafted saves (debug launch extra).
+- launchApp:
+    stopApp: true
+    arguments:
+      mapFit: true
+      scenario: f-retreat
+- extendedWaitUntil:
+    visible:
+      id: "unit-column"
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: big-${TEXT}-retreat-${LANG}
+- launchApp:
+    stopApp: true
+    arguments:
+      mapFit: true
+      scenario: f-build
+- extendedWaitUntil:
+    visible:
+      id: "unit-column"
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: big-${TEXT}-build-${LANG}
+- launchApp:
+    stopApp: true
+    arguments:
+      mapFit: true
+      scenario: f-disband
+- extendedWaitUntil:
+    visible:
+      id: "unit-column"
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: big-${TEXT}-disband-${LANG}

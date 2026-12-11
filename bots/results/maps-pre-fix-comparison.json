@@ -1,0 +1,14 @@
+{
+  "classical-fva": {
+    "games": 120,
+    "identical": true
+  },
+  "classical-gvi": {
+    "games": 120,
+    "identical": true
+  },
+  "coldwar": {
+    "games": 120,
+    "identical": true
+  }
+}

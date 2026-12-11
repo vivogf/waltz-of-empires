@@ -1,0 +1,138 @@
+# VAL-CROSS-022 on the OPPO: the S8 release build after `adb install -r` (data kept). Home card,
+# saved games from the S7 install (one opens), then England (normal) plays Spring 1901 through the
+# order arc (London -> North Sea) with the turn animation watched, and the orders sheet, the menu
+# and the Settings sheet open and close with system back. Never clears app data (no clearState).
+# Also runs on emulator-5582 with the release build. Texts are en or ru.
+appId: com.waltzofempires
+---
+- launchApp
+# Immersive mode can show a one-time system confirmation on the first launch; tap its own button.
+- runFlow:
+    when:
+      visible:
+        text: "(?i).*(full screen|полноэкранн).*"
+    commands:
+      - tapOn:
+          text: "(?i)(got it|понятно|ок|ok)"
+          optional: true
+- extendedWaitUntil:
+    visible:
+      id: "home-card"
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: s8-oppo-01-home
+- runFlow:
+    when:
+      visible:
+        id: "btn:saved-games"
+    commands:
+      - tapOn:
+          id: "btn:saved-games"
+      - assertVisible:
+          id: "sheet:saves"
+      - waitForAnimationToEnd
+      - takeScreenshot: s8-oppo-02-saves
+      - runFlow:
+          when:
+            visible:
+              id: "save-row:.*"
+          commands:
+            - tapOn:
+                id: "save-row:.*"
+                index: 0
+            - extendedWaitUntil:
+                visible:
+                  id: "phase-label"
+                timeout: 60000
+            - waitForAnimationToEnd
+            - takeScreenshot: s8-oppo-03-save-opened
+            - back
+      - runFlow:
+          when:
+            visible:
+              id: "sheet:saves"
+          commands:
+            - back
+- extendedWaitUntil:
+    visible:
+      id: "btn:new-game"
+    timeout: 10000
+- tapOn:
+    id: "btn:new-game"
+- tapOn:
+    id: "variant:classical"
+- tapOn:
+    id: "power:England"
+- tapOn:
+    id: "level:normal"
+- tapOn:
+    id: "btn:start"
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+      text: "(Spring 1901 Movement|Весна 1901 Ходы)"
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: s8-oppo-04-game
+- tapOn:
+    id: "unit:lon"
+- assertVisible:
+    id: "order-arc"
+- takeScreenshot: s8-oppo-05-arc
+- tapOn:
+    id: "order-type:Move"
+- assertVisible:
+    id: "target:nth"
+- takeScreenshot: s8-oppo-06-targets
+- tapOn:
+    id: "target:nth"
+- tapOn:
+    id: "orders-handle"
+- assertVisible:
+    id: "sheet:orders"
+- assertVisible:
+    id: "order-row:lon"
+- waitForAnimationToEnd
+- takeScreenshot: s8-oppo-07-orders-sheet
+- back
+- assertNotVisible:
+    id: "sheet:orders"
+- tapOn:
+    id: "btn:ready"
+- runFlow:
+    file: ../helpers/end_turn_anyway.yaml
+- takeScreenshot: s8-oppo-08-animation
+- runFlow:
+    file: ../helpers/results_next.yaml
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+      text: "(Fall 1901 Movement|Осень 1901 Ходы)"
+    timeout: 180000
+- waitForAnimationToEnd
+- assertVisible:
+    id: "unit:nth"
+- takeScreenshot: s8-oppo-09-fall1901
+- tapOn:
+    id: "btn:menu"
+- assertVisible:
+    id: "sheet:menu"
+- waitForAnimationToEnd
+- takeScreenshot: s8-oppo-10-menu
+- back
+- assertNotVisible:
+    id: "sheet:menu"
+- tapOn:
+    id: "btn:menu"
+- tapOn:
+    id: "menu:settings"
+- assertVisible:
+    id: "sheet:settings"
+- waitForAnimationToEnd
+- takeScreenshot: s8-oppo-11-settings
+- back
+- assertNotVisible:
+    id: "sheet:settings"
+- assertVisible:
+    id: "phase-label"
+- takeScreenshot: s8-oppo-12-back-in-game

@@ -1,0 +1,79 @@
+# VAL-CROSS-016 part 1: a new wwii game as the first offered power (Britain) against easy bots,
+# one Move order entered on the map (A lon -> bir), Ready, animation skipped. The caller then
+# kills the process (adb shell am force-stop com.waltzofempires) and runs
+# wwii_kill_verify.yaml. Run with the app locale en.
+appId: com.waltzofempires
+---
+- launchApp:
+    stopApp: true
+    arguments:
+      mapFit: true
+- tapOn:
+    id: "btn:new-game"
+- runFlow:
+    file: ../helpers/scroll_to_map.yaml
+    env:
+      MAP: wwii
+- tapOn:
+    id: "variant:wwii"
+- tapOn:
+    id: "power:Britain"
+- tapOn:
+    id: "level:easy"
+- tapOn:
+    id: "btn:start"
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+      text: "Spring 1938 Movement"
+    timeout: 30000
+- tapOn:
+    id: "unit:lon"
+- tapOn:
+    id: "order-type:Move"
+# At fit-screen the Birmingham dot sits on the London token, so the target is picked in the
+# sheet's accessible target list (VAL-ORD-031) instead of on the map.
+- runFlow:
+    when:
+      notVisible:
+        id: "sheet:orders"
+    commands:
+      - tapOn:
+          id: "orders-handle"
+- tapOn:
+    id: "target:bir"
+- assertVisible:
+    id: "order-row:lon"
+- runFlow:
+    when:
+      visible:
+        id: "sheet:orders"
+    commands:
+      - tapOn:
+          id: "orders-handle"
+- tapOn:
+    id: "btn:ready"
+- runFlow:
+    file: ../helpers/end_turn_anyway.yaml
+- runFlow:
+    when:
+      visible:
+        id: "btn:skip-anim"
+    commands:
+      - tapOn:
+          id: "btn:skip-anim"
+          optional: true
+- runFlow:
+    file: ../helpers/results_next.yaml
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+      text: "Fall 1938 Movement"
+    timeout: 180000
+- extendedWaitUntil:
+    visible:
+      id: "btn:ready"
+    timeout: 60000
+- assertVisible:
+    id: "unit:bir"
+- takeScreenshot: wwii-before-kill

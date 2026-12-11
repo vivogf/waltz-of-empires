@@ -1,0 +1,25 @@
+# Debug "bots only" smoke game (debug APK only): Home → btn:debug-bots → btn:debug-run,
+# then wait for the real core to finish the classical bot game at the end of 1905.
+appId: com.waltzofempires
+---
+- launchApp:
+    clearState: true
+    stopApp: true
+- assertVisible:
+    id: "home-title"
+- tapOn:
+    id: "btn:debug-bots"
+- assertVisible:
+    id: "debug-status"
+    text: "idle|ожидание"
+- tapOn:
+    id: "btn:debug-run"
+- extendedWaitUntil:
+    visible:
+      id: "debug-status"
+      text: "done 1905"
+    timeout: 300000
+- assertVisible:
+    id: "phase-label"
+    text: "Fall 1905 Adjustment|Осень 1905 Строительство"
+- takeScreenshot: debug_bots_done

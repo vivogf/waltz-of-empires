@@ -1,0 +1,7 @@
+2026/11/05 14:19:23 START timestamp=2026-11-05T11:19:23.599612Z commit=5d636f386c970f4c57c32097926719d64e25d18d exp=prodaa level=normal games=120 maxyear=1705 seed0=6000000 workers=4 variant=atlanticcolonies
+2026/11/05 14:19:46 prodaa: 25/120 games, 23s elapsed, ETA 1m29s
+2026/11/05 14:20:10 prodaa: 50/120 games, 47s elapsed, ETA 1m5s
+2026/11/05 14:20:33 prodaa: 75/120 games, 1m10s elapsed, ETA 42s
+2026/11/05 14:20:57 prodaa: 100/120 games, 1m34s elapsed, ETA 19s
+2026/11/05 14:21:16 prodaa: 120/120 games, 1m53s elapsed, ETA 0s
+2026/11/05 14:21:16 END exp=prodaa level=normal games=120 elapsed=1m53s

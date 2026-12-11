@@ -1,0 +1,37 @@
+# The first year of the game
+START_YEAR: 1570
+# The starting units
+START_UNITS:
+  Oda:
+    Army: ['Owari']
+    Fleet: ['Mikawa']
+  Shimazu:
+    Army: ['Satsuma']
+    Fleet: ['Osumi']
+  Mori:
+    Army: ['Iwami']
+    Fleet: ['Nagato']
+  Uesugi:
+    Army: ['Kozuke']
+    Fleet: ['Echigo']
+  Hojo:
+    Army: ['Sagami']
+    Fleet: ['Izu']
+  Chosokabe:
+    Fleet: ['Iyo', 'Tosa']
+  Takeda:
+    Army: ['South Shinano', 'Kai']
+# Abbreviations that should be used (rather than letting the script try to guess an abbreviation).
+ABBREVIATIONS:
+  'South Sea of Japan': 'ssj'
+  'Kii': 'kii'
+  "Izu": "izu"
+  "Suo": "suo"
+  "Shima": "shi"
+# Overrides to swap centers. This only needs to contain something if the greedy algorithm fails.
+CENTER_OVERRIDES: [
+
+]
+# Overrides to swap region names. This only needs to contain something if the greedy algorithm fails.
+REGION_OVERRIDES: [
+]

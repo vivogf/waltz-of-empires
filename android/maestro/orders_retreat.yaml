@@ -1,0 +1,97 @@
+# Retreat order entry on the crafted save F-RETREAT (Fall 1901 Retreat, human England: English
+# A hol dislodged by the German army from ruh, German F hel; English F nth, F lon; bel and kie empty).
+# Taps by test tag only (no point taps).
+#   VAL-ORD-010 (Maestro part) units that are not dislodged show no chips
+#   VAL-ORD-011 the retreat targets of unit-dislodged:hol are exactly bel and kie (not ruh, not hel);
+#               target:bel creates order-row:hol "Retreat to Belgium"; after Ready the English army
+#               is in bel (unit:bel) and the next phase is Fall 1901 Adjustment (England gained bel)
+# Debug builds only: the launch extra scenario=f-retreat opens the save from the debug assets
+# (scenarios/f-retreat.json, the same file as the androidTest asset). Install the debug APK first
+# (connectedDebugAndroidTest uninstalls it). Text asserts are English: run with the app locale en.
+appId: com.waltzofempires
+---
+- launchApp:
+    clearState: true
+    stopApp: true
+    arguments:
+      mapFit: true
+      scenario: f-retreat
+- extendedWaitUntil:
+    visible:
+      id: "unit-dislodged:hol"
+    timeout: 30000
+- assertVisible:
+    id: "phase-label"
+    text: "Fall 1901 Retreat"
+- assertVisible:
+    id: "power-label"
+    text: "England"
+- takeScreenshot: val-ord-011-start
+
+# VAL-ORD-010: the English fleets are not dislodged: no order types.
+- tapOn:
+    id: "unit:nth"
+- assertNotVisible:
+    id: "order-type:.*"
+- tapOn:
+    id: "unit:lon"
+- assertNotVisible:
+    id: "order-type:.*"
+
+# VAL-ORD-011: Retreat chip, then exactly the tree targets.
+- tapOn:
+    id: "unit-dislodged:hol"
+- assertVisible:
+    id: "order-type:Retreat"
+- assertVisible:
+    id: "order-type:Disband"
+- tapOn:
+    id: "order-type:Retreat"
+- assertVisible:
+    id: "target:bel"
+- assertVisible:
+    id: "target:kie"
+- assertNotVisible:
+    id: "target:ruh"
+- assertNotVisible:
+    id: "target:hel"
+- assertNotVisible:
+    id: "target:(?!bel|kie).*"
+- takeScreenshot: val-ord-011-retreat-targets
+- tapOn:
+    id: "target:bel"
+- runFlow:
+    when:
+      notVisible:
+        id: "sheet:orders"
+    commands:
+      - tapOn:
+          id: "orders-handle"
+- assertVisible:
+    id: "order-row:hol"
+- assertVisible:
+    text: ".*Retreat to Belgium.*"
+    childOf:
+      id: "order-row:hol"
+- takeScreenshot: val-ord-011-retreat-row
+- runFlow:
+    when:
+      visible:
+        id: "sheet:orders"
+    commands:
+      - tapOn:
+          id: "orders-handle"
+- tapOn:
+    id: "btn:ready"
+- runFlow:
+    file: helpers/results_next.yaml
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+      text: "Fall 1901 Adjustment"
+    timeout: 60000
+- assertVisible:
+    id: "unit:bel"
+- assertNotVisible:
+    id: "unit-dislodged:.*"
+- takeScreenshot: val-ord-011-after-ready

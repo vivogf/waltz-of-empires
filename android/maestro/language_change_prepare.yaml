@@ -1,0 +1,39 @@
+# VAL-CROSS-005 part 1. English emulator. Leaves game open for caller's locale changes.
+# selectionCamera=false keeps the whole-map view after the Kiel order: the caller compares the
+# units on screen before and after the locale change, and the recreated activity reopens the map
+# at the whole-map view, so a camera zoom here would hide units from the first dump only.
+appId: com.waltzofempires
+---
+- launchApp:
+    stopApp: true
+    arguments:
+      mapFit: true
+      seed: 1
+      selectionCamera: false
+- runFlow:
+    file: helpers/start_game.yaml
+    env:
+      POWER: Germany
+- tapOn:
+    id: "unit:kie"
+- tapOn:
+    id: "order-type:Move"
+- tapOn:
+    id: "target:den"
+- runFlow:
+    when:
+      notVisible:
+        id: "sheet:orders"
+    commands:
+      - tapOn:
+          id: "orders-handle"
+- assertVisible:
+    id: "order-row:kie"
+- takeScreenshot: cross-005-before
+- runFlow:
+    when:
+      visible:
+        id: "sheet:orders"
+    commands:
+      - tapOn:
+          id: "orders-handle"

@@ -1,0 +1,24 @@
+{
+  "normal": {
+    "command": "go run ./cmd/run -exp prod1v6 -level normal -games 14 -maxyear 1915 -seed0 1000000 -workers 3 -out /tmp/prod1v6-normal-spot.csv",
+    "exit": 0,
+    "wallTime": "2.337s",
+    "games": 14,
+    "identical": true,
+    "beforeMeanTestSoS": 0.3049685714285714,
+    "afterMeanTestSoS": 0.3049685714285714,
+    "differences": {},
+    "comparison": "S4 committed 504-game CSV rows game 0..13; ignore only secs/test_think_median/test_think_max"
+  },
+  "hard": {
+    "command": "go run ./cmd/run -exp prod1v6 -level hard -games 14 -maxyear 1915 -seed0 1000000 -workers 3 -out /tmp/prod1v6-hard-spot.csv",
+    "exit": 0,
+    "wallTime": "16.024s",
+    "games": 14,
+    "identical": true,
+    "beforeMeanTestSoS": 0.3556335714285714,
+    "afterMeanTestSoS": 0.3556335714285714,
+    "differences": {},
+    "comparison": "S4 committed 504-game CSV rows game 0..13; ignore only secs/test_think_median/test_think_max"
+  }
+}

@@ -1,0 +1,33 @@
+# VAL-CROSS-016 part 2: after the caller killed the process. Continue opens the wwii game in the
+# same phase on the wwii map (wwii province and unit tags, Britain's army now in bir), and the
+# Saved games row names the World War II map.
+appId: com.waltzofempires
+---
+- launchApp:
+    arguments:
+      mapFit: true
+- extendedWaitUntil:
+    visible:
+      id: "btn:continue"
+    timeout: 30000
+- tapOn:
+    id: "btn:continue"
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+      text: "Fall 1938 Movement"
+    timeout: 30000
+- assertVisible:
+    id: "power-label"
+    text: "Britain"
+- assertVisible:
+    id: "unit:bir"
+- assertVisible:
+    id: "province:kon"
+- takeScreenshot: continued
+- back
+- tapOn:
+    id: "btn:saved-games"
+- assertVisible:
+    text: ".*World War II.*"
+- takeScreenshot: wwii-saved-games

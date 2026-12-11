@@ -1,0 +1,18 @@
+# During a target pick: opens the orders sheet (its target list carries the same target:<id>
+# tags as the map's target dots) and picks the first listed target. A dot on the map may be cut
+# by the screen edge or lie under the HUD at the view the selection camera leaves, and a tap on
+# its clipped bounds misses; the list row is always shown whole, hence childOf.
+appId: com.waltzofempires
+---
+- runFlow:
+    when:
+      notVisible:
+        id: "sheet:orders"
+    commands:
+      - tapOn:
+          id: "orders-handle"
+- tapOn:
+    id: "target:.*"
+    index: 0
+    childOf:
+      id: "sheet:orders"

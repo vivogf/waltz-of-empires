@@ -1,0 +1,109 @@
+# VAL-CROSS-021 steps 6-7: back to the Home card; Saved games has the France row and opens the
+# same game; menu -> Settings: animation off; back to the game; Ready advances without Skip.
+# Back to Home; Rules and Authors open and close; the Tutorial starts and exits; back on the
+# Home card sends the app to the background (the driver checks the focus and relaunches).
+appId: com.waltzofempires
+---
+- back
+- assertVisible:
+    id: "home-card"
+- tapOn:
+    id: "btn:saved-games"
+- assertVisible:
+    id: "sheet:saves"
+- assertVisible:
+    id: "save-row:.*"
+- assertVisible:
+    text: ".*France.*"
+- assertVisible:
+    text: ".*Fall 1901.*"
+- takeScreenshot: cross-021-06-saves
+- tapOn:
+    id: "save-row:.*"
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+      text: "Fall 1901 Movement"
+    timeout: 30000
+- assertVisible:
+    id: "power-label"
+    text: "France"
+- tapOn:
+    id: "btn:menu"
+- tapOn:
+    id: "menu:settings"
+- assertVisible:
+    id: "sheet:settings"
+- runFlow: ../helpers/settings_last_row.yaml
+- assertVisible:
+    id: "setting:animation-value"
+    text: "On"
+- tapOn:
+    id: "setting:animation"
+- assertVisible:
+    id: "setting:animation-value"
+    text: "Off"
+- takeScreenshot: cross-021-06-animation-off
+- back
+- assertNotVisible:
+    id: "sheet:settings"
+- assertVisible:
+    id: "phase-label"
+    text: "Fall 1901 Movement"
+- tapOn:
+    id: "btn:ready"
+- runFlow:
+    file: ../helpers/end_turn_anyway.yaml
+- assertNotVisible:
+    id: "btn:skip-anim"
+- runFlow:
+    file: ../helpers/results_next.yaml
+- extendedWaitUntil:
+    notVisible:
+      id: "phase-label"
+      text: "Fall 1901 Movement"
+    timeout: 180000
+- extendedWaitUntil:
+    visible:
+      id: "btn:ready"
+    timeout: 60000
+- assertNotVisible:
+    id: "btn:skip-anim"
+- takeScreenshot: cross-021-06-advanced
+- back
+- assertVisible:
+    id: "home-card"
+- tapOn:
+    id: "btn:rules"
+- assertVisible:
+    id: "sheet:rules"
+- assertVisible:
+    id: "rules-text"
+- back
+- assertNotVisible:
+    id: "sheet:rules"
+- tapOn:
+    id: "btn:authors"
+- assertVisible:
+    id: "sheet:authors"
+- tapOn:
+    id: "btn:close-sheet"
+- assertNotVisible:
+    id: "sheet:authors"
+- tapOn:
+    id: "btn:tutorial"
+- extendedWaitUntil:
+    visible:
+      id: "coach-mark"
+    timeout: 30000
+- takeScreenshot: cross-021-07-tutorial
+- tapOn:
+    id: "tutorial:exit"
+- extendedWaitUntil:
+    visible:
+      id: "home-card"
+    timeout: 10000
+- assertVisible:
+    id: "btn:continue"
+- takeScreenshot: cross-021-07-home
+- back

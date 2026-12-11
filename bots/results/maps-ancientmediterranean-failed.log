@@ -1,0 +1,3 @@
+2026/11/05 14:02:28 START timestamp=2026-11-05T11:02:28.139644Z commit=cb88b53ddaf67212c81a7496c0071f61359cf8ee exp=prodaa level=normal games=120 maxyear=31 seed0=6000000 workers=4 variant=ancientmediterranean
+2026/11/05 14:02:38 game 23 seed 6000023: 7 Fall: illegal order Convoy [ber sag bal] by Carthage: nation= err=ErrIllegalConvoyMove
+exit status 1

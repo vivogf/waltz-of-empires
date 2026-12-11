@@ -1,0 +1,2136 @@
+{
+ "method": "latency = end (max of FrameCompleted, SwapBuffersCompleted) of the first frame with IntendedVsync >= the injected ACTION_UP, minus that ACTION_UP (System.nanoTime, CLOCK_MONOTONIC), from dumpsys gfxinfo framestats read right after the tap; the state shown is checked on screen afterwards",
+ "seed": 20,
+ "runs": [
+  {
+   "run": 0,
+   "complete": [
+    {
+     "detected": "turn moved on",
+     "t0Ns": 929682890309027,
+     "downInjectMs": 20.27,
+     "upInjectMs": 24.09,
+     "upToFirstFrameMs": 119.62,
+     "framestatsReads": 2,
+     "framestatsCoversTap": false,
+     "framestats": "ready-0-c0-ready-framestats.txt",
+     "from": "Весна 1901 Ходы",
+     "turn": 0,
+     "phase": "Весна 1901 Ходы",
+     "badge": "3\/3",
+     "turnMs": 648,
+     "histogram": {
+      "frames": 46,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 109,
+      "file": "ready-0-c0-end-gfxinfo.txt"
+     }
+    },
+    {
+     "detected": "ready-progress",
+     "t0Ns": 929699484632413,
+     "downInjectMs": 29.29,
+     "upInjectMs": 8.78,
+     "upToFirstFrameMs": 51.34,
+     "framestatsReads": 1,
+     "framestatsCoversTap": false,
+     "framestats": "ready-0-c1-ready-framestats.txt",
+     "from": "Осень 1901 Ходы",
+     "turn": 1,
+     "phase": "Осень 1901 Ходы",
+     "badge": "3\/3",
+     "turnMs": 806,
+     "histogram": {
+      "frames": 50,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 93,
+      "file": "ready-0-c1-end-gfxinfo.txt"
+     }
+    },
+    {
+     "detected": "ready-progress",
+     "t0Ns": 929716334806799,
+     "downInjectMs": 30.14,
+     "upInjectMs": 14.22,
+     "upToFirstFrameMs": 50.66,
+     "framestatsReads": 1,
+     "framestatsCoversTap": false,
+     "framestats": "ready-0-c2-ready-framestats.txt",
+     "from": "Весна 1902 Ходы",
+     "turn": 2,
+     "phase": "Весна 1902 Ходы",
+     "badge": "3\/3",
+     "turnMs": 580,
+     "histogram": {
+      "frames": 42,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 85,
+      "file": "ready-0-c2-end-gfxinfo.txt"
+     }
+    }
+   ],
+   "incomplete": [
+    {
+     "cycle": 0,
+     "from": "Весна 1901 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 929733253089569,
+      "downInjectMs": 26.69,
+      "upInjectMs": 16.31,
+      "upToFirstFrameMs": 74.72,
+      "framestatsReads": 1,
+      "framestatsCoversTap": false,
+      "framestats": "ready-0-i0-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 929734754143184,
+      "downInjectMs": 27.93,
+      "upInjectMs": 22.3,
+      "upToFirstFrameMs": 12.26,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-0-i0-busy-framestats.txt"
+     },
+     "turnMs": 1217,
+     "to": "Осень 1901 Ходы",
+     "histogram": {
+      "frames": 106,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 97,
+      "file": "ready-0-i0-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 1,
+     "from": "Осень 1901 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 929740190204954,
+      "downInjectMs": 24.38,
+      "upInjectMs": 24.79,
+      "upToFirstFrameMs": 48.57,
+      "framestatsReads": 1,
+      "framestatsCoversTap": false,
+      "framestats": "ready-0-i1-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 929741584645646,
+      "downInjectMs": 34.77,
+      "upInjectMs": 20.88,
+      "upToFirstFrameMs": 51.14,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-0-i1-busy-framestats.txt"
+     },
+     "turnMs": 1288,
+     "to": "Весна 1902 Ходы",
+     "histogram": {
+      "frames": 107,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 57,
+      "file": "ready-0-i1-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 2,
+     "from": "Весна 1902 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 929747921721877,
+      "downInjectMs": 27.87,
+      "upInjectMs": 9.87,
+      "upToFirstFrameMs": 72.88,
+      "framestatsReads": 2,
+      "framestatsCoversTap": false,
+      "framestats": "ready-0-i2-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 929749062209031,
+      "downInjectMs": 24.15,
+      "upInjectMs": 23.33,
+      "upToFirstFrameMs": 13.17,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-0-i2-busy-framestats.txt"
+     },
+     "turnMs": 914,
+     "to": "Осень 1902 Ходы",
+     "histogram": {
+      "frames": 93,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 97,
+      "file": "ready-0-i2-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 3,
+     "from": "Осень 1902 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 929754079889570,
+      "downInjectMs": 24.57,
+      "upInjectMs": 12.52,
+      "upToFirstFrameMs": 56.34,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-0-i3-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 929755604620339,
+      "downInjectMs": 35.03,
+      "upInjectMs": 22.46,
+      "upToFirstFrameMs": 12.5,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-0-i3-busy-framestats.txt"
+     },
+     "turnMs": 890,
+     "to": "Весна 1903 Ходы",
+     "histogram": {
+      "frames": 119,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 61,
+      "file": "ready-0-i3-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 4,
+     "from": "Весна 1903 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 929761114456417,
+      "downInjectMs": 27.76,
+      "upInjectMs": 14.22,
+      "upToFirstFrameMs": 83.92,
+      "framestatsReads": 2,
+      "framestatsCoversTap": false,
+      "framestats": "ready-0-i4-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 929762530775494,
+      "downInjectMs": 29.33,
+      "upInjectMs": 21.04,
+      "upToFirstFrameMs": 51.53,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-0-i4-busy-framestats.txt"
+     },
+     "turnMs": 1304,
+     "to": "Осень 1903 Ходы",
+     "histogram": {
+      "frames": 150,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 93,
+      "file": "ready-0-i4-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 5,
+     "from": "Осень 1903 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 929768538285263,
+      "downInjectMs": 27.7,
+      "upInjectMs": 17.65,
+      "upToFirstFrameMs": 57.31,
+      "framestatsReads": 1,
+      "framestatsCoversTap": false,
+      "framestats": "ready-0-i5-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 929770332238571,
+      "downInjectMs": 31.09,
+      "upInjectMs": 20.85,
+      "upToFirstFrameMs": 51.99,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-0-i5-busy-framestats.txt"
+     },
+     "turnMs": 757,
+     "to": "Весна 1904 Ходы",
+     "histogram": {
+      "frames": 192,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 97,
+      "file": "ready-0-i5-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 6,
+     "from": "Весна 1904 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 929777682586187,
+      "downInjectMs": 34.83,
+      "upInjectMs": 19.7,
+      "upToFirstFrameMs": 59,
+      "framestatsReads": 1,
+      "framestatsCoversTap": false,
+      "framestats": "ready-0-i6-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 929778885674264,
+      "downInjectMs": 30.5,
+      "upInjectMs": 9.35,
+      "upToFirstFrameMs": 48.78,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-0-i6-busy-framestats.txt"
+     },
+     "turnMs": 1034,
+     "to": "Осень 1904 Ходы",
+     "histogram": {
+      "frames": 191,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 93,
+      "file": "ready-0-i6-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 7,
+     "from": "Осень 1904 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 929785861349957,
+      "downInjectMs": 22.52,
+      "upInjectMs": 15.63,
+      "upToFirstFrameMs": 84.8,
+      "framestatsReads": 2,
+      "framestatsCoversTap": false,
+      "framestats": "ready-0-i7-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 929787204921957,
+      "downInjectMs": 32.94,
+      "upInjectMs": 19.61,
+      "upToFirstFrameMs": 46.66,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-0-i7-busy-framestats.txt"
+     },
+     "turnMs": 331,
+     "to": "Весна 1905 Ходы",
+     "histogram": {
+      "frames": 172,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 81,
+      "file": "ready-0-i7-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 8,
+     "from": "Весна 1905 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 929792924444419,
+      "downInjectMs": 33.24,
+      "upInjectMs": 14.76,
+      "upToFirstFrameMs": 54.59,
+      "framestatsReads": 1,
+      "framestatsCoversTap": false,
+      "framestats": "ready-0-i8-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 929794524704726,
+      "downInjectMs": 34.36,
+      "upInjectMs": 17.22,
+      "upToFirstFrameMs": 43.12,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-0-i8-busy-framestats.txt"
+     },
+     "turnMs": 569,
+     "to": "Осень 1905 Ходы",
+     "histogram": {
+      "frames": 135,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 85,
+      "file": "ready-0-i8-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 9,
+     "from": "Осень 1905 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 929801552249342,
+      "downInjectMs": 22.52,
+      "upInjectMs": 14.78,
+      "upToFirstFrameMs": 58.85,
+      "framestatsReads": 1,
+      "framestatsCoversTap": false,
+      "framestats": "ready-0-i9-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 929802707235727,
+      "downInjectMs": 15.32,
+      "upInjectMs": 23.68,
+      "upToFirstFrameMs": 35.79,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-0-i9-busy-framestats.txt"
+     },
+     "turnMs": 532,
+     "to": "Весна 1906 Ходы",
+     "histogram": {
+      "frames": 170,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 77,
+      "file": "ready-0-i9-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 10,
+     "from": "Весна 1906 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 929808655233343,
+      "downInjectMs": 23.13,
+      "upInjectMs": 12.79,
+      "upToFirstFrameMs": 56.5,
+      "framestatsReads": 1,
+      "framestatsCoversTap": false,
+      "framestats": "ready-0-i10-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 929810081754497,
+      "downInjectMs": 31.07,
+      "upInjectMs": 19.96,
+      "upToFirstFrameMs": 44.89,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-0-i10-busy-framestats.txt"
+     },
+     "turnMs": 1185,
+     "to": "Осень 1906 Ходы",
+     "histogram": {
+      "frames": 107,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 57,
+      "file": "ready-0-i10-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 11,
+     "from": "Осень 1906 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 929815781720651,
+      "downInjectMs": 35.5,
+      "upInjectMs": 18.7,
+      "upToFirstFrameMs": 57.45,
+      "framestatsReads": 1,
+      "framestatsCoversTap": false,
+      "framestats": "ready-0-i11-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 929817186496035,
+      "downInjectMs": 27.44,
+      "upInjectMs": 21.54,
+      "upToFirstFrameMs": 47.3,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-0-i11-busy-framestats.txt"
+     },
+     "turnMs": 1064,
+     "to": "Весна 1907 Ходы",
+     "histogram": {
+      "frames": 143,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 77,
+      "file": "ready-0-i11-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 12,
+     "from": "Весна 1907 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 929823656237574,
+      "downInjectMs": 26.17,
+      "upInjectMs": 15.19,
+      "upToFirstFrameMs": 59.61,
+      "framestatsReads": 1,
+      "framestatsCoversTap": false,
+      "framestats": "ready-0-i12-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 929824823825036,
+      "downInjectMs": 26.01,
+      "upInjectMs": 9.21,
+      "upToFirstFrameMs": 47.05,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-0-i12-busy-framestats.txt"
+     },
+     "turnMs": 1152,
+     "to": "Осень 1907 Ходы",
+     "histogram": {
+      "frames": 183,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 81,
+      "file": "ready-0-i12-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 13,
+     "from": "Осень 1907 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 929832593229652,
+      "downInjectMs": 29.7,
+      "upInjectMs": 18,
+      "upToFirstFrameMs": 53.42,
+      "framestatsReads": 1,
+      "framestatsCoversTap": false,
+      "framestats": "ready-0-i13-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 929833853744959,
+      "downInjectMs": 33.44,
+      "upInjectMs": 21.19,
+      "upToFirstFrameMs": 48.67,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-0-i13-busy-framestats.txt"
+     },
+     "turnMs": 1002,
+     "to": "Весна 1908 Ходы",
+     "histogram": {
+      "frames": 187,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 77,
+      "file": "ready-0-i13-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 14,
+     "from": "Весна 1908 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 929840700378575,
+      "downInjectMs": 28.31,
+      "upInjectMs": 15.4,
+      "upToFirstFrameMs": 53.27,
+      "framestatsReads": 1,
+      "framestatsCoversTap": false,
+      "framestats": "ready-0-i14-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 929842542225037,
+      "downInjectMs": 31.86,
+      "upInjectMs": 20.55,
+      "upToFirstFrameMs": 45.35,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-0-i14-busy-framestats.txt"
+     },
+     "turnMs": 897,
+     "to": "Осень 1908 Ходы",
+     "histogram": {
+      "frames": 191,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 93,
+      "file": "ready-0-i14-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 15,
+     "from": "Осень 1908 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 929849485345268,
+      "downInjectMs": 27.82,
+      "upInjectMs": 18.53,
+      "upToFirstFrameMs": 56.01,
+      "framestatsReads": 1,
+      "framestatsCoversTap": false,
+      "framestats": "ready-0-i15-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "ready-progress",
+      "t0Ns": 929851256831191,
+      "downInjectMs": 20.2,
+      "upInjectMs": 9.28,
+      "upToFirstFrameMs": 45.19,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-0-i15-busy-framestats.txt"
+     },
+     "turnMs": 2067,
+     "to": "Весна 1909 Ходы",
+     "histogram": {
+      "frames": 171,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 77,
+      "file": "ready-0-i15-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 16,
+     "from": "Весна 1909 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 929857498086499,
+      "downInjectMs": 29.85,
+      "upInjectMs": 15.78,
+      "upToFirstFrameMs": 59.29,
+      "framestatsReads": 1,
+      "framestatsCoversTap": false,
+      "framestats": "ready-0-i16-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 929858894948346,
+      "downInjectMs": 35.65,
+      "upInjectMs": 8.9,
+      "upToFirstFrameMs": 45.68,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-0-i16-busy-framestats.txt"
+     },
+     "turnMs": 899,
+     "to": "Осень 1909 Ходы",
+     "histogram": {
+      "frames": 111,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 81,
+      "file": "ready-0-i16-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 17,
+     "from": "Осень 1909 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 929864324955115,
+      "downInjectMs": 25.05,
+      "upInjectMs": 19.56,
+      "upToFirstFrameMs": 61.98,
+      "framestatsReads": 1,
+      "framestatsCoversTap": false,
+      "framestats": "ready-0-i17-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 929866092223731,
+      "downInjectMs": 25.32,
+      "upInjectMs": 9.44,
+      "upToFirstFrameMs": 44.04,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-0-i17-busy-framestats.txt"
+     },
+     "turnMs": 496,
+     "to": "Весна 1910 Ходы",
+     "histogram": {
+      "frames": 143,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 69,
+      "file": "ready-0-i17-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 18,
+     "from": "Весна 1910 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 929871774390808,
+      "downInjectMs": 27.75,
+      "upInjectMs": 13.25,
+      "upToFirstFrameMs": 55.93,
+      "framestatsReads": 1,
+      "framestatsCoversTap": false,
+      "framestats": "ready-0-i18-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 929874349390808,
+      "downInjectMs": 37.13,
+      "upInjectMs": 8.93,
+      "upToFirstFrameMs": 48.41,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-0-i18-busy-framestats.txt"
+     },
+     "turnMs": 851,
+     "to": "Осень 1910 Ходы",
+     "histogram": {
+      "frames": 156,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 48,
+      "file": "ready-0-i18-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 19,
+     "from": "Осень 1910 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 929880508536962,
+      "downInjectMs": 30.59,
+      "upInjectMs": 12.1,
+      "upToFirstFrameMs": 55.17,
+      "framestatsReads": 1,
+      "framestatsCoversTap": false,
+      "framestats": "ready-0-i19-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 929881765009885,
+      "downInjectMs": 26.8,
+      "upInjectMs": 17.55,
+      "upToFirstFrameMs": 40.88,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-0-i19-busy-framestats.txt"
+     },
+     "turnMs": 1386,
+     "to": "Весна 1911 Ходы",
+     "histogram": {
+      "frames": 116,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 48,
+      "file": "ready-0-i19-end-gfxinfo.txt"
+     }
+    }
+   ]
+  },
+  {
+   "run": 1,
+   "complete": [
+    {
+     "detected": "turn moved on",
+     "t0Ns": 929910400891502,
+     "downInjectMs": 31.89,
+     "upInjectMs": 22.14,
+     "upToFirstFrameMs": 79.6,
+     "framestatsReads": 2,
+     "framestatsCoversTap": false,
+     "framestats": "ready-1-c0-ready-framestats.txt",
+     "from": "Весна 1901 Ходы",
+     "turn": 0,
+     "phase": "Весна 1901 Ходы",
+     "badge": "3\/3",
+     "turnMs": 712,
+     "histogram": {
+      "frames": 52,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 53,
+      "file": "ready-1-c0-end-gfxinfo.txt"
+     }
+    },
+    {
+     "detected": "ready-progress",
+     "t0Ns": 929927225469580,
+     "downInjectMs": 19.13,
+     "upInjectMs": 14.51,
+     "upToFirstFrameMs": 55.01,
+     "framestatsReads": 1,
+     "framestatsCoversTap": false,
+     "framestats": "ready-1-c1-ready-framestats.txt",
+     "from": "Осень 1901 Ходы",
+     "turn": 1,
+     "phase": "Осень 1901 Ходы",
+     "badge": "3\/3",
+     "turnMs": 731,
+     "histogram": {
+      "frames": 43,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 65,
+      "file": "ready-1-c1-end-gfxinfo.txt"
+     }
+    },
+    {
+     "detected": "turn moved on",
+     "t0Ns": 929945678741966,
+     "downInjectMs": 32.27,
+     "upInjectMs": 13.21,
+     "upToFirstFrameMs": 56.2,
+     "framestatsReads": 1,
+     "framestatsCoversTap": false,
+     "framestats": "ready-1-c2-ready-framestats.txt",
+     "from": "Весна 1902 Ходы",
+     "turn": 2,
+     "phase": "Весна 1902 Ходы",
+     "badge": "3\/3",
+     "turnMs": 788,
+     "histogram": {
+      "frames": 47,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 89,
+      "file": "ready-1-c2-end-gfxinfo.txt"
+     }
+    }
+   ],
+   "incomplete": [
+    {
+     "cycle": 0,
+     "from": "Весна 1901 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 929962795142583,
+      "downInjectMs": 22.1,
+      "upInjectMs": 22.88,
+      "upToFirstFrameMs": 59.13,
+      "framestatsReads": 1,
+      "framestatsCoversTap": false,
+      "framestats": "ready-1-i0-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 929964322437275,
+      "downInjectMs": 28.13,
+      "upInjectMs": 23.73,
+      "upToFirstFrameMs": 46.09,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-1-i0-busy-framestats.txt"
+     },
+     "turnMs": 1198,
+     "to": "Осень 1901 Ходы",
+     "histogram": {
+      "frames": 103,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 150,
+      "file": "ready-1-i0-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 1,
+     "from": "Осень 1901 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 929969490433044,
+      "downInjectMs": 28.77,
+      "upInjectMs": 23.35,
+      "upToFirstFrameMs": 95.28,
+      "framestatsReads": 2,
+      "framestatsCoversTap": false,
+      "framestats": "ready-1-i1-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 929970981773583,
+      "downInjectMs": 23.89,
+      "upInjectMs": 21.85,
+      "upToFirstFrameMs": 52.36,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-1-i1-busy-framestats.txt"
+     },
+     "turnMs": 509,
+     "to": "Весна 1902 Ходы",
+     "histogram": {
+      "frames": 103,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 53,
+      "file": "ready-1-i1-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 2,
+     "from": "Весна 1902 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 929976862652968,
+      "downInjectMs": 28.28,
+      "upInjectMs": 14.8,
+      "upToFirstFrameMs": 58.36,
+      "framestatsReads": 1,
+      "framestatsCoversTap": false,
+      "framestats": "ready-1-i2-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 929978118117276,
+      "downInjectMs": 22.5,
+      "upInjectMs": 22.49,
+      "upToFirstFrameMs": 12.38,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-1-i2-busy-framestats.txt"
+     },
+     "turnMs": 1085,
+     "to": "Осень 1902 Ходы",
+     "histogram": {
+      "frames": 109,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 53,
+      "file": "ready-1-i2-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 3,
+     "from": "Осень 1902 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 929983309886815,
+      "downInjectMs": 32.83,
+      "upInjectMs": 16.25,
+      "upToFirstFrameMs": 60.22,
+      "framestatsReads": 1,
+      "framestatsCoversTap": false,
+      "framestats": "ready-1-i3-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 929984726721353,
+      "downInjectMs": 33.04,
+      "upInjectMs": 22.32,
+      "upToFirstFrameMs": 12.44,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-1-i3-busy-framestats.txt"
+     },
+     "turnMs": 1153,
+     "to": "Весна 1903 Ходы",
+     "histogram": {
+      "frames": 105,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 57,
+      "file": "ready-1-i3-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 4,
+     "from": "Весна 1903 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 929990975223738,
+      "downInjectMs": 20.37,
+      "upInjectMs": 15.31,
+      "upToFirstFrameMs": 58.31,
+      "framestatsReads": 1,
+      "framestatsCoversTap": false,
+      "framestats": "ready-1-i4-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 929992158851123,
+      "downInjectMs": 22.65,
+      "upInjectMs": 20.25,
+      "upToFirstFrameMs": 49.31,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-1-i4-busy-framestats.txt"
+     },
+     "turnMs": 918,
+     "to": "Осень 1903 Ходы",
+     "histogram": {
+      "frames": 190,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 93,
+      "file": "ready-1-i4-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 5,
+     "from": "Осень 1903 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 930000112226892,
+      "downInjectMs": 23.45,
+      "upInjectMs": 18.5,
+      "upToFirstFrameMs": 58.02,
+      "framestatsReads": 1,
+      "framestatsCoversTap": false,
+      "framestats": "ready-1-i5-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 930001272795431,
+      "downInjectMs": 27.11,
+      "upInjectMs": 21.89,
+      "upToFirstFrameMs": 11.67,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-1-i5-busy-framestats.txt"
+     },
+     "turnMs": 1062,
+     "to": "Весна 1904 Ходы",
+     "histogram": {
+      "frames": 186,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 69,
+      "file": "ready-1-i5-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 6,
+     "from": "Весна 1904 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 930008887599816,
+      "downInjectMs": 30.5,
+      "upInjectMs": 14.85,
+      "upToFirstFrameMs": 57.47,
+      "framestatsReads": 1,
+      "framestatsCoversTap": false,
+      "framestats": "ready-1-i6-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 930010178664662,
+      "downInjectMs": 25,
+      "upInjectMs": 21.64,
+      "upToFirstFrameMs": 50.39,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-1-i6-busy-framestats.txt"
+     },
+     "turnMs": 986,
+     "to": "Осень 1904 Ходы",
+     "histogram": {
+      "frames": 194,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 97,
+      "file": "ready-1-i6-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 7,
+     "from": "Осень 1904 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 930017189764663,
+      "downInjectMs": 30.94,
+      "upInjectMs": 23.7,
+      "upToFirstFrameMs": 58.66,
+      "framestatsReads": 1,
+      "framestatsCoversTap": false,
+      "framestats": "ready-1-i7-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 930019032967201,
+      "downInjectMs": 24,
+      "upInjectMs": 9.65,
+      "upToFirstFrameMs": 47.94,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-1-i7-busy-framestats.txt"
+     },
+     "turnMs": 516,
+     "to": "Весна 1905 Ходы",
+     "histogram": {
+      "frames": 242,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 85,
+      "file": "ready-1-i7-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 8,
+     "from": "Весна 1905 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 930026315082279,
+      "downInjectMs": 29.68,
+      "upInjectMs": 11.84,
+      "upToFirstFrameMs": 55.14,
+      "framestatsReads": 1,
+      "framestatsCoversTap": false,
+      "framestats": "ready-1-i8-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 930028185434202,
+      "downInjectMs": 27.23,
+      "upInjectMs": 19.26,
+      "upToFirstFrameMs": 45.79,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-1-i8-busy-framestats.txt"
+     },
+     "turnMs": 540,
+     "to": "Осень 1905 Ходы",
+     "histogram": {
+      "frames": 135,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 81,
+      "file": "ready-1-i8-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 9,
+     "from": "Осень 1905 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 930033664283433,
+      "downInjectMs": 32.08,
+      "upInjectMs": 14.31,
+      "upToFirstFrameMs": 82.36,
+      "framestatsReads": 2,
+      "framestatsCoversTap": false,
+      "framestats": "ready-1-i9-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 930035530615125,
+      "downInjectMs": 33.58,
+      "upInjectMs": 9.03,
+      "upToFirstFrameMs": 47.92,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-1-i9-busy-framestats.txt"
+     },
+     "turnMs": 991,
+     "to": "Весна 1906 Ходы",
+     "histogram": {
+      "frames": 184,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 85,
+      "file": "ready-1-i9-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 10,
+     "from": "Весна 1906 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 930042330173280,
+      "downInjectMs": 38.89,
+      "upInjectMs": 18.58,
+      "upToFirstFrameMs": 56.91,
+      "framestatsReads": 1,
+      "framestatsCoversTap": false,
+      "framestats": "ready-1-i10-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 930044097863126,
+      "downInjectMs": 35.46,
+      "upInjectMs": 9.29,
+      "upToFirstFrameMs": 47.65,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-1-i10-busy-framestats.txt"
+     },
+     "turnMs": 598,
+     "to": "Осень 1906 Ходы",
+     "histogram": {
+      "frames": 143,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 85,
+      "file": "ready-1-i10-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 11,
+     "from": "Осень 1906 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 930050749759819,
+      "downInjectMs": 19.63,
+      "upInjectMs": 14,
+      "upToFirstFrameMs": 57.84,
+      "framestatsReads": 1,
+      "framestatsCoversTap": false,
+      "framestats": "ready-1-i11-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 930051939960126,
+      "downInjectMs": 29.5,
+      "upInjectMs": 9.61,
+      "upToFirstFrameMs": 47.35,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-1-i11-busy-framestats.txt"
+     },
+     "turnMs": 899,
+     "to": "Весна 1907 Ходы",
+     "histogram": {
+      "frames": 174,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 77,
+      "file": "ready-1-i11-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 12,
+     "from": "Весна 1907 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 930058584542588,
+      "downInjectMs": 23.62,
+      "upInjectMs": 13.28,
+      "upToFirstFrameMs": 55.57,
+      "framestatsReads": 1,
+      "framestatsCoversTap": false,
+      "framestats": "ready-1-i12-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "ready-progress",
+      "t0Ns": 930061136267742,
+      "downInjectMs": 38.83,
+      "upInjectMs": 17.3,
+      "upToFirstFrameMs": 41.31,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-1-i12-busy-framestats.txt"
+     },
+     "turnMs": 1115,
+     "to": "Осень 1907 Ходы",
+     "histogram": {
+      "frames": 123,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 48,
+      "file": "ready-1-i12-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 13,
+     "from": "Осень 1907 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 930066509445050,
+      "downInjectMs": 36.31,
+      "upInjectMs": 18.99,
+      "upToFirstFrameMs": 78.05,
+      "framestatsReads": 2,
+      "framestatsCoversTap": false,
+      "framestats": "ready-1-i13-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 930067820500973,
+      "downInjectMs": 22.67,
+      "upInjectMs": 9.07,
+      "upToFirstFrameMs": 45.19,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-1-i13-busy-framestats.txt"
+     },
+     "turnMs": 627,
+     "to": "Весна 1908 Ходы",
+     "histogram": {
+      "frames": 152,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 77,
+      "file": "ready-1-i13-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 14,
+     "from": "Весна 1908 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 930074436746512,
+      "downInjectMs": 23.01,
+      "upInjectMs": 15.21,
+      "upToFirstFrameMs": 58.3,
+      "framestatsReads": 1,
+      "framestatsCoversTap": false,
+      "framestats": "ready-1-i14-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 930075677692666,
+      "downInjectMs": 34.2,
+      "upInjectMs": 21.4,
+      "upToFirstFrameMs": 45.97,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-1-i14-busy-framestats.txt"
+     },
+     "turnMs": 365,
+     "to": "Осень 1908 Ходы",
+     "histogram": {
+      "frames": 182,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 77,
+      "file": "ready-1-i14-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 15,
+     "from": "Осень 1908 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 930081748396128,
+      "downInjectMs": 34.63,
+      "upInjectMs": 18.64,
+      "upToFirstFrameMs": 55.27,
+      "framestatsReads": 1,
+      "framestatsCoversTap": false,
+      "framestats": "ready-1-i15-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 930083519790205,
+      "downInjectMs": 28.9,
+      "upInjectMs": 8.75,
+      "upToFirstFrameMs": 45.14,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-1-i15-busy-framestats.txt"
+     },
+     "turnMs": 533,
+     "to": "Весна 1909 Ходы",
+     "histogram": {
+      "frames": 150,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 69,
+      "file": "ready-1-i15-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 16,
+     "from": "Весна 1909 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 930089178930513,
+      "downInjectMs": 23.98,
+      "upInjectMs": 19.04,
+      "upToFirstFrameMs": 56.45,
+      "framestatsReads": 1,
+      "framestatsCoversTap": false,
+      "framestats": "ready-1-i16-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 930090681526590,
+      "downInjectMs": 17.25,
+      "upInjectMs": 23.41,
+      "upToFirstFrameMs": 34.18,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-1-i16-busy-framestats.txt"
+     },
+     "turnMs": 506,
+     "to": "Осень 1909 Ходы",
+     "histogram": {
+      "frames": 159,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 53,
+      "file": "ready-1-i16-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 17,
+     "from": "Осень 1909 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 930096656162283,
+      "downInjectMs": 26.57,
+      "upInjectMs": 23.04,
+      "upToFirstFrameMs": 16.75,
+      "framestatsReads": 1,
+      "framestatsCoversTap": false,
+      "framestats": "ready-1-i17-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 930098454319437,
+      "downInjectMs": 35.52,
+      "upInjectMs": 18.79,
+      "upToFirstFrameMs": 44.64,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-1-i17-busy-framestats.txt"
+     },
+     "turnMs": 1201,
+     "to": "Весна 1910 Ходы",
+     "histogram": {
+      "frames": 190,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 69,
+      "file": "ready-1-i17-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 18,
+     "from": "Весна 1910 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 930105567016668,
+      "downInjectMs": 22.84,
+      "upInjectMs": 13,
+      "upToFirstFrameMs": 83.49,
+      "framestatsReads": 2,
+      "framestatsCoversTap": false,
+      "framestats": "ready-1-i18-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 930107035644437,
+      "downInjectMs": 39.32,
+      "upInjectMs": 19.41,
+      "upToFirstFrameMs": 43.82,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-1-i18-busy-framestats.txt"
+     },
+     "turnMs": 575,
+     "to": "Осень 1910 Ходы",
+     "histogram": {
+      "frames": 153,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 77,
+      "file": "ready-1-i18-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 19,
+     "from": "Осень 1910 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 930112972238207,
+      "downInjectMs": 18.23,
+      "upInjectMs": 23.47,
+      "upToFirstFrameMs": 44.51,
+      "framestatsReads": 1,
+      "framestatsCoversTap": false,
+      "framestats": "ready-1-i19-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 930114604895515,
+      "downInjectMs": 19.32,
+      "upInjectMs": 11,
+      "upToFirstFrameMs": 12.72,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-1-i19-busy-framestats.txt"
+     },
+     "turnMs": 508,
+     "to": "Весна 1911 Ходы",
+     "histogram": {
+      "frames": 151,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 65,
+      "file": "ready-1-i19-end-gfxinfo.txt"
+     }
+    }
+   ]
+  },
+  {
+   "run": 2,
+   "complete": [
+    {
+     "detected": "turn moved on",
+     "t0Ns": 930145031919132,
+     "downInjectMs": 18.8,
+     "upInjectMs": 25.95,
+     "upToFirstFrameMs": 54.53,
+     "framestatsReads": 1,
+     "framestatsCoversTap": false,
+     "framestats": "ready-2-c0-ready-framestats.txt",
+     "from": "Весна 1901 Ходы",
+     "turn": 0,
+     "phase": "Весна 1901 Ходы",
+     "badge": "3\/3",
+     "turnMs": 541,
+     "histogram": {
+      "frames": 45,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 65,
+      "file": "ready-2-c0-end-gfxinfo.txt"
+     }
+    },
+    {
+     "detected": "ready-progress",
+     "t0Ns": 930161673384979,
+     "downInjectMs": 16.24,
+     "upInjectMs": 23.72,
+     "upToFirstFrameMs": 50.37,
+     "framestatsReads": 1,
+     "framestatsCoversTap": false,
+     "framestats": "ready-2-c1-ready-framestats.txt",
+     "from": "Осень 1901 Ходы",
+     "turn": 1,
+     "phase": "Осень 1901 Ходы",
+     "badge": "3\/3",
+     "turnMs": 838,
+     "histogram": {
+      "frames": 51,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 89,
+      "file": "ready-2-c1-end-gfxinfo.txt"
+     }
+    },
+    {
+     "detected": "turn moved on",
+     "t0Ns": 930178619492980,
+     "downInjectMs": 27.19,
+     "upInjectMs": 22.94,
+     "upToFirstFrameMs": 47.23,
+     "framestatsReads": 1,
+     "framestatsCoversTap": false,
+     "framestats": "ready-2-c2-ready-framestats.txt",
+     "from": "Весна 1902 Ходы",
+     "turn": 2,
+     "phase": "Весна 1902 Ходы",
+     "badge": "3\/3",
+     "turnMs": 591,
+     "histogram": {
+      "frames": 44,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 73,
+      "file": "ready-2-c2-end-gfxinfo.txt"
+     }
+    }
+   ],
+   "incomplete": [
+    {
+     "cycle": 0,
+     "from": "Весна 1901 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 930193818694596,
+      "downInjectMs": 20.64,
+      "upInjectMs": 15.66,
+      "upToFirstFrameMs": 16.44,
+      "framestatsReads": 1,
+      "framestatsCoversTap": false,
+      "framestats": "ready-2-i0-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 930195343379827,
+      "downInjectMs": 29.58,
+      "upInjectMs": 22.22,
+      "upToFirstFrameMs": 12.75,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-2-i0-busy-framestats.txt"
+     },
+     "turnMs": 1246,
+     "to": "Осень 1901 Ходы",
+     "histogram": {
+      "frames": 99,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 93,
+      "file": "ready-2-i0-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 1,
+     "from": "Осень 1901 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 930200638701904,
+      "downInjectMs": 19.82,
+      "upInjectMs": 14.65,
+      "upToFirstFrameMs": 16.38,
+      "framestatsReads": 1,
+      "framestatsCoversTap": false,
+      "framestats": "ready-2-i1-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 930202029938904,
+      "downInjectMs": 29.19,
+      "upInjectMs": 22.01,
+      "upToFirstFrameMs": 11.64,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-2-i1-busy-framestats.txt"
+     },
+     "turnMs": 476,
+     "to": "Весна 1902 Ходы",
+     "histogram": {
+      "frames": 105,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 61,
+      "file": "ready-2-i1-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 2,
+     "from": "Весна 1902 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 930208331164751,
+      "downInjectMs": 29.06,
+      "upInjectMs": 23.08,
+      "upToFirstFrameMs": 94.59,
+      "framestatsReads": 2,
+      "framestatsCoversTap": false,
+      "framestats": "ready-2-i2-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 930209469553059,
+      "downInjectMs": 24.73,
+      "upInjectMs": 23.13,
+      "upToFirstFrameMs": 13.78,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-2-i2-busy-framestats.txt"
+     },
+     "turnMs": 326,
+     "to": "Осень 1902 Ходы",
+     "histogram": {
+      "frames": 146,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 57,
+      "file": "ready-2-i2-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 3,
+     "from": "Осень 1902 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 930214700181059,
+      "downInjectMs": 28.38,
+      "upInjectMs": 23.68,
+      "upToFirstFrameMs": 66.02,
+      "framestatsReads": 1,
+      "framestatsCoversTap": false,
+      "framestats": "ready-2-i3-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 930216026903751,
+      "downInjectMs": 18.11,
+      "upInjectMs": 24.31,
+      "upToFirstFrameMs": 43.85,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-2-i3-busy-framestats.txt"
+     },
+     "turnMs": 1398,
+     "to": "Весна 1903 Ходы",
+     "histogram": {
+      "frames": 102,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 109,
+      "file": "ready-2-i3-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 4,
+     "from": "Весна 1903 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 930221896324444,
+      "downInjectMs": 24.8,
+      "upInjectMs": 16.98,
+      "upToFirstFrameMs": 58.23,
+      "framestatsReads": 1,
+      "framestatsCoversTap": false,
+      "framestats": "ready-2-i4-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 930223210533060,
+      "downInjectMs": 27.08,
+      "upInjectMs": 18.1,
+      "upToFirstFrameMs": 48.37,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-2-i4-busy-framestats.txt"
+     },
+     "turnMs": 1067,
+     "to": "Осень 1903 Ходы",
+     "histogram": {
+      "frames": 111,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 81,
+      "file": "ready-2-i4-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 5,
+     "from": "Осень 1903 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 930228800472137,
+      "downInjectMs": 39.75,
+      "upInjectMs": 17.24,
+      "upToFirstFrameMs": 58.18,
+      "framestatsReads": 1,
+      "framestatsCoversTap": false,
+      "framestats": "ready-2-i5-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 930230605157060,
+      "downInjectMs": 32.49,
+      "upInjectMs": 20.83,
+      "upToFirstFrameMs": 50.57,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-2-i5-busy-framestats.txt"
+     },
+     "turnMs": 547,
+     "to": "Весна 1904 Ходы",
+     "histogram": {
+      "frames": 146,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 53,
+      "file": "ready-2-i5-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 6,
+     "from": "Весна 1904 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 930236422921291,
+      "downInjectMs": 33.9,
+      "upInjectMs": 12.92,
+      "upToFirstFrameMs": 82.65,
+      "framestatsReads": 2,
+      "framestatsCoversTap": false,
+      "framestats": "ready-2-i6-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 930238546039830,
+      "downInjectMs": 26.48,
+      "upInjectMs": 21.96,
+      "upToFirstFrameMs": 11.91,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-2-i6-busy-framestats.txt"
+     },
+     "turnMs": 987,
+     "to": "Осень 1904 Ходы",
+     "histogram": {
+      "frames": 181,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 69,
+      "file": "ready-2-i6-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 7,
+     "from": "Осень 1904 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 930245352925907,
+      "downInjectMs": 25.79,
+      "upInjectMs": 18.08,
+      "upToFirstFrameMs": 57.43,
+      "framestatsReads": 1,
+      "framestatsCoversTap": false,
+      "framestats": "ready-2-i7-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 930247063031215,
+      "downInjectMs": 28.77,
+      "upInjectMs": 10.23,
+      "upToFirstFrameMs": 11.99,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-2-i7-busy-framestats.txt"
+     },
+     "turnMs": 880,
+     "to": "Весна 1905 Ходы",
+     "histogram": {
+      "frames": 202,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 81,
+      "file": "ready-2-i7-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 8,
+     "from": "Весна 1905 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 930254040439831,
+      "downInjectMs": 21.87,
+      "upInjectMs": 13.85,
+      "upToFirstFrameMs": 59.37,
+      "framestatsReads": 1,
+      "framestatsCoversTap": false,
+      "framestats": "ready-2-i8-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 930256085092985,
+      "downInjectMs": 29.35,
+      "upInjectMs": 20.05,
+      "upToFirstFrameMs": 44.3,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-2-i8-busy-framestats.txt"
+     },
+     "turnMs": 1560,
+     "to": "Осень 1905 Ходы",
+     "histogram": {
+      "frames": 174,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 61,
+      "file": "ready-2-i8-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 9,
+     "from": "Осень 1905 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 930263401633985,
+      "downInjectMs": 32.73,
+      "upInjectMs": 18.12,
+      "upToFirstFrameMs": 48.14,
+      "framestatsReads": 1,
+      "framestatsCoversTap": false,
+      "framestats": "ready-2-i9-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 930265018454908,
+      "downInjectMs": 31.55,
+      "upInjectMs": 8.92,
+      "upToFirstFrameMs": 49.17,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-2-i9-busy-framestats.txt"
+     },
+     "turnMs": 1299,
+     "to": "Весна 1906 Ходы",
+     "histogram": {
+      "frames": 155,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 69,
+      "file": "ready-2-i9-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 10,
+     "from": "Весна 1906 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 930271030451755,
+      "downInjectMs": 21.3,
+      "upInjectMs": 15.17,
+      "upToFirstFrameMs": 59.09,
+      "framestatsReads": 1,
+      "framestatsCoversTap": false,
+      "framestats": "ready-2-i10-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 930272482607755,
+      "downInjectMs": 22.06,
+      "upInjectMs": 20.76,
+      "upToFirstFrameMs": 45.61,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-2-i10-busy-framestats.txt"
+     },
+     "turnMs": 550,
+     "to": "Осень 1906 Ходы",
+     "histogram": {
+      "frames": 141,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 48,
+      "file": "ready-2-i10-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 11,
+     "from": "Осень 1906 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 930278147085678,
+      "downInjectMs": 27.75,
+      "upInjectMs": 18.17,
+      "upToFirstFrameMs": 55.52,
+      "framestatsReads": 1,
+      "framestatsCoversTap": false,
+      "framestats": "ready-2-i11-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 930280744914525,
+      "downInjectMs": 34.23,
+      "upInjectMs": 15.63,
+      "upToFirstFrameMs": 40.74,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-2-i11-busy-framestats.txt"
+     },
+     "turnMs": 1057,
+     "to": "Весна 1907 Ходы",
+     "histogram": {
+      "frames": 154,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 77,
+      "file": "ready-2-i11-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 12,
+     "from": "Весна 1907 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 930287245538602,
+      "downInjectMs": 31.05,
+      "upInjectMs": 12.58,
+      "upToFirstFrameMs": 55.28,
+      "framestatsReads": 1,
+      "framestatsCoversTap": false,
+      "framestats": "ready-2-i12-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 930288929988679,
+      "downInjectMs": 27.74,
+      "upInjectMs": 10.56,
+      "upToFirstFrameMs": 12.4,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-2-i12-busy-framestats.txt"
+     },
+     "turnMs": 550,
+     "to": "Осень 1907 Ходы",
+     "histogram": {
+      "frames": 170,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 81,
+      "file": "ready-2-i12-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 13,
+     "from": "Осень 1907 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 930295817146218,
+      "downInjectMs": 30.99,
+      "upInjectMs": 15.78,
+      "upToFirstFrameMs": 79.34,
+      "framestatsReads": 2,
+      "framestatsCoversTap": false,
+      "framestats": "ready-2-i13-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 930296971557295,
+      "downInjectMs": 25.63,
+      "upInjectMs": 20.06,
+      "upToFirstFrameMs": 44.69,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-2-i13-busy-framestats.txt"
+     },
+     "turnMs": 938,
+     "to": "Весна 1908 Ходы",
+     "histogram": {
+      "frames": 183,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 73,
+      "file": "ready-2-i13-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 14,
+     "from": "Весна 1908 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 930304528398911,
+      "downInjectMs": 24.6,
+      "upInjectMs": 16.51,
+      "upToFirstFrameMs": 53.26,
+      "framestatsReads": 1,
+      "framestatsCoversTap": false,
+      "framestats": "ready-2-i14-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 930305696574834,
+      "downInjectMs": 38.2,
+      "upInjectMs": 18.72,
+      "upToFirstFrameMs": 43.66,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-2-i14-busy-framestats.txt"
+     },
+     "turnMs": 489,
+     "to": "Осень 1908 Ходы",
+     "histogram": {
+      "frames": 170,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 81,
+      "file": "ready-2-i14-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 15,
+     "from": "Осень 1908 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 930311719160373,
+      "downInjectMs": 32,
+      "upInjectMs": 13.62,
+      "upToFirstFrameMs": 57.17,
+      "framestatsReads": 1,
+      "framestatsCoversTap": false,
+      "framestats": "ready-2-i15-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 930313474250603,
+      "downInjectMs": 25.68,
+      "upInjectMs": 23.59,
+      "upToFirstFrameMs": 12.68,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-2-i15-busy-framestats.txt"
+     },
+     "turnMs": 455,
+     "to": "Весна 1909 Ходы",
+     "histogram": {
+      "frames": 132,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 85,
+      "file": "ready-2-i15-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 16,
+     "from": "Весна 1909 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 930319555200065,
+      "downInjectMs": 35.27,
+      "upInjectMs": 18.2,
+      "upToFirstFrameMs": 59.68,
+      "framestatsReads": 1,
+      "framestatsCoversTap": false,
+      "framestats": "ready-2-i16-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 930320706584373,
+      "downInjectMs": 31.58,
+      "upInjectMs": 21.53,
+      "upToFirstFrameMs": 46.66,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-2-i16-busy-framestats.txt"
+     },
+     "turnMs": 569,
+     "to": "Осень 1909 Ходы",
+     "histogram": {
+      "frames": 168,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 69,
+      "file": "ready-2-i16-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 17,
+     "from": "Осень 1909 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 930327655730527,
+      "downInjectMs": 38.01,
+      "upInjectMs": 18.03,
+      "upToFirstFrameMs": 53.17,
+      "framestatsReads": 1,
+      "framestatsCoversTap": false,
+      "framestats": "ready-2-i17-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 930328832304451,
+      "downInjectMs": 23.93,
+      "upInjectMs": 11.09,
+      "upToFirstFrameMs": 12.9,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-2-i17-busy-framestats.txt"
+     },
+     "turnMs": 477,
+     "to": "Весна 1910 Ходы",
+     "histogram": {
+      "frames": 149,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 69,
+      "file": "ready-2-i17-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 18,
+     "from": "Весна 1910 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 930334561194528,
+      "downInjectMs": 31.19,
+      "upInjectMs": 14.79,
+      "upToFirstFrameMs": 57.65,
+      "framestatsReads": 1,
+      "framestatsCoversTap": false,
+      "framestats": "ready-2-i18-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 930335986154297,
+      "downInjectMs": 22.53,
+      "upInjectMs": 10.8,
+      "upToFirstFrameMs": 12.54,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-2-i18-busy-framestats.txt"
+     },
+     "turnMs": 574,
+     "to": "Осень 1910 Ходы",
+     "histogram": {
+      "frames": 170,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 69,
+      "file": "ready-2-i18-end-gfxinfo.txt"
+     }
+    },
+    {
+     "cycle": 19,
+     "from": "Осень 1910 Ходы",
+     "readyToCard": {
+      "detected": "ready-confirm",
+      "t0Ns": 930342090858297,
+      "downInjectMs": 22.6,
+      "upInjectMs": 14.05,
+      "upToFirstFrameMs": 54.18,
+      "framestatsReads": 1,
+      "framestatsCoversTap": false,
+      "framestats": "ready-2-i19-card-framestats.txt"
+     },
+     "confirmToBusy": {
+      "detected": "turn moved on",
+      "t0Ns": 930343856441298,
+      "downInjectMs": 24.23,
+      "upInjectMs": 20.14,
+      "upToFirstFrameMs": 46.87,
+      "framestatsReads": 1,
+      "framestatsCoversTap": true,
+      "framestats": "ready-2-i19-busy-framestats.txt"
+     },
+     "turnMs": 541,
+     "to": "Весна 1911 Ходы",
+     "histogram": {
+      "frames": 138,
+      "framesOver700Ms": 0,
+      "maxBucketMs": 69,
+      "file": "ready-2-i19-end-gfxinfo.txt"
+     }
+    }
+   ]
+  }
+ ]
+}

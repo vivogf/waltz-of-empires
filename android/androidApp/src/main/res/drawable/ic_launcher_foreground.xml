@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launcher icon foreground: a compass rose with a ring, inside the 66 dp safe zone.
+     Original work (GPL-3.0). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#F3E6C4"
+        android:fillType="evenOdd"
+        android:pathData="M54,27a27,27 0 1,1 0,54a27,27 0 1,1 0,-54z M54,29.4a24.6,24.6 0 1,0 0,49.2a24.6,24.6 0 1,0 0,-49.2z" />
+    <path
+        android:fillColor="#F3E6C4"
+        android:pathData="M67.4,40.6L60.4,54L67.4,67.4L54,60.4L40.6,67.4L47.6,54L40.6,40.6L54,47.6Z" />
+    <path
+        android:fillColor="#E8B84F"
+        android:pathData="M54,22L59.5,48.5L86,54L59.5,59.5L54,86L48.5,59.5L22,54L48.5,48.5Z" />
+    <path
+        android:fillColor="#B9842A"
+        android:pathData="M54,22L59.5,48.5L54,54Z M86,54L59.5,59.5L54,54Z M54,86L48.5,59.5L54,54Z M22,54L48.5,48.5L54,54Z" />
+    <path
+        android:fillColor="#22304F"
+        android:pathData="M54,51a3,3 0 1,1 0,6a3,3 0 1,1 0,-6z" />
+</vector>

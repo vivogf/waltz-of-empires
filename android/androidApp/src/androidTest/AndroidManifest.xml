@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The benchmark app is not debuggable. Android still requires the test
+         process to be debuggable before am instrument will start. This merge
+         affects only the androidTest APK. -->
+    <application android:debuggable="true" />
+</manifest>

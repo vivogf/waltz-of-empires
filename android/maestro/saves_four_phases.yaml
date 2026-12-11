@@ -1,0 +1,69 @@
+# VAL-SAVE-008: England vs normal bots, four completed Advances through the UI (empty order
+# sets: every unit holds; Adjustment/Retreat phases pass with the Ready button). A screenshot
+# after each phase keeps the phase-label evidence; the save file is rewritten after every
+# Advance (architecture §9), so a `run-as cat` pull after any round reads the shown phase.
+appId: com.waltzofempires
+---
+- launchApp:
+    stopApp: true
+    arguments:
+      seed: 1
+- tapOn:
+    id: "btn:new-game"
+- tapOn:
+    id: "variant:classical"
+- tapOn:
+    id: "power:England"
+- tapOn:
+    id: "level:normal"
+- tapOn:
+    id: "btn:start"
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+    timeout: 30000
+- takeScreenshot: saves-phase-1-before-ready
+- tapOn:
+    id: "btn:ready"
+- runFlow:
+    file: helpers/end_turn_anyway.yaml
+- extendedWaitUntil:
+    notVisible:
+      id: "ready-progress"
+    timeout: 120000
+- runFlow:
+    file: helpers/results_next.yaml
+- takeScreenshot: saves-phase-2
+- tapOn:
+    id: "btn:ready"
+- runFlow:
+    file: helpers/end_turn_anyway.yaml
+- extendedWaitUntil:
+    notVisible:
+      id: "ready-progress"
+    timeout: 120000
+- runFlow:
+    file: helpers/results_next.yaml
+- takeScreenshot: saves-phase-3
+- tapOn:
+    id: "btn:ready"
+- runFlow:
+    file: helpers/end_turn_anyway.yaml
+- extendedWaitUntil:
+    notVisible:
+      id: "ready-progress"
+    timeout: 120000
+- runFlow:
+    file: helpers/results_next.yaml
+- takeScreenshot: saves-phase-4
+- tapOn:
+    id: "btn:ready"
+- runFlow:
+    file: helpers/end_turn_anyway.yaml
+- extendedWaitUntil:
+    notVisible:
+      id: "ready-progress"
+    timeout: 120000
+- runFlow:
+    file: helpers/results_next.yaml
+- takeScreenshot: saves-phase-5

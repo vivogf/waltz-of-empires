@@ -1,0 +1,207 @@
+# VAL-TUT-001…007 and 009: the whole tutorial on pure, Finish, and a second run from step 1.
+# The caller sets the locale (system or app locale) and passes -e LANGUAGE=en or ru.
+# Tutorial tags: btn:tutorial, coach-mark (the coach-mark card), coach-spotlight (bounds of the
+# spotlight cut-out), tutorial:progress ("Step n of 6"), tutorial:title, tutorial:step-<n> (lesson
+# text), tutorial:hint (what to tap), tutorial:next, tutorial:exit (Exit on steps 1-5, Finish on 6).
+appId: com.waltzofempires
+---
+- launchApp:
+    stopApp: true
+    arguments:
+      mapFit: true
+- assertVisible:
+    text: "Tutorial|Обучение"
+    childOf:
+      id: "btn:tutorial"
+- takeScreenshot: "tutorial-${LANGUAGE}-home"
+- tapOn:
+    id: "btn:tutorial"
+- extendedWaitUntil:
+    visible:
+      id: "tutorial:step-1"
+    timeout: 3000
+- extendedWaitUntil:
+    visible:
+      id: "unit:lon"
+    timeout: 20000
+- runFlow:
+    when:
+      true: ${LANGUAGE == "ru"}
+    commands:
+      - assertVisible:
+          id: "tutorial:title"
+          text: "Добро пожаловать!"
+      - assertVisible:
+          id: "tutorial:progress"
+          text: "Шаг 1 из 6"
+      - assertVisible:
+          id: "phase-label"
+          text: "Весна 1901 Ходы"
+- runFlow:
+    when:
+      true: ${LANGUAGE != "ru"}
+    commands:
+      - assertVisible:
+          id: "tutorial:title"
+          text: "Welcome!"
+      - assertVisible:
+          id: "tutorial:progress"
+          text: "Step 1 of 6"
+      - assertVisible:
+          id: "phase-label"
+          text: "Spring 1901 Movement"
+- assertVisible:
+    id: "coach-mark"
+- assertNotVisible:
+    id: "coach-spotlight"
+- takeScreenshot: "tutorial-${LANGUAGE}-step-1"
+- tapOn:
+    id: "tutorial:next"
+
+# Lesson 1: Move London -> Paris.
+- assertVisible:
+    id: "tutorial:step-2"
+- assertVisible:
+    id: "tutorial:title"
+    text: "(Lesson 1: Move|Урок 1: ход)"
+- assertVisible:
+    id: "coach-spotlight"
+- takeScreenshot: "tutorial-${LANGUAGE}-step-2"
+- tapOn:
+    id: "unit:lon"
+- tapOn:
+    id: "order-type:Move"
+- tapOn:
+    id: "target:par"
+- runFlow:
+    when:
+      notVisible:
+        id: "sheet:orders"
+    commands:
+      - tapOn:
+          id: "orders-handle"
+- assertVisible:
+    text: ".*(Paris|Париж).*"
+    childOf:
+      id: "order-row:lon"
+- takeScreenshot: "tutorial-${LANGUAGE}-move-row"
+
+# Lesson 2: Hold.
+- runFlow:
+    when:
+      visible:
+        id: "sheet:orders"
+    commands:
+      - tapOn:
+          id: "orders-handle"
+- assertVisible:
+    id: "tutorial:step-3"
+- assertVisible:
+    id: "tutorial:title"
+    text: "(Lesson 2: Hold|Урок 2: стоять)"
+- takeScreenshot: "tutorial-${LANGUAGE}-step-3"
+- tapOn:
+    id: "unit:lon"
+- tapOn:
+    id: "order-type:Hold"
+- runFlow:
+    when:
+      notVisible:
+        id: "sheet:orders"
+    commands:
+      - tapOn:
+          id: "orders-handle"
+- assertVisible:
+    text: ".*(Hold|[Сс]тоять).*"
+    childOf:
+      id: "order-row:lon"
+- takeScreenshot: "tutorial-${LANGUAGE}-hold-row"
+
+# Lesson 3: Support Paris -> Berlin.
+- runFlow:
+    when:
+      visible:
+        id: "sheet:orders"
+    commands:
+      - tapOn:
+          id: "orders-handle"
+- assertVisible:
+    id: "tutorial:step-4"
+- assertVisible:
+    id: "tutorial:title"
+    text: "(Lesson 3: Support|Урок 3: поддержка)"
+- takeScreenshot: "tutorial-${LANGUAGE}-step-4"
+- tapOn:
+    id: "unit:lon"
+- tapOn:
+    id: "order-type:Support"
+- tapOn:
+    id: "target:par"
+- tapOn:
+    id: "target:ber"
+- runFlow:
+    when:
+      notVisible:
+        id: "sheet:orders"
+    commands:
+      - tapOn:
+          id: "orders-handle"
+- assertVisible:
+    text: ".*(Paris|Париж).*(Berlin|Берлин).*"
+    childOf:
+      id: "order-row:lon"
+- takeScreenshot: "tutorial-${LANGUAGE}-support-row"
+
+# Lesson 4: Ready resolves one turn with the real core.
+- runFlow:
+    when:
+      visible:
+        id: "sheet:orders"
+    commands:
+      - tapOn:
+          id: "orders-handle"
+- assertVisible:
+    id: "tutorial:step-5"
+- assertVisible:
+    id: "tutorial:title"
+    text: "(Lesson 4: Ready|Урок 4: «Готово»)"
+- assertVisible:
+    id: "coach-spotlight"
+- takeScreenshot: "tutorial-${LANGUAGE}-step-5"
+- tapOn:
+    id: "btn:ready"
+- extendedWaitUntil:
+    visible:
+      id: "tutorial:step-6"
+    timeout: 60000
+- assertVisible:
+    id: "phase-label"
+    text: "(Fall|Осень) 1901 (Movement|Ходы)"
+- assertVisible:
+    id: "tutorial:title"
+    text: "(The turn is resolved|Ход выполнен)"
+- takeScreenshot: "tutorial-${LANGUAGE}-step-6"
+
+# Finish returns to Home; a second run starts at step 1.
+- assertVisible:
+    text: "Finish|Завершить"
+    childOf:
+      id: "tutorial:exit"
+- tapOn:
+    id: "tutorial:exit"
+- assertVisible:
+    id: "btn:new-game"
+- takeScreenshot: "tutorial-${LANGUAGE}-home-after"
+- tapOn:
+    id: "btn:tutorial"
+- extendedWaitUntil:
+    visible:
+      id: "tutorial:step-1"
+    timeout: 3000
+- assertVisible:
+    id: "tutorial:title"
+    text: "(Welcome!|Добро пожаловать!)"
+- takeScreenshot: "tutorial-${LANGUAGE}-second-run"
+- back
+- assertVisible:
+    id: "btn:new-game"

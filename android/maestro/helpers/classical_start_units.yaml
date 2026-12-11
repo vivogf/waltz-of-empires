@@ -1,0 +1,92 @@
+# All 22 classical starting units at fit-screen 1.0× (launch extra mapFit). IDs are
+# language-independent. A unit under the HUD is recorded by a screenshot (helpers/unit_visible.yaml).
+appId: com.waltzofempires
+---
+- runFlow:
+    file: unit_visible.yaml
+    env:
+      UNIT: vie
+- runFlow:
+    file: unit_visible.yaml
+    env:
+      UNIT: bud
+- runFlow:
+    file: unit_visible.yaml
+    env:
+      UNIT: tri
+- runFlow:
+    file: unit_visible.yaml
+    env:
+      UNIT: lon
+- runFlow:
+    file: unit_visible.yaml
+    env:
+      UNIT: edi
+- runFlow:
+    file: unit_visible.yaml
+    env:
+      UNIT: lvp
+- runFlow:
+    file: unit_visible.yaml
+    env:
+      UNIT: par
+- runFlow:
+    file: unit_visible.yaml
+    env:
+      UNIT: mar
+- runFlow:
+    file: unit_visible.yaml
+    env:
+      UNIT: bre
+- runFlow:
+    file: unit_visible.yaml
+    env:
+      UNIT: ber
+- runFlow:
+    file: unit_visible.yaml
+    env:
+      UNIT: mun
+- runFlow:
+    file: unit_visible.yaml
+    env:
+      UNIT: kie
+- runFlow:
+    file: unit_visible.yaml
+    env:
+      UNIT: ven
+- runFlow:
+    file: unit_visible.yaml
+    env:
+      UNIT: rom
+- runFlow:
+    file: unit_visible.yaml
+    env:
+      UNIT: nap
+- runFlow:
+    file: unit_visible.yaml
+    env:
+      UNIT: mos
+- runFlow:
+    file: unit_visible.yaml
+    env:
+      UNIT: war
+- runFlow:
+    file: unit_visible.yaml
+    env:
+      UNIT: sev
+- runFlow:
+    file: unit_visible.yaml
+    env:
+      UNIT: stp
+- runFlow:
+    file: unit_visible.yaml
+    env:
+      UNIT: con
+- runFlow:
+    file: unit_visible.yaml
+    env:
+      UNIT: smy
+- runFlow:
+    file: unit_visible.yaml
+    env:
+      UNIT: ank

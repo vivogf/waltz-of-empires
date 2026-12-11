@@ -1,0 +1,58 @@
+# Real product hard bots, seed 1. Tight progress/pan timing is covered by ProductBotIntegrationTest.
+appId: com.waltzofempires
+---
+- launchApp:
+    stopApp: true
+    arguments:
+      seed: 1
+- tapOn:
+    id: "btn:new-game"
+- tapOn:
+    id: "variant:classical"
+- tapOn:
+    id: "power:Italy"
+- assertVisible:
+    id: "level:easy"
+- assertVisible:
+    id: "level:normal"
+- assertVisible:
+    id: "level:hard"
+- takeScreenshot: product-levels
+- tapOn:
+    id: "level:hard"
+- tapOn:
+    id: "btn:start"
+- extendedWaitUntil:
+    visible:
+      id: "btn:ready"
+    timeout: 30000
+- assertVisible:
+    id: "phase-label"
+    text: "Spring 1901 Movement"
+- tapOn:
+    id: "btn:ready"
+- tapOn:
+    id: "btn:ready-confirm"
+- runFlow:
+    file: helpers/results_next.yaml
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+      text: "Fall 1901 Movement"
+    timeout: 180000
+- takeScreenshot: product-hard-fall1901
+- tapOn:
+    id: "btn:ready"
+- tapOn:
+    id: "btn:ready-confirm"
+- runFlow:
+    file: helpers/results_next.yaml
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+      text: "Spring 1902 Movement"
+    timeout: 180000
+- takeScreenshot: product-hard-spring1902
+- back
+- assertVisible:
+    id: "btn:new-game"

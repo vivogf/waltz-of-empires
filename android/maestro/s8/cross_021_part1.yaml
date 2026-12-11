@@ -1,0 +1,80 @@
+# VAL-CROSS-021 steps 1-3 (driver: s8/run_cross_021.sh).
+# Clean install state, app locale en, debug launch extra mapFit (games open at fit-screen 1.0×).
+# Home card without Continue; New game classical, France, normal, Start; Paris -> Burgundy
+# through the order arc; the row in the orders sheet; Ready; Fall 1901.
+appId: com.waltzofempires
+---
+- launchApp:
+    clearState: true
+    stopApp: true
+    arguments:
+      seed: 1
+      mapFit: true
+- extendedWaitUntil:
+    visible:
+      id: "home-card"
+    timeout: 30000
+- assertNotVisible:
+    id: "btn:continue"
+- takeScreenshot: cross-021-01-home
+- tapOn:
+    id: "btn:new-game"
+- tapOn:
+    id: "variant:classical"
+- tapOn:
+    id: "power:France"
+- tapOn:
+    id: "level:normal"
+- tapOn:
+    id: "btn:start"
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+      text: "Spring 1901 Movement"
+    timeout: 30000
+- assertVisible:
+    id: "power-label"
+    text: "France"
+- takeScreenshot: cross-021-02-game
+- tapOn:
+    id: "unit:par"
+- assertVisible:
+    id: "order-arc"
+- tapOn:
+    id: "order-type:Move"
+- tapOn:
+    id: "target:bur"
+- tapOn:
+    id: "orders-handle"
+- assertVisible:
+    id: "sheet:orders"
+- assertVisible:
+    id: "order-row:par"
+- assertVisible:
+    text: ".*Burgundy.*"
+    childOf:
+      id: "order-row:par"
+- takeScreenshot: cross-021-03-orders
+- tapOn:
+    id: "orders-handle"
+- assertNotVisible:
+    id: "sheet:orders"
+- tapOn:
+    id: "btn:ready"
+- runFlow:
+    file: ../helpers/end_turn_anyway.yaml
+- runFlow:
+    file: ../release/skip_anim.yaml
+- runFlow:
+    file: ../helpers/results_next.yaml
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+      text: "Fall 1901 Movement"
+    timeout: 180000
+- extendedWaitUntil:
+    visible:
+      id: "btn:ready"
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: cross-021-03-fall-1901

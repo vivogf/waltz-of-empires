@@ -1,0 +1,41 @@
+# VAL-CROSS-005 part 2. No launch/reset. Run after each adb set-app-locales.
+# -e LANGUAGE=ru then -e LANGUAGE=en. Caller compares all unit IDs in hierarchy dumps.
+# Draft survival is deliberately not required by CROSS-005.
+# The final English check returns Home.
+appId: com.waltzofempires
+---
+- runFlow:
+    file: helpers/classical_start_units.yaml
+- runFlow:
+    when:
+      true: ${LANGUAGE == "ru"}
+    commands:
+      - assertVisible:
+          id: "phase-label"
+          text: "Весна 1901 Ходы"
+      - assertVisible:
+          id: "power-label"
+          text: "Германия"
+      # Ready is an icon button; its spoken label «Готово, приказов: N из M» is on its child node.
+      - assertVisible:
+          text: "Готово, приказов: .*"
+          childOf:
+            id: "btn:ready"
+- runFlow:
+    when:
+      true: ${LANGUAGE != "ru"}
+    commands:
+      - assertVisible:
+          id: "phase-label"
+          text: "Spring 1901 Movement"
+      - assertVisible:
+          id: "power-label"
+          text: "Germany"
+- takeScreenshot: "cross-005-${LANGUAGE}"
+- runFlow:
+    when:
+      true: ${LANGUAGE != "ru"}
+    commands:
+      - back
+      - assertVisible:
+          id: "btn:new-game"

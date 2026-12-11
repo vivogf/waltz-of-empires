@@ -1,0 +1,15 @@
+# Scrolls the Settings sheet to its last row (setting:animation). Like the Variant A mockup, the
+# sheet cuts its last row at the default text size in landscape. The swipe starts inside the
+# sheet: scrollUntilVisible swipes from the screen centre, which lies on the map.
+appId: com.waltzofempires
+---
+- swipe:
+    from:
+      id: "settings-scroll"
+    direction: UP
+- swipe:
+    from:
+      id: "settings-scroll"
+    direction: UP
+- assertVisible:
+    id: "setting:animation"

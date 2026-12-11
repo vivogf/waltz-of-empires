@@ -1,0 +1,44 @@
+# VAL-CROSS-003 part 1. English emulator, seed 1. Intentionally leaves Game open.
+# Next run state_preservation_verify.yaml after caller's HOME/30s/resume/rotation checks.
+appId: com.waltzofempires
+---
+- launchApp:
+    stopApp: true
+    arguments:
+      mapFit: true
+      seed: 1
+- runFlow:
+    file: helpers/start_game.yaml
+    env:
+      POWER: France
+- tapOn:
+    id: "unit:par"
+- tapOn:
+    id: "order-type:Move"
+- tapOn:
+    id: "target:bur"
+- tapOn:
+    id: "unit:bre"
+- tapOn:
+    id: "order-type:Move"
+- tapOn:
+    id: "target:mid"
+- runFlow:
+    when:
+      notVisible:
+        id: "sheet:orders"
+    commands:
+      - tapOn:
+          id: "orders-handle"
+- assertVisible:
+    id: "order-row:par"
+- assertVisible:
+    id: "order-row:bre"
+- takeScreenshot: cross-003-01-before
+- runFlow:
+    when:
+      visible:
+        id: "sheet:orders"
+    commands:
+      - tapOn:
+          id: "orders-handle"

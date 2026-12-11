@@ -1,0 +1,99 @@
+# VAL-VAR-036/037/038: the Authors & Licenses screen from Home, the Rules screen from the power
+# step of civilwar, hundred and treatyofverdun, and from the game menu. Run with the app locale en.
+appId: com.waltzofempires
+---
+- launchApp:
+    stopApp: true
+- tapOn:
+    id: "btn:authors"
+- assertVisible:
+    text: ".*github.com/zond/godip, GPL-3.0.*"
+- assertVisible:
+    text: ".*github.com/Sleepcap/vDiplomacy, AGPL-3.0.*"
+- takeScreenshot: authors-top
+- scrollUntilVisible:
+    element:
+      id: "authors-vdip:civilwar"
+    direction: DOWN
+- takeScreenshot: authors-civilwar
+- scrollUntilVisible:
+    element:
+      id: "authors-map:pure"
+    direction: DOWN
+- takeScreenshot: authors-pure
+# The whole sheet scrolls, so its header with btn:back is off screen here; the close button
+# stays at the sheet's top corner.
+- tapOn:
+    id: "btn:close-sheet"
+- tapOn:
+    id: "btn:new-game"
+- runFlow:
+    file: ../helpers/scroll_to_map.yaml
+    env:
+      MAP: civilwar
+- tapOn:
+    id: "variant:civilwar"
+- tapOn:
+    id: "btn:rules"
+- assertVisible:
+    id: "rules-text"
+    text: ".*Spring 1860 build phase.*"
+- takeScreenshot: rules-civilwar
+- tapOn:
+    id: "btn:back"
+- assertVisible:
+    id: "power:Union"
+- tapOn:
+    id: "btn:back"
+- runFlow:
+    file: ../helpers/scroll_to_map.yaml
+    env:
+      MAP: hundred
+- tapOn:
+    id: "variant:hundred"
+- tapOn:
+    id: "btn:rules"
+- assertVisible:
+    id: "rules-text"
+    text: ".*built in any supply centre you own.*"
+- takeScreenshot: rules-hundred
+- tapOn:
+    id: "btn:back"
+- tapOn:
+    id: "btn:back"
+- runFlow:
+    file: ../helpers/scroll_to_map.yaml
+    env:
+      MAP: treatyofverdun
+- tapOn:
+    id: "variant:treatyofverdun"
+- tapOn:
+    id: "btn:rules"
+- assertVisible:
+    id: "rules-text"
+    text: ".*built in any supply centre you own.*"
+- tapOn:
+    id: "btn:back"
+- tapOn:
+    id: "power:West Francia"
+- tapOn:
+    id: "level:easy"
+- tapOn:
+    id: "btn:start"
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+      text: "Spring 843 Movement"
+    timeout: 30000
+- tapOn:
+    id: "btn:menu"
+- tapOn:
+    id: "btn:rules"
+- assertVisible:
+    id: "rules-title"
+    text: ".*Treaty of Verdun.*"
+- takeScreenshot: rules-from-game
+- tapOn:
+    id: "btn:back"
+- assertVisible:
+    id: "phase-label"

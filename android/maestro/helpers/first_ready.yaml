@@ -1,0 +1,49 @@
+appId: com.waltzofempires
+---
+- runFlow:
+    file: start_game.yaml
+- assertVisible:
+    id: "phase-label"
+    text: "Spring 1901 Movement"
+- tapOn:
+    id: "unit:${FOREIGN}"
+- assertNotVisible:
+    id: "order-type:.*"
+- tapOn:
+    id: "unit:${OWN}"
+- assertVisible:
+    id: "order-type:Hold"
+- takeScreenshot: "cross-002-${POWER}-before"
+- tapOn:
+    id: "order-type:Hold"
+- runFlow:
+    when:
+      notVisible:
+        id: "sheet:orders"
+    commands:
+      - tapOn:
+          id: "orders-handle"
+- assertVisible:
+    id: "order-row:${OWN}"
+- runFlow:
+    when:
+      visible:
+        id: "sheet:orders"
+    commands:
+      - tapOn:
+          id: "orders-handle"
+- tapOn:
+    id: "btn:ready"
+- tapOn:
+    id: "btn:ready-confirm"
+- runFlow:
+    file: results_next.yaml
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+      text: "Fall 1901 Movement"
+    timeout: 60000
+- takeScreenshot: "cross-002-${POWER}-after"
+- back
+- assertVisible:
+    id: "btn:new-game"

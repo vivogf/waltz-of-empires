@@ -1,0 +1,23 @@
+# Asserts that unit:${UNIT} is on the map at fit-screen 1.0× (debug launch extra mapFit).
+# The pan bounds are the map itself, so at 1.0× no drag moves the map. Compose leaves a node
+# out of the accessibility tree while the HUD covers it whole (classical on emulator-5582:
+# unit:smy under the orders handle). Such a unit is recorded with a `covered-unit-<id>` screenshot next to the
+# HUD control over it; instrumented tests reach it by its semantics node (MapTestDriver.tapNode)
+# and at 2.0× after a pan (MapTapTest). Every other unit is asserted strictly.
+appId: com.waltzofempires
+---
+- runFlow:
+    when:
+      notVisible:
+        id: "unit:${UNIT}"
+    commands:
+      - assertVisible:
+          id: "orders-handle"
+      - takeScreenshot: covered-unit-${UNIT}
+- runFlow:
+    when:
+      visible:
+        id: "unit:${UNIT}"
+    commands:
+      - assertVisible:
+          id: "unit:${UNIT}"

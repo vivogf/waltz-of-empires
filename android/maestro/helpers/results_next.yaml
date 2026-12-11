@@ -1,0 +1,19 @@
+# After a Ready: waits until the turn is over, then taps «Дальше» (btn:results-next) when the
+# turn results panel («Итоги хода», results-panel) is open, so order entry of the new phase
+# opens. The turn is over when the panel, the idle Ready count (ready-badge: no panel opened)
+# or the game-over card shows; none of them shows while Ready runs or the animation plays.
+# So the wait ends at once when no panel opens; the timeout only bounds a turn that hangs.
+appId: com.waltzofempires
+---
+- extendedWaitUntil:
+    visible:
+      id: "results-panel|ready-badge|game-over"
+    timeout: 180000
+    optional: true
+- runFlow:
+    when:
+      visible:
+        id: "results-panel"
+    commands:
+      - tapOn:
+          id: "btn:results-next"

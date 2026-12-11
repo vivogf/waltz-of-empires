@@ -1,0 +1,519 @@
+{
+ "date": "2026-11-16",
+ "device": "OPPO A17 CPH2477",
+ "session": "borders-oppo-perf rerun, 03:30-04:58 UTC",
+ "builds": {
+  "head": {
+   "hash": "2de99cf",
+   "apk": "release-main-2de99cf.apk",
+   "sha256": "6e6a6f447a1ce9c99646a40b9af1f11180da5ede622f4b3dec83a2e454b9cc8e"
+  },
+  "preBorders": {
+   "hash": "a8c33a8",
+   "apk": "release-main-a8c33a8.apk",
+   "sha256": "fa1fb6522d85c47ac6f59442ae90fd89341866a183e6c0945f78304f4a1ad437"
+  },
+  "a2": {
+   "hash": "a2cb0ed",
+   "apk": "release-main-a2cb0ed.apk",
+   "sha256": "895d206ade0f3a1f8d1501a43366e86a058cb4bc43a77151f5f7d192e64c0390"
+  },
+  "driver": {
+   "hash": "2de99cf",
+   "apk": "bench-test-2de99cf.apk",
+   "sha256": "46c1170b0ebae41d771f23e22eab1ff6f6b7acb5c6a9c682133581e1d713dc50"
+  },
+  "appBenchmark": {
+   "hash": "2de99cf",
+   "apk": "app-benchmark-2de99cf.apk",
+   "sha256": "62ac3ece63e62c95dff55b14b49073e582193bf607aece5b6910dcf0022e24b5",
+   "installed": false
+  }
+ },
+ "compilation": "verify reason=install for every build before every run",
+ "mirroring": 0,
+ "method": "MapZoomPanBenchmark -e gfxinfo true -e farZoom 0.9; 5 iterations, arc 3; full HISTOGRAM percentiles",
+ "gate": {
+  "worstIterationP90MaxMs": 33,
+  "over700Max": 0,
+  "pssDeltaMaxMB": 20
+ },
+ "zoomPan": [
+  {
+   "map": "classical",
+   "gesture": "zoom",
+   "arc": false,
+   "iterations": 5,
+   "frames": 1879,
+   "p50": 17,
+   "p90": 20,
+   "p99": 27,
+   "worstIterationP90": 20,
+   "worstIterationP99": 48,
+   "perIterationP90": [
+    20,
+    20,
+    20,
+    20,
+    20
+   ],
+   "over700": 0,
+   "exactP90": 20.5,
+   "exactMax": 28.0,
+   "swPathMaskMBAfter": [
+    0.07,
+    0.07
+   ],
+   "totalGpuMBAfter": [
+    65.92,
+    69.42
+   ],
+   "pssMBBefore": 283.1,
+   "pssMBAfter": 250.5,
+   "glMtrackMBAfter": 77.6,
+   "graphicsMBAfter": 147.3,
+   "source": "rerun/zp-classical-zoom-summary.json#zoom"
+  },
+  {
+   "map": "classical",
+   "gesture": "pan",
+   "arc": false,
+   "iterations": 5,
+   "frames": 3080,
+   "p50": 17,
+   "p90": 19,
+   "p99": 31,
+   "worstIterationP90": 20,
+   "worstIterationP99": 38,
+   "perIterationP90": [
+    19,
+    19,
+    20,
+    19,
+    19
+   ],
+   "over700": 0,
+   "exactP90": 19.4,
+   "exactMax": 35.8,
+   "swPathMaskMBAfter": [
+    0.07,
+    0.07
+   ],
+   "totalGpuMBAfter": [
+    63.92,
+    67.42
+   ],
+   "pssMBBefore": 214.7,
+   "pssMBAfter": 268.0,
+   "glMtrackMBAfter": 77.4,
+   "graphicsMBAfter": 155.6,
+   "source": "rerun/zp-classical-pan-summary.json#pan"
+  },
+  {
+   "map": "classical",
+   "gesture": "zoom",
+   "arc": true,
+   "iterations": 3,
+   "frames": 1703,
+   "p50": 19,
+   "p90": 26,
+   "p99": 34,
+   "worstIterationP90": 26,
+   "worstIterationP99": 36,
+   "perIterationP90": [
+    26,
+    25,
+    26
+   ],
+   "over700": 0,
+   "exactP90": 20.6,
+   "exactMax": 39.4,
+   "swPathMaskMBAfter": [
+    20.0,
+    20.02
+   ],
+   "totalGpuMBAfter": [
+    86.11,
+    86.13
+   ],
+   "pssMBBefore": 295.1,
+   "pssMBAfter": 300.2,
+   "glMtrackMBAfter": 113.3,
+   "graphicsMBAfter": 185.6,
+   "source": "rerun/zp-classical-arc-summary.json#arc-zoom"
+  },
+  {
+   "map": "classical",
+   "gesture": "pan",
+   "arc": true,
+   "iterations": 3,
+   "frames": 1787,
+   "p50": 19,
+   "p90": 26,
+   "p99": 34,
+   "worstIterationP90": 26,
+   "worstIterationP99": 34,
+   "perIterationP90": [
+    25,
+    26,
+    26
+   ],
+   "over700": 0,
+   "exactP90": 20.9,
+   "exactMax": 34.7,
+   "swPathMaskMBAfter": [
+    7.2,
+    7.22
+   ],
+   "totalGpuMBAfter": [
+    71.18,
+    74.7
+   ],
+   "pssMBBefore": 227.4,
+   "pssMBAfter": 293.9,
+   "glMtrackMBAfter": 90.1,
+   "graphicsMBAfter": 168.3,
+   "source": "rerun/zp-classical-arc-summary.json#arc-pan"
+  },
+  {
+   "map": "wwii",
+   "gesture": "zoom",
+   "arc": false,
+   "iterations": 5,
+   "frames": 1868,
+   "p50": 18,
+   "p90": 20,
+   "p99": 42,
+   "worstIterationP90": 20,
+   "worstIterationP99": 48,
+   "perIterationP90": [
+    20,
+    20,
+    20,
+    20,
+    20
+   ],
+   "over700": 0,
+   "exactP90": 19.8,
+   "exactMax": 40.1,
+   "swPathMaskMBAfter": [
+    0.07,
+    0.07
+   ],
+   "totalGpuMBAfter": [
+    65.74,
+    65.74
+   ],
+   "pssMBBefore": 275.5,
+   "pssMBAfter": 265.7,
+   "glMtrackMBAfter": 77.6,
+   "graphicsMBAfter": 148.4,
+   "source": "rerun/zp-wwii-summary.json#wwii-zoom"
+  },
+  {
+   "map": "wwii",
+   "gesture": "pan",
+   "arc": false,
+   "iterations": 5,
+   "frames": 3043,
+   "p50": 19,
+   "p90": 21,
+   "p99": 34,
+   "worstIterationP90": 22,
+   "worstIterationP99": 34,
+   "perIterationP90": [
+    20,
+    21,
+    22,
+    20,
+    21
+   ],
+   "over700": 0,
+   "exactP90": 21.0,
+   "exactMax": 36.3,
+   "swPathMaskMBAfter": [
+    0.07,
+    0.07
+   ],
+   "totalGpuMBAfter": [
+    63.74,
+    67.24
+   ],
+   "pssMBBefore": 215.8,
+   "pssMBAfter": 273.5,
+   "glMtrackMBAfter": 77.4,
+   "graphicsMBAfter": 156.8,
+   "source": "rerun/zp-wwii-summary.json#wwii-pan"
+  },
+  {
+   "map": "wwii",
+   "gesture": "zoom",
+   "arc": true,
+   "iterations": 3,
+   "frames": 2173,
+   "p50": 20,
+   "p90": 29,
+   "p99": 34,
+   "worstIterationP90": 29,
+   "worstIterationP99": 36,
+   "perIterationP90": [
+    29,
+    28,
+    29
+   ],
+   "over700": 0,
+   "exactP90": 20.7,
+   "exactMax": 40.3,
+   "swPathMaskMBAfter": [
+    9.74,
+    9.76
+   ],
+   "totalGpuMBAfter": [
+    77.54,
+    77.56
+   ],
+   "pssMBBefore": 270.0,
+   "pssMBAfter": 298.5,
+   "glMtrackMBAfter": 101.5,
+   "graphicsMBAfter": 174.8,
+   "source": "rerun/zp-wwii-arc-summary.json#wwii-arc-zoom"
+  },
+  {
+   "map": "wwii",
+   "gesture": "pan",
+   "arc": true,
+   "iterations": 3,
+   "frames": 1827,
+   "p50": 19,
+   "p90": 30,
+   "p99": 34,
+   "worstIterationP90": 30,
+   "worstIterationP99": 36,
+   "perIterationP90": [
+    29,
+    30,
+    30
+   ],
+   "over700": 0,
+   "exactP90": 26.2,
+   "exactMax": 36.6,
+   "swPathMaskMBAfter": [
+    3.23,
+    3.24
+   ],
+   "totalGpuMBAfter": [
+    67.07,
+    70.58
+   ],
+   "pssMBBefore": 246.1,
+   "pssMBAfter": 297.7,
+   "glMtrackMBAfter": 85.1,
+   "graphicsMBAfter": 164.5,
+   "source": "rerun/zp-wwii-arc-summary.json#wwii-arc-pan"
+  }
+ ],
+ "worstP90Ms": 30,
+ "over700Total": 0,
+ "memoryPan": {
+  "2de99cf_iter3": {
+   "iterations": 3,
+   "pssMBBefore": 187.0,
+   "pssMBAfter": 269.2,
+   "graphicsMBAfter": 155.6,
+   "glMtrackMBAfter": 77.4,
+   "worstIterationP90": 20,
+   "p50": 17,
+   "p90": 19,
+   "p99": 32,
+   "over700": 0,
+   "swPathMaskMBAfter": 0.07,
+   "totalGpuMBAfter": 67.42,
+   "source": "rerun/zp-2de99cf-classical-pan-iter3-summary.json"
+  },
+  "a8c33a8_iter3": {
+   "iterations": 3,
+   "pssMBBefore": 195.0,
+   "pssMBAfter": 221.4,
+   "graphicsMBAfter": 102.6,
+   "glMtrackMBAfter": 68.0,
+   "worstIterationP90": 18,
+   "p50": 14,
+   "p90": 18,
+   "p99": 25,
+   "over700": 0,
+   "swPathMaskMBAfter": 0.07,
+   "totalGpuMBAfter": 59.42,
+   "source": "rerun/zp-a8c33a8-classical-pan-summary.json"
+  },
+  "2de99cf_iter5": {
+   "iterations": 5,
+   "pssMBBefore": 214.7,
+   "pssMBAfter": 268.0,
+   "graphicsMBAfter": 155.6,
+   "glMtrackMBAfter": 77.4,
+   "worstIterationP90": 20,
+   "p50": 17,
+   "p90": 19,
+   "p99": 31,
+   "over700": 0,
+   "swPathMaskMBAfter": 0.07,
+   "totalGpuMBAfter": 67.42,
+   "source": "rerun/zp-classical-pan-summary.json"
+  }
+ },
+ "pssAfterPanDeltaMB": 47.8,
+ "pssGatePass": false,
+ "meminfo60sAfterPan": {
+  "iter5PssMB": 267.3,
+  "iter3PssMB": 270.0
+ },
+ "names": {
+  "method": "MapNamesTimingBenchmark (MainActivity, system font 1.0) on the HEAD release, 3 iterations; metrics from the Perfetto traces with rerun/names-trace.py (same rules as MapNamesMetric)",
+  "targetMs": 1000,
+  "wwii": {
+   "runs": [
+    {
+     "firstFrameMs": 175.4,
+     "waitMs": 876.6,
+     "requestToShownMs": 1052.0
+    },
+    {
+     "firstFrameMs": 201.5,
+     "waitMs": 953.2,
+     "requestToShownMs": 1154.7
+    },
+    {
+     "firstFrameMs": 171.1,
+     "waitMs": 926.7,
+     "requestToShownMs": 1097.8
+    }
+   ],
+   "framesOver33AfterShown": [
+    1,
+    1,
+    1
+   ],
+   "maxFrameAfterShownMs": [
+    149.3,
+    147.5,
+    153.0
+   ],
+   "over700": 0
+  },
+  "civilwar": {
+   "runs": [
+    {
+     "firstFrameMs": 111.2,
+     "waitMs": 786.4,
+     "requestToShownMs": 897.6
+    },
+    {
+     "firstFrameMs": 130.0,
+     "waitMs": 769.6,
+     "requestToShownMs": 899.6
+    },
+    {
+     "firstFrameMs": 127.2,
+     "waitMs": 749.0,
+     "requestToShownMs": 876.2
+    }
+   ],
+   "attempt1Runs": [
+    {
+     "firstFrameMs": 130.2,
+     "waitMs": 748.3,
+     "requestToShownMs": 878.5
+    },
+    {
+     "firstFrameMs": 124.6,
+     "waitMs": 789.6,
+     "requestToShownMs": 914.2
+    },
+    {
+     "firstFrameMs": 157.5,
+     "waitMs": 755.1,
+     "requestToShownMs": 912.6
+    }
+   ],
+   "framesOver33AfterShown": [
+    0,
+    0,
+    0
+   ],
+   "over700": 0,
+   "note": "both civilwar instrument runs ended with the built-in metric error 'At least one result is necessary, 0 found for mapNamesWaitMs'; every trace has the full MapNames cycle"
+  }
+ },
+ "attribution": {
+  "method": "oppo-feel.sh MAPS=classical, 3 opens + 2 tutorials per build, one session, driver bench-test-2de99cf.apk, compilation verify reason=install before and after for both",
+  "a2cb0ed": {
+   "openReadyMs": [
+    1515,
+    1462,
+    1419
+   ],
+   "openMedianMs": 1462,
+   "tutorialStep1P50Ms": [
+    22,
+    22
+   ],
+   "tutorialStep1Frames": [
+    201,
+    203
+   ],
+   "tutorialOpenStep1Ms": [
+    1611,
+    1487
+   ]
+  },
+  "2de99cf": {
+   "openReadyMs": [
+    1534,
+    1496,
+    1600
+   ],
+   "openMedianMs": 1534,
+   "tutorialStep1P50Ms": [
+    150,
+    150
+   ],
+   "tutorialStep1Frames": [
+    54,
+    66
+   ],
+   "tutorialOpenStep1Ms": [
+    1885,
+    1928
+   ]
+  },
+  "openMedianDeltaMs": 72,
+  "traceStep1": {
+   "file": "rerun/trace-tutorial.pftrace",
+   "summary": "rerun/trace-tutorial-summary.txt",
+   "windowMs": 13767,
+   "mainDoFrame": {
+    "n": 455,
+    "over33": 110,
+    "maxMs": 103.3
+   },
+   "traversalFrames": 111,
+   "measureAndLayoutMs": {
+    "n": 55,
+    "sum": 3656.7,
+    "max": 90.3,
+    "textLayoutInitLayoutCalls": 3406,
+    "textLayoutInitLayoutSum": 958.1
+   },
+   "recordViewDrawMs": 3943.4,
+   "androidOwnerDrawMs": 253.5,
+   "recomposerRecomposeMs": 236.6,
+   "renderThread": {
+    "drawFrames": 317,
+    "drawFramesSumMs": 4184.3,
+    "queueBufferSumMs": 2678.1,
+    "queueBufferMaxMs": 53.1,
+    "flushCommandsSumMs": 989.1
+   }
+  }
+ }
+}

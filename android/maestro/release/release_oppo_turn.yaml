@@ -1,0 +1,149 @@
+# VAL-CROSS-019 part 1 on the OPPO (release build, ru or en locale): England vs hard bots plays
+# Spring 1901 (lon-nth, edi-nrg, lvp-yor) with the animation watched, Fall 1901 (nth-nwy when the
+# fleet is there) and the 1901 Adjustment (a fleet build in London when allowed) until Spring 1902.
+# Each Ready-to-new-phase time is printed as "TIMING <phase> <ms>" in the Maestro output.
+# Never clears app data. The caller then kills the app and runs release_oppo_verify.yaml.
+appId: com.waltzofempires
+---
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "btn:new-game"
+    timeout: 60000
+- tapOn:
+    id: "btn:new-game"
+- tapOn:
+    id: "variant:classical"
+- tapOn:
+    id: "power:England"
+- tapOn:
+    id: "level:hard"
+- tapOn:
+    id: "btn:start"
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+      text: "(Spring 1901 Movement|Весна 1901 Ходы)"
+    timeout: 60000
+- takeScreenshot: oppo-01-spring1901
+- tapOn:
+    id: "unit:lon"
+- tapOn:
+    id: "order-type:Move"
+- tapOn:
+    id: "target:nth"
+- tapOn:
+    id: "unit:edi"
+- tapOn:
+    id: "order-type:Move"
+- tapOn:
+    id: "target:nrg"
+- tapOn:
+    id: "unit:lvp"
+- tapOn:
+    id: "order-type:Move"
+- tapOn:
+    id: "target:yor"
+- runFlow:
+    when:
+      notVisible:
+        id: "sheet:orders"
+    commands:
+      - tapOn:
+          id: "orders-handle"
+- assertVisible:
+    id: "order-row:lon"
+- assertVisible:
+    id: "order-row:edi"
+# The sheet shows about two rows; swipe inside it to bring the third into view.
+- swipe:
+    from:
+      id: "sheet:orders"
+    direction: UP
+- assertVisible:
+    id: "order-row:lvp"
+- takeScreenshot: oppo-02-spring1901-orders
+- runFlow:
+    when:
+      visible:
+        id: "sheet:orders"
+    commands:
+      - tapOn:
+          id: "orders-handle"
+- evalScript: ${output.t0 = Date.now()}
+- tapOn:
+    id: "btn:ready"
+- runFlow:
+    file: ../helpers/end_turn_anyway.yaml
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+      text: "(Fall 1901 Movement|Осень 1901 Ходы)"
+    timeout: 180000
+- evalScript: ${console.log('TIMING spring1901-to-fall1901 ' + (Date.now() - output.t0))}
+- runFlow:
+    file: ../helpers/results_next.yaml
+- takeScreenshot: oppo-03-fall1901
+- runFlow:
+    when:
+      visible:
+        id: "unit:nth"
+    commands:
+      - tapOn:
+          id: "unit:nth"
+      - tapOn:
+          id: "order-type:Move"
+      - tapOn:
+          id: "target:nwy"
+- evalScript: ${output.t1 = Date.now()}
+- tapOn:
+    id: "btn:ready"
+- runFlow:
+    file: ../helpers/end_turn_anyway.yaml
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+      text: "(Fall 1901 Adjustment|Осень 1901 Строительство|Spring 1902 Movement|Весна 1902 Ходы)"
+    timeout: 180000
+- evalScript: ${console.log('TIMING fall1901-to-next ' + (Date.now() - output.t1))}
+- runFlow:
+    file: ../helpers/results_next.yaml
+- takeScreenshot: oppo-04-after-fall1901
+- runFlow:
+    when:
+      visible:
+        id: "phase-label"
+        text: "(Fall 1901 Adjustment|Осень 1901 Строительство)"
+    commands:
+      - runFlow:
+          when:
+            visible:
+              id: "province:lon"
+          commands:
+            - tapOn:
+                id: "province:lon"
+            - tapOn:
+                id: "order-type:Build"
+                optional: true
+            - tapOn:
+                id: "choice:Fleet"
+                optional: true
+      - takeScreenshot: oppo-05-adjustment-orders
+      - evalScript: ${output.t2 = Date.now()}
+      - tapOn:
+          id: "btn:ready"
+      - runFlow:
+          file: ../helpers/end_turn_anyway.yaml
+      - extendedWaitUntil:
+          visible:
+            id: "phase-label"
+            text: "(Spring 1902 Movement|Весна 1902 Ходы)"
+          timeout: 180000
+      - evalScript: ${console.log('TIMING adjustment1901-to-spring1902 ' + (Date.now() - output.t2))}
+      - runFlow:
+          file: ../helpers/results_next.yaml
+- assertVisible:
+    id: "phase-label"
+    text: "(Spring 1902 Movement|Весна 1902 Ходы)"
+- waitForAnimationToEnd
+- takeScreenshot: oppo-06-spring1902

@@ -1,0 +1,50 @@
+# VAL-CROSS-002. Emulator only; English app locale; no data reset between powers.
+appId: com.waltzofempires
+---
+- launchApp:
+    stopApp: true
+    arguments:
+      mapFit: true
+      seed: 1
+- runFlow:
+    file: helpers/first_ready.yaml
+    env:
+      POWER: Austria
+      OWN: vie
+      FOREIGN: lon
+- runFlow:
+    file: helpers/first_ready.yaml
+    env:
+      POWER: England
+      OWN: lon
+      FOREIGN: par
+- runFlow:
+    file: helpers/first_ready.yaml
+    env:
+      POWER: France
+      OWN: par
+      FOREIGN: ber
+- runFlow:
+    file: helpers/first_ready.yaml
+    env:
+      POWER: Germany
+      OWN: ber
+      FOREIGN: rom
+- runFlow:
+    file: helpers/first_ready.yaml
+    env:
+      POWER: Italy
+      OWN: rom
+      FOREIGN: mos
+- runFlow:
+    file: helpers/first_ready.yaml
+    env:
+      POWER: Russia
+      OWN: mos
+      FOREIGN: con
+- runFlow:
+    file: helpers/first_ready.yaml
+    env:
+      POWER: Turkey
+      OWN: con
+      FOREIGN: vie

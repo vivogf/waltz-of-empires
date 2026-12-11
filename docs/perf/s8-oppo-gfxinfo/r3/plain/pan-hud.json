@@ -1,0 +1,32 @@
+[
+ {
+  "at": "pan setup 0",
+  "hudVisible": true,
+  "problem": null
+ },
+ {
+  "at": "pan end 0",
+  "hudVisible": true,
+  "problem": null
+ },
+ {
+  "at": "pan setup 1",
+  "hudVisible": true,
+  "problem": null
+ },
+ {
+  "at": "pan end 1",
+  "hudVisible": true,
+  "problem": null
+ },
+ {
+  "at": "pan setup 2",
+  "hudVisible": true,
+  "problem": null
+ },
+ {
+  "at": "pan end 2",
+  "hudVisible": true,
+  "problem": null
+ }
+]

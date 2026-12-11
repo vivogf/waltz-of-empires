@@ -1,0 +1,23 @@
+2026/11/02 19:59:42 START timestamp=2026-11-02T16:59:42.82251Z commit=4fea34d69fdeab55f1df32c16a03e6ca993993fb exp=prod1v6 level=normal games=504 maxyear=1915 seed0=1000000 workers=4
+2026/11/02 19:59:44 prod1v6: 25/504 games, 1s elapsed, ETA 28s
+2026/11/02 19:59:45 prod1v6: 50/504 games, 3s elapsed, ETA 27s
+2026/11/02 19:59:47 prod1v6: 75/504 games, 4s elapsed, ETA 25s
+2026/11/02 19:59:48 prod1v6: 100/504 games, 6s elapsed, ETA 24s
+2026/11/02 19:59:50 prod1v6: 125/504 games, 7s elapsed, ETA 22s
+2026/11/02 19:59:51 prod1v6: 150/504 games, 9s elapsed, ETA 20s
+2026/11/02 19:59:52 prod1v6: 175/504 games, 10s elapsed, ETA 19s
+2026/11/02 19:59:54 prod1v6: 200/504 games, 11s elapsed, ETA 17s
+2026/11/02 19:59:55 prod1v6: 225/504 games, 13s elapsed, ETA 16s
+2026/11/02 19:59:57 prod1v6: 250/504 games, 14s elapsed, ETA 14s
+2026/11/02 19:59:58 prod1v6: 275/504 games, 16s elapsed, ETA 13s
+2026/11/02 19:59:59 prod1v6: 300/504 games, 17s elapsed, ETA 12s
+2026/11/02 20:00:01 prod1v6: 325/504 games, 18s elapsed, ETA 10s
+2026/11/02 20:00:02 prod1v6: 350/504 games, 20s elapsed, ETA 9s
+2026/11/02 20:00:04 prod1v6: 375/504 games, 21s elapsed, ETA 7s
+2026/11/02 20:00:05 prod1v6: 400/504 games, 23s elapsed, ETA 6s
+2026/11/02 20:00:06 prod1v6: 425/504 games, 24s elapsed, ETA 4s
+2026/11/02 20:00:08 prod1v6: 450/504 games, 26s elapsed, ETA 3s
+2026/11/02 20:00:09 prod1v6: 475/504 games, 27s elapsed, ETA 2s
+2026/11/02 20:00:11 prod1v6: 500/504 games, 28s elapsed, ETA 0s
+2026/11/02 20:00:11 prod1v6: 504/504 games, 29s elapsed, ETA 0s
+2026/11/02 20:00:11 END exp=prod1v6 level=normal games=504 elapsed=29s

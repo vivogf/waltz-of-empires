@@ -1,0 +1,7 @@
+{
+  "map": "northseawars",
+  "cmd": "go run ./cmd/run -exp prodaa -variant northseawars -level normal -games 120 -maxyear 30 -seed0 6000000 -workers 4 -out results/maps-northseawars.csv",
+  "exit": 0,
+  "wallTime": "3.613s",
+  "startedUTC": "2026-11-05T11:21:44.261016+00:00"
+}

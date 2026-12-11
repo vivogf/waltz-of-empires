@@ -1,0 +1,85 @@
+# VAL-CROSS-014/015: Home -> New game -> variant:coldwar -> first power (NATO) -> level:easy -> game on
+# the coldwar map in its start phase (Spring 1960 Movement) with the core's start units -> Ready advances.
+# Generated from corecli variants/state; taps by test tag only. Run with the app locale en.
+appId: com.waltzofempires
+---
+- launchApp:
+    stopApp: true
+    arguments:
+      mapFit: true
+- tapOn:
+    id: "btn:new-game"
+- runFlow:
+    file: ../helpers/scroll_to_map.yaml
+    env:
+      MAP: coldwar
+- tapOn:
+    id: "variant:coldwar"
+- assertVisible:
+    id: "power:NATO"
+- assertVisible:
+    id: "power:USSR"
+- takeScreenshot: coldwar-powers
+- tapOn:
+    id: "power:NATO"
+- tapOn:
+    id: "level:easy"
+- tapOn:
+    id: "btn:start"
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+      text: "Spring 1960 Movement"
+    timeout: 30000
+- assertVisible:
+    id: "unit:alb"
+- assertVisible:
+    id: "unit:aus"
+- assertVisible:
+    id: "unit:hav"
+- assertVisible:
+    id: "unit:ist"
+- assertVisible:
+    id: "unit:len"
+- assertVisible:
+    id: "unit:lon"
+- assertVisible:
+    id: "unit:los"
+- assertVisible:
+    id: "unit:mos"
+- assertVisible:
+    id: "unit:nyk"
+- assertVisible:
+    id: "unit:par"
+- assertVisible:
+    id: "unit:sha"
+- assertVisible:
+    id: "unit:vla"
+- takeScreenshot: coldwar-game
+- tapOn:
+    id: "btn:ready"
+- runFlow:
+    file: ../helpers/end_turn_anyway.yaml
+- runFlow:
+    when:
+      visible:
+        id: "btn:skip-anim"
+    commands:
+      - tapOn:
+          id: "btn:skip-anim"
+          optional: true
+- runFlow:
+    file: ../helpers/results_next.yaml
+- extendedWaitUntil:
+    notVisible:
+      id: "phase-label"
+      text: "Spring 1960 Movement"
+    timeout: 180000
+- extendedWaitUntil:
+    visible:
+      id: "btn:ready"
+    timeout: 60000
+- takeScreenshot: coldwar-after-ready
+- back
+- assertVisible:
+    id: "btn:new-game"

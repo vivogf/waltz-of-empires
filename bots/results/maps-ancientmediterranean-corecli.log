@@ -1,0 +1,47 @@
+play ancientmediterranean seed 6000023
+1 Spring Movement: orders=15 moves=15 bounces=0 dislodged=0 retreats=0 disbanded=0 built=0 scChanges=0
+1 Spring Retreat: orders=0 moves=0 bounces=0 dislodged=0 retreats=0 disbanded=0 built=0 scChanges=0 scTotal=15
+1 Fall Movement: orders=15 moves=9 bounces=3 dislodged=0 retreats=0 disbanded=0 built=0 scChanges=0
+1 Fall Retreat: orders=0 moves=0 bounces=0 dislodged=0 retreats=0 disbanded=0 built=0 scChanges=10 scTotal=25
+1 Fall Adjustment: orders=10 moves=0 bounces=0 dislodged=0 retreats=0 disbanded=0 built=10 scChanges=0 scTotal=25
+2 Spring Movement: orders=25 moves=14 bounces=5 dislodged=0 retreats=0 disbanded=0 built=0 scChanges=0
+2 Spring Retreat: orders=0 moves=0 bounces=0 dislodged=0 retreats=0 disbanded=0 built=0 scChanges=0 scTotal=25
+2 Fall Movement: orders=25 moves=8 bounces=6 dislodged=0 retreats=0 disbanded=0 built=0 scChanges=0
+2 Fall Retreat: orders=0 moves=0 bounces=0 dislodged=0 retreats=0 disbanded=0 built=0 scChanges=6 scTotal=30
+2 Fall Adjustment: orders=7 moves=0 bounces=0 dislodged=0 retreats=0 disbanded=1 built=6 scChanges=0 scTotal=30
+3 Spring Movement: orders=30 moves=12 bounces=6 dislodged=0 retreats=0 disbanded=0 built=0 scChanges=0
+3 Spring Retreat: orders=0 moves=0 bounces=0 dislodged=0 retreats=0 disbanded=0 built=0 scChanges=0 scTotal=30
+3 Fall Movement: orders=30 moves=9 bounces=7 dislodged=2 retreats=0 disbanded=1 built=0 scChanges=0 scTotal=30
+3 Fall Retreat: orders=1 moves=0 bounces=0 dislodged=0 retreats=1 disbanded=0 built=0 scChanges=8 scTotal=33
+3 Fall Adjustment: orders=6 moves=0 bounces=0 dislodged=0 retreats=0 disbanded=1 built=5 scChanges=0 scTotal=33
+4 Spring Movement: orders=33 moves=13 bounces=7 dislodged=1 retreats=0 disbanded=0 built=0 scChanges=0 scTotal=33
+4 Spring Retreat: orders=1 moves=0 bounces=0 dislodged=0 retreats=1 disbanded=0 built=0 scChanges=0 scTotal=33
+4 Fall Movement: orders=33 moves=9 bounces=13 dislodged=2 retreats=0 disbanded=0 built=0 scChanges=0 scTotal=33
+4 Fall Retreat: orders=2 moves=0 bounces=0 dislodged=0 retreats=2 disbanded=0 built=0 scChanges=5 scTotal=33
+4 Fall Adjustment: orders=6 moves=0 bounces=0 dislodged=0 retreats=0 disbanded=3 built=3 scChanges=0 scTotal=33
+5 Spring Movement: orders=33 moves=13 bounces=8 dislodged=2 retreats=0 disbanded=1 built=0 scChanges=0 scTotal=33
+5 Spring Retreat: orders=1 moves=0 bounces=0 dislodged=0 retreats=1 disbanded=0 built=0 scChanges=0 scTotal=33
+5 Fall Movement: orders=32 moves=7 bounces=9 dislodged=1 retreats=0 disbanded=1 built=0 scChanges=0
+5 Fall Retreat: orders=0 moves=0 bounces=0 dislodged=0 retreats=0 disbanded=0 built=0 scChanges=5 scTotal=34
+5 Fall Adjustment: orders=4 moves=0 bounces=0 dislodged=0 retreats=0 disbanded=1 built=3 scChanges=0 scTotal=34
+6 Spring Movement: orders=33 moves=15 bounces=5 dislodged=0 retreats=0 disbanded=0 built=0 scChanges=0
+6 Spring Retreat: orders=0 moves=0 bounces=0 dislodged=0 retreats=0 disbanded=0 built=0 scChanges=0 scTotal=34
+6 Fall Movement: orders=33 moves=9 bounces=7 dislodged=2 retreats=0 disbanded=1 built=0 scChanges=0 scTotal=34
+6 Fall Retreat: orders=1 moves=0 bounces=0 dislodged=0 retreats=1 disbanded=0 built=0 scChanges=6 scTotal=34
+6 Fall Adjustment: orders=6 moves=0 bounces=0 dislodged=0 retreats=0 disbanded=2 built=4 scChanges=0 scTotal=34
+7 Spring Movement: orders=34 moves=17 bounces=6 dislodged=3 retreats=0 disbanded=0 built=0 scChanges=0 scTotal=34
+7 Spring Retreat: orders=3 moves=0 bounces=0 dislodged=0 retreats=3 disbanded=0 built=0 scChanges=0 scTotal=34
+7 Fall Movement: orders=34 moves=13 bounces=7 dislodged=2 retreats=0 disbanded=0 built=0 scChanges=0 scTotal=34
+7 Fall Retreat: orders=2 moves=0 bounces=1 dislodged=0 retreats=0 disbanded=2 built=0 scChanges=3 scTotal=34
+7 Fall Adjustment: orders=2 moves=0 bounces=0 dislodged=0 retreats=0 disbanded=0 built=2 scChanges=0 scTotal=34
+8 Spring Movement: orders=34 moves=9 bounces=9 dislodged=2 retreats=0 disbanded=1 built=0 scChanges=0 scTotal=34
+8 Spring Retreat: orders=1 moves=0 bounces=0 dislodged=0 retreats=1 disbanded=0 built=0 scChanges=0 scTotal=34
+8 Fall Movement: orders=33 moves=11 bounces=9 dislodged=3 retreats=0 disbanded=2 built=0 scChanges=0 scTotal=34
+8 Fall Retreat: orders=1 moves=0 bounces=0 dislodged=0 retreats=1 disbanded=0 built=0 scChanges=7 scTotal=34
+8 Fall Adjustment: orders=3 moves=0 bounces=0 dislodged=0 retreats=0 disbanded=1 built=2 scChanges=0 scTotal=34
+9 Spring Movement: orders=32 moves=13 bounces=7 dislodged=2 retreats=0 disbanded=0 built=0 scChanges=0 scTotal=34
+9 Spring Retreat: orders=2 moves=0 bounces=0 dislodged=0 retreats=2 disbanded=0 built=0 scChanges=0 scTotal=34
+9 Fall Movement: orders=32 moves=8 bounces=9 dislodged=3 retreats=0 disbanded=1 built=0 scChanges=0 scTotal=34
+9 Fall Retreat: orders=2 moves=0 bounces=0 dislodged=0 retreats=2 disbanded=0 built=0 scChanges=6 scTotal=34
+final SCs: Carthage=12 Egypt=0 Greece=0 Persia=22 Rome=0 (total 34)
+winner: Persia

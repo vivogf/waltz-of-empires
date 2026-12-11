@@ -1,0 +1,32 @@
+{
+  "title": "OPPO tutorial fix confirmation, release 58a84e8 vs a2cb0ed",
+  "date": "2026-11-16",
+  "session_utc": "08:15:51-08:45:23",
+  "device": "OPPO A17 CPH2477, Android 12, 1612x720",
+  "evidence": "<evidence>/borders-oppo-perf/confirm/",
+  "builds": {
+    "58a84e8": {"apk": "release-main-58a84e8.apk", "sha256": "19392ce88703976dcc6a85ade89e2963009d22488693773a8272418627e6b132", "built_from": "clean worktree", "same_as_fix_worker_apk": true},
+    "a2cb0ed": {"apk": "release-main-a2cb0ed.apk", "sha256": "895d206ade0f3a1f8d1501a43366e86a058cb4bc43a77151f5f7d192e64c0390"},
+    "driver": {"apk": "bench-test-58a84e8.apk", "sha256": "46c1170b0ebae41d771f23e22eab1ff6f6b7acb5c6a9c682133581e1d713dc50", "same_as_2de99cf_driver": true}
+  },
+  "compilation": {"a2cb0ed": "verify, reason=install (before and after runs)", "58a84e8": "verify, reason=install (before and after runs)"},
+  "mirroring": false,
+  "open_classical_ms": {
+    "a2cb0ed": {"runs": [1437, 1472, 1495], "median": 1472},
+    "58a84e8": {"runs": [1527, 1567, 1570], "median": 1567},
+    "delta_ms": 95, "limit_ms": 150, "pass": true
+  },
+  "tutorial": {
+    "a2cb0ed": {"step1_frames": [208, 202], "step1_p50_ms": [22, 22], "step1_p90_ms": [150, 150], "step2_p50_ms": [21, 21], "step4_p50_ms": [23, 23], "step6_p50_ms": [113, 117], "cold_start_ms": [787, 821], "over700": 0},
+    "58a84e8": {"step1_frames": [68, 68], "step1_p50_ms": [77, 77], "step1_p90_ms": [89, 89], "step2_p50_ms": [48, 48], "step4_p50_ms": [53, 48], "step6_p50_ms": [69, 69], "cold_start_ms": [781, 831], "over700": 0},
+    "step1_p50_limit_ms": 33, "pass": false
+  },
+  "trace_step1": {
+    "a2cb0ed": {"step_ms": 12462, "doframe": 543, "doframe_over33": 55, "traversal": 205, "measureAndLayout_ms": 3626, "textLayout_n": 3406, "textLayout_ms": 951, "draw_ms": 4256, "record_view_draw_ms": 4025, "rt_drawframes_ms": 2444, "rt_queueBuffer_ms": 403, "rt_queueBuffer_max_ms": 3.3, "rt_flush_commands_ms": 1300, "shader_compile_n": 1, "main_cpu_ms": 6342, "gfx_step1_p50_ms": 23},
+    "58a84e8": {"step_ms": 11443, "doframe": 477, "doframe_over33": 115, "traversal": 134, "measureAndLayout_ms": 1692, "textLayout_n": 4, "textLayout_ms": 2, "draw_ms": 4658, "record_view_draw_ms": 2046, "rt_drawframes_ms": 4023, "rt_queueBuffer_ms": 1932, "rt_queueBuffer_max_ms": 37.3, "rt_flush_commands_ms": 1452, "shader_compile_n": 7, "main_cpu_ms": 4172, "gfx_step1_p50_ms": 81},
+    "finding": "text relayout gone (3406 -> 4); step 1 is now GPU-bound: RenderThread waits in queueBuffer ~15 ms per frame vs ~2 ms at a2cb0ed"
+  },
+  "zoom_pan": {"remeasured": false, "reason": "2de99cf..58a84e8 changes only TutorialScreen.kt and its test; no map drawing", "evidence_for_head": "docs/perf/borders-oppo-2de99cf.json"},
+  "memory_owner_decision": {"date": "2026-11-16", "decision": "accept +47.8 MB (269.2 vs 221.4 MB TOTAL PSS after classical pan)", "new_limit_mb": 289.2},
+  "saves": {"start": 216, "end": 222, "owner_saves_present": true, "new_test_games": 6}
+}

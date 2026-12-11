@@ -1,0 +1,72 @@
+# VAL-SAVE-009 part 2: run after the caller killed the process (adb shell am force-stop
+# com.waltzofempires). The relaunch shows Home; Continue opens the saved game either in
+# the same phase with the 3 submitted orders still on the rows (architecture §9), or, when the
+# Advance finished before the kill, in the next phase with no orders (both pass VAL-SAVE-009).
+appId: com.waltzofempires
+---
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "btn:continue"
+    timeout: 30000
+- tapOn:
+    id: "btn:continue"
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+      text: "(Spring|Fall) 1901 (Movement|Retreat)"
+    timeout: 30000
+- assertVisible:
+    id: "power-label"
+    text: "England"
+- runFlow:
+    when:
+      visible:
+        id: "phase-label"
+        text: "Spring 1901 Movement"
+    commands:
+      - runFlow:
+          when:
+            notVisible:
+              id: "sheet:orders"
+          commands:
+            - tapOn:
+                id: "orders-handle"
+      - assertVisible:
+          id: "order-row:lon"
+      - assertVisible:
+          id: "order-row:edi"
+      # The sheet shows about two rows; swipe inside it to bring the third into view.
+      - swipe:
+          from:
+            id: "sheet:orders"
+          direction: UP
+      - assertVisible:
+          id: "order-row:lvp"
+- runFlow:
+    when:
+      notVisible:
+        id: "phase-label"
+        text: "Spring 1901 Movement"
+    commands:
+      # Advance saves the results as open before playback. Continue restores them before order entry.
+      - extendedWaitUntil:
+          visible:
+            id: "btn:results-next"
+          timeout: 30000
+      - tapOn:
+          id: "btn:results-next"
+      # The orders handle is an icon; the order count is the Ready badge (orders given / to give).
+      - extendedWaitUntil:
+          visible:
+            id: "ready-badge"
+            text: "0/\\d+"
+          timeout: 30000
+- takeScreenshot: saves-kill-after-continue
+- runFlow:
+    when:
+      visible:
+        id: "sheet:orders"
+    commands:
+      - tapOn:
+          id: "orders-handle"

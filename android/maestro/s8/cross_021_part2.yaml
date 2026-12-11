@@ -1,0 +1,29 @@
+# VAL-CROSS-021 steps 4-5: menu -> Home; Continue names Classical, France, Fall 1901 and opens
+# the game at Fall 1901 (the driver compares the unit set with the one after part 1).
+appId: com.waltzofempires
+---
+- tapOn:
+    id: "btn:menu"
+- tapOn:
+    id: "menu:home"
+- extendedWaitUntil:
+    visible:
+      id: "home-card"
+    timeout: 10000
+- assertVisible:
+    id: "btn:continue"
+- assertVisible:
+    text: ".*Classic.*France.*Fall 1901.*"
+- takeScreenshot: cross-021-04-home-continue
+- tapOn:
+    id: "btn:continue"
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+      text: "Fall 1901 Movement"
+    timeout: 30000
+- assertVisible:
+    id: "power-label"
+    text: "France"
+- waitForAnimationToEnd
+- takeScreenshot: cross-021-05-continued

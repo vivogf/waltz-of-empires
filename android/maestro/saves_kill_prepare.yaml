@@ -1,0 +1,77 @@
+# VAL-SAVE-009 part 1: England vs hard bots, 3 orders, Ready. The flow ends once the slowed
+# turn animation shows Skip: the resolved turn is already saved then, so the caller's
+# force-stop lands deterministically after the Advance and saves_kill_verify.yaml finds the next
+# phase (the contract's "Advance finished before the Kill" case). Intentionally leaves the turn
+# animation playing. Next run saves_kill_verify.yaml after the caller's kill.
+appId: com.waltzofempires
+---
+- launchApp:
+    stopApp: true
+    arguments:
+      mapFit: true
+      seed: 1
+      animSlowdown: 40
+- tapOn:
+    id: "btn:new-game"
+- tapOn:
+    id: "variant:classical"
+- tapOn:
+    id: "power:England"
+- tapOn:
+    id: "level:hard"
+- tapOn:
+    id: "btn:start"
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+    timeout: 30000
+- tapOn:
+    id: "unit:lon"
+- tapOn:
+    id: "order-type:Move"
+- tapOn:
+    id: "target:nth"
+- tapOn:
+    id: "unit:edi"
+- tapOn:
+    id: "order-type:Move"
+- tapOn:
+    id: "target:nrg"
+- tapOn:
+    id: "unit:lvp"
+- tapOn:
+    id: "order-type:Move"
+- tapOn:
+    id: "target:yor"
+- runFlow:
+    when:
+      notVisible:
+        id: "sheet:orders"
+    commands:
+      - tapOn:
+          id: "orders-handle"
+- assertVisible:
+    id: "order-row:lon"
+- assertVisible:
+    id: "order-row:edi"
+# The sheet shows about two rows; swipe inside it to bring the third into view.
+- swipe:
+    from:
+      id: "sheet:orders"
+    direction: UP
+- assertVisible:
+    id: "order-row:lvp"
+- runFlow:
+    when:
+      visible:
+        id: "sheet:orders"
+    commands:
+      - tapOn:
+          id: "orders-handle"
+- tapOn:
+    id: "btn:ready"
+- extendedWaitUntil:
+    visible:
+      id: "btn:skip-anim"
+    timeout: 90000
+- takeScreenshot: saves-kill-before

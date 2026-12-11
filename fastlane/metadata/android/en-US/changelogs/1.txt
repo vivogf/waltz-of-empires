@@ -1,0 +1,9 @@
+First release.
+* One-screen UI: the map fills the screen, menus are glass cards over it.
+* Orders from an arc of buttons at the unit; targets glow on the map.
+* Classic map, two duel modes and nine more maps.
+* Bots on three levels: easy, normal, hard.
+* Army moves by convoy: a ship at the target, "via convoy" in the order, a warning if no fleet carries it.
+* Turn animation, autosave, tutorial.
+* Text size, colour-blind patterns, TalkBack labels.
+* English and Russian.

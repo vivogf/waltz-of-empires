@@ -1,0 +1,146 @@
+# VAL-ORD-033. English emulator only. No fixture, repository call, or injected order.
+# Caller captures logcat -T 1 and checks FATAL EXCEPTION / ANR in separately.
+appId: com.waltzofempires
+---
+- launchApp:
+    stopApp: true
+    arguments:
+      mapFit: true
+      seed: 1
+- tapOn:
+    id: "btn:new-game"
+- tapOn:
+    id: "variant:classical"
+- tapOn:
+    id: "power:England"
+- tapOn:
+    id: "level:random"
+- tapOn:
+    id: "btn:start"
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+    timeout: 20000
+# Time budget 1500 s (both checks below). The flow enters every order through the UI and plays
+# the turn animation each phase; on emulator-5582 a run needed more than 900 s to reach Spring 1905,
+# so the old 900 s budget failed on timing alone (S8 user-testing round 1).
+- evalScript: ${output.started = Date.now(); output.cycles = 0; output.done = false}
+- repeat:
+    while:
+      true: ${!output.done}
+    commands:
+      - runFlow:
+          when:
+            notVisible:
+              id: "game-over"
+          commands:
+            - assertTrue: ${Date.now() - output.started < 1500000 && output.cycles < 40}
+            - evalScript: ${output.cycles = output.cycles + 1; output.phaseOrders = 0; output.unitIndex = 0}
+            - copyTextFrom:
+                id: "phase-label"
+            - evalScript: ${output.previousPhase = maestro.copiedText}
+            # Own normal units, including forced adjustment disbands.
+            - repeat:
+                while:
+                  visible:
+                    id: "unit:.*"
+                    text: ".*England.*"
+                    index: ${output.unitIndex}
+                commands:
+                  - tapOn:
+                      id: "unit:.*"
+                      text: ".*England.*"
+                      index: ${output.unitIndex}
+                  - runFlow:
+                      when:
+                        true: ${output.previousPhase.indexOf("Movement") >= 0}
+                      commands:
+                        - assertVisible:
+                            id: "order-type:.*"
+                  - runFlow:
+                      file: helpers/first_legal_order.yaml
+                  - evalScript: ${output.unitIndex = output.unitIndex + 1}
+            - evalScript: ${output.unitIndex = 0}
+            - repeat:
+                while:
+                  visible:
+                    id: "unit-dislodged:.*"
+                    text: ".*England.*"
+                    index: ${output.unitIndex}
+                commands:
+                  - tapOn:
+                      id: "unit-dislodged:.*"
+                      text: ".*England.*"
+                      index: ${output.unitIndex}
+                  - assertVisible:
+                      id: "order-type:.*"
+                  - runFlow:
+                      file: helpers/first_legal_order.yaml
+                  - evalScript: ${output.unitIndex = output.unitIndex + 1}
+            # England can build only at these three home centers. The UI enforces the limit.
+            - runFlow:
+                when:
+                  true: ${output.previousPhase.indexOf("Adjustment") >= 0}
+                commands:
+                  - tapOn:
+                      id: "province:lon"
+                  - runFlow:
+                      file: helpers/first_legal_order.yaml
+                  - tapOn:
+                      id: "province:edi"
+                  - runFlow:
+                      file: helpers/first_legal_order.yaml
+                  - tapOn:
+                      id: "province:lvp"
+                  - runFlow:
+                      file: helpers/first_legal_order.yaml
+            - assertTrue: ${output.phaseOrders > 0}
+            - takeScreenshot: "val-ord-033-phase-${output.cycles}"
+            - tapOn:
+                id: "btn:ready"
+            - runFlow:
+                file: helpers/end_turn_anyway.yaml
+            - runFlow:
+                file: helpers/results_next.yaml
+            - extendedWaitUntil:
+                notVisible:
+                  id: "phase-label"
+                  text: ${output.previousPhase}
+                timeout: 60000
+            - runFlow:
+                when:
+                  notVisible:
+                    id: "sheet:orders"
+                commands:
+                  - tapOn:
+                      id: "orders-handle"
+            - assertNotVisible:
+                id: "order-error:.*"
+            - assertNotVisible:
+                id: "order-panel-error"
+            - runFlow:
+                when:
+                  visible:
+                    id: "sheet:orders"
+                commands:
+                  - tapOn:
+                      id: "orders-handle"
+      - runFlow:
+          when:
+            visible:
+              id: "phase-label"
+              text: "Spring 1905 Movement"
+          commands:
+            - evalScript: ${output.done = true}
+      - runFlow:
+          when:
+            visible:
+              id: "game-over"
+          commands:
+            - takeScreenshot: val-ord-033-early-game-over
+            - evalScript: ${output.done = true}
+- assertTrue: ${Date.now() - output.started < 1500000}
+- takeScreenshot: val-ord-033-final
+- back
+- assertVisible:
+    id: "btn:new-game"

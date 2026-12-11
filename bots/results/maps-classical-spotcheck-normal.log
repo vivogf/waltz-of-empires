@@ -1,0 +1,3 @@
+2026/11/05 14:10:52 START timestamp=2026-11-05T11:10:52.319731Z commit=0ed94e7fb268ae29bd01e724f12feabcea1449bb exp=prod1v6 level=normal games=14 maxyear=1915 seed0=1000000 workers=3 variant=classical
+2026/11/05 14:10:53 prod1v6: 14/14 games, 1s elapsed, ETA 0s
+2026/11/05 14:10:53 END exp=prod1v6 level=normal games=14 elapsed=1s

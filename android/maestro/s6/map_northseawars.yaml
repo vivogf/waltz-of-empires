@@ -1,0 +1,99 @@
+# VAL-CROSS-014/015: Home -> New game -> variant:northseawars -> first power (Britons) -> level:easy -> game on
+# the northseawars map in its start phase (Spring 0 Movement) with the core's start units -> Ready advances.
+# Generated from corecli variants/state; taps by test tag only. Run with the app locale en.
+# Every start unit outside the HUD is asserted strictly; a unit under the HUD at fit-screen is
+# recorded by a screenshot (helpers/unit_visible.yaml).
+appId: com.waltzofempires
+---
+- launchApp:
+    stopApp: true
+    arguments:
+      mapFit: true
+- tapOn:
+    id: "btn:new-game"
+- runFlow:
+    file: ../helpers/scroll_to_map.yaml
+    env:
+      MAP: northseawars
+- tapOn:
+    id: "variant:northseawars"
+- assertVisible:
+    id: "power:Britons"
+- assertVisible:
+    id: "power:Frysians"
+- assertVisible:
+    id: "power:Norse"
+- assertVisible:
+    id: "power:Romans"
+- takeScreenshot: northseawars-powers
+- tapOn:
+    id: "power:Britons"
+- tapOn:
+    id: "level:easy"
+- tapOn:
+    id: "btn:start"
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+      text: "Spring 0 Movement"
+    timeout: 30000
+- runFlow:
+    file: ../helpers/unit_visible.yaml
+    env:
+      UNIT: ams
+- runFlow:
+    file: ../helpers/unit_visible.yaml
+    env:
+      UNIT: cym
+- runFlow:
+    file: ../helpers/unit_visible.yaml
+    env:
+      UNIT: fri
+- runFlow:
+    file: ../helpers/unit_visible.yaml
+    env:
+      UNIT: ges
+- runFlow:
+    file: ../helpers/unit_visible.yaml
+    env:
+      UNIT: got
+- runFlow:
+    file: ../helpers/unit_visible.yaml
+    env:
+      UNIT: men
+- runFlow:
+    file: ../helpers/unit_visible.yaml
+    env:
+      UNIT: sbr
+- runFlow:
+    file: ../helpers/unit_visible.yaml
+    env:
+      UNIT: sor
+- takeScreenshot: northseawars-game
+- tapOn:
+    id: "btn:ready"
+- runFlow:
+    file: ../helpers/end_turn_anyway.yaml
+- runFlow:
+    when:
+      visible:
+        id: "btn:skip-anim"
+    commands:
+      - tapOn:
+          id: "btn:skip-anim"
+          optional: true
+- runFlow:
+    file: ../helpers/results_next.yaml
+- extendedWaitUntil:
+    notVisible:
+      id: "phase-label"
+      text: "Spring 0 Movement"
+    timeout: 180000
+- extendedWaitUntil:
+    visible:
+      id: "btn:ready"
+    timeout: 60000
+- takeScreenshot: northseawars-after-ready
+- back
+- assertVisible:
+    id: "btn:new-game"

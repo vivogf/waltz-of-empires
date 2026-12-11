@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The map runs under the cutout on the short edges from the first frame (API 28-34 apply
+         this as is; API 35+ with targetSdk 35+ treats shortEdges as always). -->
+    <style name="Theme.GreatPowers" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+</resources>

@@ -1,0 +1,50 @@
+# VAL-TUT-008: at step 2 the first Back closes the open arc (the tutorial stays at step 2), the
+# next Back returns to Home; New game then starts a normal game.
+# Run with -e LANGUAGE=en or ru (only used in screenshot names).
+appId: com.waltzofempires
+---
+- launchApp:
+    stopApp: true
+    arguments:
+      mapFit: true
+      seed: 1
+- tapOn:
+    id: "btn:tutorial"
+- extendedWaitUntil:
+    visible:
+      id: "tutorial:step-1"
+    timeout: 3000
+- tapOn:
+    id: "tutorial:next"
+- assertVisible:
+    id: "tutorial:step-2"
+- takeScreenshot: "tutorial-back-${LANGUAGE}-step-2"
+- tapOn:
+    id: "unit:lon"
+- assertVisible:
+    id: "order-type:Move"
+- back
+- assertNotVisible:
+    id: "order-type:Move"
+- assertVisible:
+    id: "tutorial:step-2"
+- assertVisible:
+    id: "coach-mark"
+- back
+- assertVisible:
+    id: "btn:new-game"
+- assertNotVisible:
+    id: "tutorial:step-2"
+- takeScreenshot: "tutorial-back-${LANGUAGE}-home"
+- runFlow:
+    file: helpers/start_game.yaml
+    env:
+      POWER: England
+- assertVisible:
+    id: "unit:lon"
+- assertVisible:
+    id: "btn:ready"
+- takeScreenshot: "tutorial-back-${LANGUAGE}-new-game"
+- back
+- assertVisible:
+    id: "btn:new-game"

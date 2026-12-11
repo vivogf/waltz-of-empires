@@ -1,0 +1,31 @@
+# Nested upstream godip clone stays on disk untracked; the repo vendors a copy into third_party/.
+/godip/
+bots/bin/
+core/bin/
+android/androidApp/libs/*.aar
+.DS_Store
+**/build/
+.gradle/
+.kotlin/
+local.properties
+*.keystore
+*.jks
+keystore.properties
+.idea/
+/tmp/
+__pycache__/
+.venv/
+
+# Local and machine files (added 2026-12-11 before going public)
+*.iml
+hs_err_pid*.log
+*.apk
+*.aab
+.cxx/
+captures/
+.env
+.env.*
+.claude/
+CLAUDE.md
+AGENTS.md
+HANDOFF*.md

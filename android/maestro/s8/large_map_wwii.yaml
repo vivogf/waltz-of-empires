@@ -1,0 +1,124 @@
+# VAL-CROSS-023: a large map end to end on the one-screen UI. Clean state, app locale en, the
+# default view (no mapFit: cover-width on the home centres of the first offered power, Britain).
+# London -> Move -> a pulsing target dot on the map; Ready; Skip. Menu -> Rules shows the World
+# War II rules; menu -> Home: Continue and the saved game name the World War II map. The view
+# centre, the arc of the unit nearest a screen edge and the core state after the Move are checked
+# by DefaultViewTest.largeMapOpensOnTheHomeCentresAndKeepsTheArcInside (instrumented).
+appId: com.waltzofempires
+---
+- launchApp:
+    clearState: true
+    stopApp: true
+    arguments:
+      seed: 1
+- extendedWaitUntil:
+    visible:
+      id: "btn:new-game"
+    timeout: 30000
+- tapOn:
+    id: "btn:new-game"
+- runFlow:
+    file: ../helpers/scroll_to_map.yaml
+    env:
+      MAP: wwii
+- tapOn:
+    id: "variant:wwii"
+- assertVisible:
+    id: "power:Britain"
+- tapOn:
+    id: "power:Britain"
+- tapOn:
+    id: "level:easy"
+- tapOn:
+    id: "btn:start"
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+      text: "Spring 1938 Movement"
+    timeout: 30000
+- assertVisible:
+    id: "power-label"
+    text: "Britain"
+- waitForAnimationToEnd
+- takeScreenshot: cross-023-01-default-view
+- tapOn:
+    id: "unit:lon"
+- assertVisible:
+    id: "order-arc"
+- assertVisible:
+    id: "order-type:Move"
+- takeScreenshot: cross-023-02-arc
+- tapOn:
+    id: "order-type:Move"
+- assertVisible:
+    id: "target:dor"
+- takeScreenshot: cross-023-03-targets
+# At cover-width the London targets overlap; Dorset's dot is not covered by another dot.
+- tapOn:
+    id: "target:dor"
+- tapOn:
+    id: "orders-handle"
+- assertVisible:
+    id: "order-row:lon"
+- assertVisible:
+    text: "London: Move to Dorset"
+    childOf:
+      id: "order-row:lon"
+- takeScreenshot: cross-023-04-order
+- tapOn:
+    id: "orders-handle"
+- tapOn:
+    id: "btn:ready"
+- runFlow:
+    file: ../helpers/end_turn_anyway.yaml
+- runFlow:
+    file: ../release/skip_anim.yaml
+- runFlow:
+    file: ../helpers/results_next.yaml
+- extendedWaitUntil:
+    notVisible:
+      id: "phase-label"
+      text: "Spring 1938 Movement"
+    timeout: 180000
+- extendedWaitUntil:
+    visible:
+      id: "btn:ready"
+    timeout: 60000
+- runFlow:
+    file: ../release/skip_anim.yaml
+- waitForAnimationToEnd
+- takeScreenshot: cross-023-05-after-ready
+- tapOn:
+    id: "btn:menu"
+- tapOn:
+    id: "btn:rules"
+- assertVisible:
+    id: "sheet:rules"
+- assertVisible:
+    text: ".*World War II.*"
+- takeScreenshot: cross-023-06-rules
+- back
+- assertNotVisible:
+    id: "sheet:rules"
+- tapOn:
+    id: "btn:menu"
+- tapOn:
+    id: "menu:home"
+- extendedWaitUntil:
+    visible:
+      id: "btn:continue"
+    timeout: 10000
+- assertVisible:
+    text: ".*World War II.*Britain.*"
+- takeScreenshot: cross-023-07-home
+- tapOn:
+    id: "btn:saved-games"
+- assertVisible:
+    id: "sheet:saves"
+- assertVisible:
+    id: "save-map:.*"
+    text: ".*World War II.*"
+- takeScreenshot: cross-023-08-saves
+- back
+- assertVisible:
+    id: "home-card"

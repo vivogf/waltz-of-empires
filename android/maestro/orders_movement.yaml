@@ -1,0 +1,340 @@
+# Movement order entry in landscape on the start position (F-START board: Spring 1901, England).
+# Home → New game (power:England, level:normal) → Game. Taps by test tag only (no point taps).
+#   VAL-ORD-021 (a) foreign units add nothing; (b) non-targets of lon Move add nothing
+#   VAL-ORD-003 lon Move nth with one target tap, exactly one row
+#   VAL-ORD-004 edi Hold
+#   VAL-ORD-019 lon Move nth → lon Hold → lon Move eng, always one order-row:lon; after Ready the
+#               English fleet is in eng (the replaced order was submitted)
+#   VAL-ORD-031 (alt.) the target list entries are tapped by id, no coordinates
+# The launch extra seed=1 fixes the game seed (debug builds); with seed 1 and level normal the
+# move lon → eng succeeds (checked with corecli for the heuristic normal bot: no bot bounces it).
+# Install the debug APK first (connectedDebugAndroidTest uninstalls it). Text asserts are English:
+# run with the app locale en.
+# A selection moves the camera to frame the unit and its targets (VAL-UI-030), so the next unit
+# may be off screen: each later unit tap first pans it into view (scrollUntilVisible, no
+# coordinates), as a player would.
+# Double-tap guard: a panel tap is ignored only when it lands within touch slop of the previous
+# panel tap that changed the panel, less than 300 ms later. Taps on other items are never
+# ignored, and Maestro's pause between commands is longer anyway.
+appId: com.waltzofempires
+---
+- launchApp:
+    clearState: true
+    stopApp: true
+    arguments:
+      mapFit: true
+      seed: 1
+- tapOn:
+    id: "btn:new-game"
+- tapOn:
+    id: "variant:classical"
+- tapOn:
+    id: "power:England"
+- tapOn:
+    id: "level:normal"
+- tapOn:
+    id: "btn:start"
+- extendedWaitUntil:
+    visible:
+      id: "unit:lon"
+    timeout: 30000
+- assertVisible:
+    id: "phase-label"
+    text: "Spring 1901 Movement"
+- assertVisible:
+    id: "power-label"
+    text: "England"
+- assertVisible:
+    id: "btn:ready"
+
+# VAL-ORD-021 (a): foreign units show no chips, no targets and add no row.
+- tapOn:
+    id: "unit:par"
+- assertNotVisible:
+    id: "order-type:.*"
+- assertNotVisible:
+    id: "target:.*"
+- takeScreenshot: val-ord-021-par
+- tapOn:
+    id: "unit:ber"
+- assertNotVisible:
+    id: "order-type:.*"
+- assertNotVisible:
+    id: "target:.*"
+- tapOn:
+    id: "unit:mos"
+- assertNotVisible:
+    id: "order-type:.*"
+- assertNotVisible:
+    id: "target:.*"
+- runFlow:
+    when:
+      notVisible:
+        id: "sheet:orders"
+    commands:
+      - tapOn:
+          id: "orders-handle"
+- assertNotVisible:
+    id: "order-row:.*"
+
+- runFlow:
+    when:
+      visible:
+        id: "sheet:orders"
+    commands:
+      - tapOn:
+          id: "orders-handle"
+
+# VAL-ORD-021 (b): lon Move, then provinces that are not targets add nothing. This app keeps the
+# Move pick active on a non-target tap; a tap on an own unit (edi) starts that unit's own order.
+- tapOn:
+    id: "unit:lon"
+- assertVisible:
+    id: "order-type:Move"
+- tapOn:
+    id: "order-type:Move"
+- assertVisible:
+    id: "target:nth"
+- tapOn:
+    id: "province:bel"
+- assertVisible:
+    id: "target:nth"
+- takeScreenshot: val-ord-021-after-bel
+- tapOn:
+    id: "province:cly"
+- assertVisible:
+    id: "target:nth"
+- assertVisible:
+    id: "ready-badge"
+    text: "0/3"
+- tapOn:
+    id: "province:edi"
+- assertVisible:
+    id: "order-arc"
+- assertVisible:
+    id: "order-type:Hold"
+- assertNotVisible:
+    id: "target:.*"
+- assertVisible:
+    id: "ready-badge"
+    text: "0/3"
+- runFlow:
+    when:
+      notVisible:
+        id: "sheet:orders"
+    commands:
+      - tapOn:
+          id: "orders-handle"
+- assertNotVisible:
+    id: "order-row:.*"
+- runFlow:
+    when:
+      visible:
+        id: "sheet:orders"
+    commands:
+      - tapOn:
+          id: "orders-handle"
+
+# VAL-ORD-003: one target tap creates the Move row.
+- scrollUntilVisible:
+    element:
+      id: "unit:lon"
+    direction: DOWN
+    timeout: 20000
+- tapOn:
+    id: "unit:lon"
+- tapOn:
+    id: "order-type:Move"
+- tapOn:
+    id: "target:nth"
+- assertVisible:
+    id: "ready-badge"
+    text: "1/3"
+- runFlow:
+    when:
+      notVisible:
+        id: "sheet:orders"
+    commands:
+      - tapOn:
+          id: "orders-handle"
+- assertVisible:
+    id: "order-row:lon"
+- assertVisible:
+    text: ".*Move to North Sea.*"
+    childOf:
+      id: "order-row:lon"
+- assertNotVisible:
+    id: "order-row:(edi|lvp)"
+- takeScreenshot: val-ord-003-lon-move
+- takeScreenshot: val-ord-019-step1-move-nth
+
+# VAL-ORD-004: Hold needs no target.
+- runFlow:
+    when:
+      visible:
+        id: "sheet:orders"
+    commands:
+      - tapOn:
+          id: "orders-handle"
+- scrollUntilVisible:
+    element:
+      id: "unit:edi"
+    direction: UP
+    timeout: 20000
+- tapOn:
+    id: "unit:edi"
+- tapOn:
+    id: "order-type:Hold"
+- runFlow:
+    when:
+      notVisible:
+        id: "sheet:orders"
+    commands:
+      - tapOn:
+          id: "orders-handle"
+- assertVisible:
+    id: "order-row:edi"
+- assertVisible:
+    text: ".*Hold.*"
+    childOf:
+      id: "order-row:edi"
+- runFlow:
+    when:
+      visible:
+        id: "sheet:orders"
+    commands:
+      - tapOn:
+          id: "orders-handle"
+- assertNotVisible:
+    id: "target:.*"
+- takeScreenshot: val-ord-004-edi-hold
+
+# VAL-ORD-019: replacing the order of lon keeps one row.
+- scrollUntilVisible:
+    element:
+      id: "unit:lon"
+    direction: DOWN
+    timeout: 20000
+- tapOn:
+    id: "unit:lon"
+- tapOn:
+    id: "order-type:Hold"
+- runFlow:
+    when:
+      notVisible:
+        id: "sheet:orders"
+    commands:
+      - tapOn:
+          id: "orders-handle"
+- assertVisible:
+    id: "order-row:lon"
+- assertVisible:
+    text: "London: Hold"
+    childOf:
+      id: "order-row:lon"
+- takeScreenshot: val-ord-019-step2-hold
+- runFlow:
+    when:
+      visible:
+        id: "sheet:orders"
+    commands:
+      - tapOn:
+          id: "orders-handle"
+- scrollUntilVisible:
+    element:
+      id: "unit:lon"
+    direction: DOWN
+    timeout: 20000
+- tapOn:
+    id: "unit:lon"
+- tapOn:
+    id: "order-type:Move"
+- tapOn:
+    id: "target:eng"
+- runFlow:
+    when:
+      notVisible:
+        id: "sheet:orders"
+    commands:
+      - tapOn:
+          id: "orders-handle"
+- assertVisible:
+    id: "order-row:lon"
+- assertVisible:
+    text: ".*Move to English Channel.*"
+    childOf:
+      id: "order-row:lon"
+- takeScreenshot: val-ord-019-step3-move-eng
+
+# Delete control removes the row (VAL-ORD-020 UI part) without touching the lon order.
+- runFlow:
+    when:
+      visible:
+        id: "sheet:orders"
+    commands:
+      - tapOn:
+          id: "orders-handle"
+- scrollUntilVisible:
+    element:
+      id: "unit:lvp"
+    direction: UP
+    timeout: 20000
+- tapOn:
+    id: "unit:lvp"
+- tapOn:
+    id: "order-type:Hold"
+- runFlow:
+    when:
+      notVisible:
+        id: "sheet:orders"
+    commands:
+      - tapOn:
+          id: "orders-handle"
+# The sheet shows about two rows; swipe inside it to bring the third into view.
+- swipe:
+    from:
+      id: "sheet:orders"
+    direction: UP
+- assertVisible:
+    id: "order-row:lvp"
+- tapOn:
+    id: "order-delete:lvp"
+- assertNotVisible:
+    id: "order-row:lvp"
+# The list may keep its scroll after the delete: bring the first row back.
+- swipe:
+    from:
+      id: "sheet:orders"
+    direction: DOWN
+- assertVisible:
+    id: "order-row:lon"
+- assertVisible:
+    text: ".*Move to English Channel.*"
+    childOf:
+      id: "order-row:lon"
+- assertVisible:
+    id: "order-row:edi"
+- runFlow:
+    when:
+      visible:
+        id: "sheet:orders"
+    commands:
+      - tapOn:
+          id: "orders-handle"
+- tapOn:
+    id: "btn:ready"
+- tapOn:
+    id: "btn:ready-confirm"
+- runFlow:
+    file: helpers/results_next.yaml
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+      text: "Fall 1901 Movement"
+    timeout: 60000
+# VAL-ORD-019 end to end: the submitted order was the last one, lon Move eng.
+- assertVisible:
+    id: "unit:eng"
+- assertNotVisible:
+    id: "unit:lon"
+- takeScreenshot: orders_movement_fall

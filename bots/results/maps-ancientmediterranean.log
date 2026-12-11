@@ -1,0 +1,7 @@
+2026/11/05 14:13:00 START timestamp=2026-11-05T11:13:00.759479Z commit=5d636f386c970f4c57c32097926719d64e25d18d exp=prodaa level=normal games=120 maxyear=31 seed0=6000000 workers=4 variant=ancientmediterranean
+2026/11/05 14:13:25 prodaa: 25/120 games, 25s elapsed, ETA 1m34s
+2026/11/05 14:13:44 prodaa: 50/120 games, 43s elapsed, ETA 1m1s
+2026/11/05 14:14:04 prodaa: 75/120 games, 1m4s elapsed, ETA 38s
+2026/11/05 14:14:21 prodaa: 100/120 games, 1m21s elapsed, ETA 16s
+2026/11/05 14:14:37 prodaa: 120/120 games, 1m36s elapsed, ETA 0s
+2026/11/05 14:14:37 END exp=prodaa level=normal games=120 elapsed=1m36s

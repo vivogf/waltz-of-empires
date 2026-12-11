@@ -1,0 +1,52 @@
+# VAL-CROSS-004. Caller sets SYSTEM locale ru-RU/de-DE/en-US and restores it in finally.
+# Run with -e LANGUAGE=ru or en (de-DE must use en). No app locale override.
+# Caller reviews map labels and runs MapZoomScreenshotTest in the same system locale.
+appId: com.waltzofempires
+---
+- launchApp:
+    stopApp: true
+    arguments:
+      mapFit: true
+      seed: 1
+- assertVisible:
+    id: "btn:new-game"
+- takeScreenshot: "cross-004-${LANGUAGE}-home"
+- runFlow:
+    file: helpers/start_game.yaml
+    env:
+      POWER: England
+- runFlow:
+    when:
+      true: ${LANGUAGE == "ru"}
+    commands:
+      - assertVisible:
+          id: "phase-label"
+          text: "Весна 1901 Ходы"
+      - assertVisible:
+          id: "power-label"
+          text: "Англия"
+      - assertVisible:
+          id: "btn:ready"
+      - assertVisible: "Готово"
+- runFlow:
+    when:
+      true: ${LANGUAGE != "ru"}
+    commands:
+      - assertVisible:
+          id: "phase-label"
+          text: "Spring 1901 Movement"
+      - assertVisible:
+          id: "power-label"
+          text: "England"
+- tapOn:
+    id: "unit:lon"
+- assertVisible:
+    id: "order-type:Move"
+- takeScreenshot: "cross-004-${LANGUAGE}-game"
+# The first Back closes the order arc, the second leaves the game.
+- back
+- assertNotVisible:
+    id: "order-arc"
+- back
+- assertVisible:
+    id: "btn:new-game"

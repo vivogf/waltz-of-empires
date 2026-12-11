@@ -1,0 +1,21 @@
+# VAL-CROSS-020 part 2: after a background kill, Continue restores the phase reached in part 1.
+# PHASE is the phase label recorded before the kill.
+appId: com.waltzofempires
+---
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "btn:continue"
+    timeout: 30000
+- tapOn:
+    id: "btn:continue"
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+      text: "${PHASE}"
+    timeout: 30000
+- assertVisible:
+    id: "power-label"
+    text: "France"
+- waitForAnimationToEnd
+- takeScreenshot: 16k-03-continued

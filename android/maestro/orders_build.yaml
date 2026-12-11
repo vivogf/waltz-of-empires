@@ -1,0 +1,73 @@
+# Build order entry on the crafted save F-BUILD (Fall 1901 Adjustment, human Russia: SCs stp mos
+# war sev swe rum, units A swe, F rum, A ukr, A lvn; balance +2; stp mos war sev empty).
+# Taps by test tag only (no point taps).
+#   VAL-ORD-013 province:mos → order-type:Build → only choice:Army (no Fleet at the inland mos
+#               and war); choice:Army creates order-row:mos "Build Army"; screenshot of the
+#               unit-type choice (val-ord-013-unit-type)
+# Debug builds only: the launch extra scenario=f-build opens the save from the debug assets
+# (scenarios/f-build.json, the same file as the androidTest asset). Install the debug APK first
+# (connectedDebugAndroidTest uninstalls it). Text asserts are English: run with the app locale en.
+appId: com.waltzofempires
+---
+- launchApp:
+    clearState: true
+    stopApp: true
+    arguments:
+      mapFit: true
+      scenario: f-build
+- extendedWaitUntil:
+    visible:
+      id: "province:mos"
+    timeout: 30000
+- assertVisible:
+    id: "phase-label"
+    text: "Fall 1901 Adjustment"
+- assertVisible:
+    id: "power-label"
+    text: "Russia"
+
+# war (inland): Army only.
+- tapOn:
+    id: "province:war"
+- tapOn:
+    id: "order-type:Build"
+- assertVisible:
+    id: "choice:Army"
+- assertNotVisible:
+    id: "choice:Fleet"
+- tapOn:
+    id: "btn:cancel-order"
+
+# mos (inland): Army only, then the row.
+- tapOn:
+    id: "province:mos"
+- tapOn:
+    id: "order-type:Build"
+- assertVisible:
+    id: "choice:Army"
+- assertNotVisible:
+    id: "choice:Fleet"
+- takeScreenshot: val-ord-013-unit-type
+- tapOn:
+    id: "choice:Army"
+- runFlow:
+    when:
+      notVisible:
+        id: "sheet:orders"
+    commands:
+      - tapOn:
+          id: "orders-handle"
+- assertVisible:
+    id: "order-row:mos"
+- assertVisible:
+    text: ".*Build Army.*"
+    childOf:
+      id: "order-row:mos"
+- takeScreenshot: val-ord-013-row
+- runFlow:
+    when:
+      visible:
+        id: "sheet:orders"
+    commands:
+      - tapOn:
+          id: "orders-handle"

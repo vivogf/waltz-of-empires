@@ -1,0 +1,52 @@
+[
+ {
+  "at": "zoom setup 0",
+  "hudVisible": true,
+  "problem": null
+ },
+ {
+  "at": "zoom end 0",
+  "hudVisible": true,
+  "problem": null
+ },
+ {
+  "at": "zoom setup 1",
+  "hudVisible": true,
+  "problem": null
+ },
+ {
+  "at": "zoom end 1",
+  "hudVisible": true,
+  "problem": null
+ },
+ {
+  "at": "zoom setup 2",
+  "hudVisible": true,
+  "problem": null
+ },
+ {
+  "at": "zoom end 2",
+  "hudVisible": true,
+  "problem": null
+ },
+ {
+  "at": "zoom setup 3",
+  "hudVisible": true,
+  "problem": null
+ },
+ {
+  "at": "zoom end 3",
+  "hudVisible": true,
+  "problem": null
+ },
+ {
+  "at": "zoom setup 4",
+  "hudVisible": true,
+  "problem": null
+ },
+ {
+  "at": "zoom end 4",
+  "hudVisible": true,
+  "problem": null
+ }
+]

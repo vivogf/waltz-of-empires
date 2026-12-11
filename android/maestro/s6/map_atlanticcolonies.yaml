@@ -1,0 +1,121 @@
+# VAL-CROSS-014/015: Home -> New game -> variant:atlanticcolonies -> first power (England) -> level:easy -> game on
+# the atlanticcolonies map in its start phase (Spring 1675 Movement) with the core's start units -> Ready advances.
+# Generated from corecli variants/state; taps by test tag only. Run with the app locale en.
+appId: com.waltzofempires
+---
+- launchApp:
+    stopApp: true
+    arguments:
+      mapFit: true
+- tapOn:
+    id: "btn:new-game"
+- runFlow:
+    file: ../helpers/scroll_to_map.yaml
+    env:
+      MAP: atlanticcolonies
+- tapOn:
+    id: "variant:atlanticcolonies"
+- assertVisible:
+    id: "power:England"
+- assertVisible:
+    id: "power:France"
+- assertVisible:
+    id: "power:Portugal"
+- assertVisible:
+    id: "power:Spain"
+- takeScreenshot: atlanticcolonies-powers
+- tapOn:
+    id: "power:England"
+- tapOn:
+    id: "level:easy"
+- tapOn:
+    id: "btn:start"
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+      text: "Spring 1675 Movement"
+    timeout: 30000
+- assertVisible:
+    id: "unit:ais"
+- assertVisible:
+    id: "unit:ang"
+- assertVisible:
+    id: "unit:bre"
+- assertVisible:
+    id: "unit:bri"
+- assertVisible:
+    id: "unit:cay"
+- assertVisible:
+    id: "unit:cgh"
+- assertVisible:
+    id: "unit:cis"
+- assertVisible:
+    id: "unit:geo"
+- assertVisible:
+    id: "unit:gib"
+- assertVisible:
+    id: "unit:gor"
+- assertVisible:
+    id: "unit:jam"
+- assertVisible:
+    id: "unit:lim"
+- assertVisible:
+    id: "unit:lon"
+- assertVisible:
+    id: "unit:maa"
+- assertVisible:
+    id: "unit:mar"
+- assertVisible:
+    id: "unit:maz"
+- assertVisible:
+    id: "unit:mci"
+- assertVisible:
+    id: "unit:mer"
+- assertVisible:
+    id: "unit:mfo"
+- assertVisible:
+    id: "unit:mon"
+- assertVisible:
+    id: "unit:nen"
+- assertVisible:
+    id: "unit:por"
+- assertVisible:
+    id: "unit:rja"
+- assertVisible:
+    id: "unit:sai"
+- assertVisible:
+    id: "unit:slo"
+- assertVisible:
+    id: "unit:ssa"
+- assertVisible:
+    id: "unit:val"
+- assertVisible:
+    id: "unit:wis"
+- takeScreenshot: atlanticcolonies-game
+- tapOn:
+    id: "btn:ready"
+- runFlow:
+    file: ../helpers/end_turn_anyway.yaml
+- runFlow:
+    when:
+      visible:
+        id: "btn:skip-anim"
+    commands:
+      - tapOn:
+          id: "btn:skip-anim"
+          optional: true
+- runFlow:
+    file: ../helpers/results_next.yaml
+- extendedWaitUntil:
+    notVisible:
+      id: "phase-label"
+      text: "Spring 1675 Movement"
+    timeout: 180000
+- extendedWaitUntil:
+    visible:
+      id: "btn:ready"
+    timeout: 60000
+- takeScreenshot: atlanticcolonies-after-ready
+- back
+- assertVisible:
+    id: "btn:new-game"

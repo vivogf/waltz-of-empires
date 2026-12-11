@@ -1,0 +1,30 @@
+[
+  {
+    "map": "classical-fva",
+    "cmd": "go run ./cmd/run -exp prodaa -variant classical-fva -level normal -games 120 -maxyear 1931 -seed0 6000000 -workers 4 -out results/maps-classical-fva.csv",
+    "exit": 0,
+    "wallTime": "4.976s",
+    "startedUTC": "2026-11-05T11:02:02.819174+00:00"
+  },
+  {
+    "map": "classical-gvi",
+    "cmd": "go run ./cmd/run -exp prodaa -variant classical-gvi -level normal -games 120 -maxyear 1931 -seed0 6000000 -workers 4 -out results/maps-classical-gvi.csv",
+    "exit": 0,
+    "wallTime": "5.058s",
+    "startedUTC": "2026-11-05T11:02:07.795857+00:00"
+  },
+  {
+    "map": "coldwar",
+    "cmd": "go run ./cmd/run -exp prodaa -variant coldwar -level normal -games 120 -maxyear 1990 -seed0 6000000 -workers 4 -out results/maps-coldwar.csv",
+    "exit": 0,
+    "wallTime": "15.113s",
+    "startedUTC": "2026-11-05T11:02:12.854516+00:00"
+  },
+  {
+    "map": "ancientmediterranean",
+    "cmd": "go run ./cmd/run -exp prodaa -variant ancientmediterranean -level normal -games 120 -maxyear 31 -seed0 6000000 -workers 4 -out results/maps-ancientmediterranean.csv",
+    "exit": 1,
+    "wallTime": "10.609s",
+    "startedUTC": "2026-11-05T11:02:27.968412+00:00"
+  }
+]

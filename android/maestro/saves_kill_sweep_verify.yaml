@@ -1,0 +1,23 @@
+# VAL-SAVE-010 verify (one run of the five): run after the caller killed the process at the
+# measured delay and pulled S_after. PHASE is the phaseLabel of the newest save in S_after
+# (saves/index.json): Spring 1901 Movement when the Kill landed before the Advance save, or
+# Fall 1901 Movement when the next phase was already saved; both pass VAL-SAVE-010. The
+# relaunch shows Home; Continue opens the France game at PHASE.
+appId: com.waltzofempires
+---
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "btn:continue"
+    timeout: 30000
+- tapOn:
+    id: "btn:continue"
+- extendedWaitUntil:
+    visible:
+      id: "phase-label"
+      text: "${PHASE}"
+    timeout: 30000
+- assertVisible:
+    id: "power-label"
+    text: "France"
+- takeScreenshot: saves-sweep-after-continue

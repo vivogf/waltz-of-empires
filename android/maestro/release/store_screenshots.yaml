@@ -1,0 +1,79 @@
+# Store screenshots (fastlane phoneScreenshots) of the S8 one-screen UI on the release build,
+# landscape, emulator-5582. The caller clears the app data (pm clear), sets the app locale
+# (cmd locale set-app-locales) and copies store-1..store-6 from the --test-output-dir to
+# fastlane/metadata/android/<locale>/images/phoneScreenshots/1.png..6.png.
+# Shots: 1 game HUD, 2 order arc, 3 Move targets, 4 orders sheet, 5 Home card, 6 New game sheet.
+appId: com.waltzofempires
+---
+- launchApp:
+    stopApp: true
+    arguments:
+      seed: 1
+- extendedWaitUntil:
+    visible:
+      id: "home-card"
+    timeout: 30000
+- tapOn:
+    id: "btn:new-game"
+- tapOn:
+    id: "variant:classical"
+- tapOn:
+    id: "power:England"
+- tapOn:
+    id: "level:normal"
+- tapOn:
+    id: "btn:start"
+- extendedWaitUntil:
+    visible:
+      id: "btn:ready"
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: store-1
+- tapOn:
+    id: "unit:lon"
+- assertVisible:
+    id: "order-arc"
+- waitForAnimationToEnd
+- takeScreenshot: store-2
+- tapOn:
+    id: "order-type:Move"
+- assertVisible:
+    id: "target:nth"
+- takeScreenshot: store-3
+- tapOn:
+    id: "target:nth"
+- tapOn:
+    id: "unit:lvp"
+- tapOn:
+    id: "order-type:Move"
+- tapOn:
+    id: "target:yor"
+- tapOn:
+    id: "orders-handle"
+- assertVisible:
+    id: "sheet:orders"
+- assertVisible:
+    id: "order-row:lon"
+- waitForAnimationToEnd
+- takeScreenshot: store-4
+- tapOn:
+    id: "orders-handle"
+- assertNotVisible:
+    id: "sheet:orders"
+- tapOn:
+    id: "btn:menu"
+- tapOn:
+    id: "menu:home"
+- extendedWaitUntil:
+    visible:
+      id: "btn:continue"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: store-5
+- tapOn:
+    id: "btn:new-game"
+- assertVisible:
+    id: "variant:classical"
+- waitForAnimationToEnd
+- takeScreenshot: store-6
+- back

@@ -1,0 +1,29 @@
+Categories:
+  - Board Game
+  - Strategy Game
+License: GPL-3.0-only
+SourceCode: https://github.com/vivogf/waltz-of-empires
+IssueTracker: https://github.com/vivogf/waltz-of-empires/issues
+
+AutoName: Waltz of Empires
+
+RepoType: git
+Repo: https://github.com/vivogf/waltz-of-empires.git
+
+Builds:
+  - versionName: 0.1.0
+    versionCode: 1
+    commit: v0.1.0
+    subdir: android/androidApp
+    sudo:
+      - apt-get update
+      - apt-get install -y -t trixie-backports golang-1.27-go=1.27.3-1~bpo13+1 golang-go
+    gradle:
+      - yes
+    prebuild: go version | grep -F ' go1.27.3 '
+    ndk: 28.2.13676358
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: 0.1.0
+CurrentVersionCode: 1

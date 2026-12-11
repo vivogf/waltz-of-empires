@@ -1,0 +1,7 @@
+2026/11/05 14:21:25 START timestamp=2026-11-05T11:21:25.249105Z commit=5d636f386c970f4c57c32097926719d64e25d18d exp=prodaa level=normal games=120 maxyear=1990 seed0=6000000 workers=4 variant=coldwar
+2026/11/05 14:21:29 prodaa: 25/120 games, 4s elapsed, ETA 16s
+2026/11/05 14:21:34 prodaa: 50/120 games, 9s elapsed, ETA 13s
+2026/11/05 14:21:38 prodaa: 75/120 games, 13s elapsed, ETA 8s
+2026/11/05 14:21:41 prodaa: 100/120 games, 16s elapsed, ETA 3s
+2026/11/05 14:21:44 prodaa: 120/120 games, 19s elapsed, ETA 0s
+2026/11/05 14:21:44 END exp=prodaa level=normal games=120 elapsed=19s
