@@ -29,6 +29,7 @@ class OwnerFillPathTest {
              "tiles":{},
              "powers":{"England":{"color":"#2040A0"}}}
             """.trimIndent(),
+            placement = null,
         ),
     )
 

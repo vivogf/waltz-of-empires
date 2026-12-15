@@ -6,6 +6,9 @@ vDiplomacy (`core/variants/gen/`) and the vDiplomacy test fixtures (`core/cmd/vd
 are AGPL-3.0-or-later (full text in [`LICENSES/AGPL-3.0-or-later.txt`](LICENSES/AGPL-3.0-or-later.txt));
 GPLv3 section 13 allows their combination with the GPL-3.0-only code, and those parts keep their
 AGPL licence. All other components are compatible with GPL-3.0-only.
+The APK ships the full GPL, AGPL and Go licence texts as `files/licenses/gpl-3.0.txt`,
+`agpl-3.0.txt` and `go-LICENSE.txt` (unmodified copies of `LICENSE`,
+`LICENSES/AGPL-3.0-or-later.txt` and the Go LICENSE) and shows them on Authors & Licenses.
 Every table has a Version, a Licence and a Source column with a full https URL.
 `scripts/check-third-party.sh` checks this file against the real dependencies (Gradle runtime
 classpath, Go modules, mapgen dependencies, fonts, map.json attributions);
@@ -178,6 +181,7 @@ All images in the app are made by this project; none come from godip, vDiplomacy
 | Pure schematic board | 0.1.0 | GPL-3.0-only | https://github.com/vivogf/waltz-of-empires | `files/maps/pure/` | map.json: "Schematic board drawn by mapgen (no map data)" (`mapgen/mapgen/schematic.py`) |
 | Unit tokens, supply-centre markers, colour-blind patterns, order arrows, UI controls | 0.1.0 | GPL-3.0-only | https://github.com/vivogf/waltz-of-empires | drawn in Compose code (`android/shared/src/commonMain/kotlin/`), no image files | no icon library is used |
 | Launcher icon (adaptive: background, foreground, monochrome) | 0.1.0 | GPL-3.0-only | https://github.com/vivogf/waltz-of-empires | vector drawables `ic_launcher*` in `android/androidApp/src/main/res/` (`drawable/`, `mipmap/`, `mipmap-anydpi-v26/`); store PNG `fastlane/metadata/android/*/images/icon.png` exported from the same vectors by `scripts/export_launcher_icon.py` | a compass rose with a ring on a night-blue graticule, drawn for this project; no text, no third-party art |
+| Store feature graphic (banner, 1024 × 500) | 0.1.0 | GPL-3.0-only | https://github.com/vivogf/waltz-of-empires | `fastlane/metadata/android/*/images/featureGraphic.png` (store listing only, not in the APK) | painting made for this project with OpenAI image_gen on 2026-12-15 from a written prompt, no reference images; title "Waltz of Empires" set in EB Garamond SemiBold (OFL-1.1, see Fonts) |
 
 ## Civil War and WWII generated map geography
 

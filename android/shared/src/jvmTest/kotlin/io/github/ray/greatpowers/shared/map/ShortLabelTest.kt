@@ -47,12 +47,12 @@ class ShortLabelTest {
         val p = """{"id":"lon","kind":"coastal","path":"M0 0l1 0l0 1z","label":{"x":1,"y":2,"angle":0}}"""
         val q = """{"id":"nje","kind":"coastal","path":"M0 0l1 0l0 1z","label":{"x":1,"y":2,"angle":0,"short":true}}"""
         val doc = """{"version":1,"variant":"t","width":10,"height":10,"provinces":[$p,$q],"anchors":{"unit":{}},"tiles":{},"powers":{}}"""
-        val map = MapJsonCodec.decode(doc)
+        val map = MapJsonCodec.decode(doc, placement = null)
         assertFalse(map.provinces[0].label.short)
         assertTrue(map.provinces[1].label.short)
     }
 
-    private fun shipped(map: String) = MapJsonCodec.decode(File("src/commonMain/composeResources/files/maps/$map/map.json").readText())
+    private fun shipped(map: String) = ShippedMap.decode(map)
 
     @Test
     fun classicalHasNoShortLabels() {

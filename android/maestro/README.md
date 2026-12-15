@@ -5,6 +5,7 @@ All flows run on `emulator-5582` (16 KB, debug build unless stated otherwise).
 Take the device lock first. Run Maestro with `--device emulator-5582`.
 Do not run flows that clear data on the phone.
 Build and install: see [docs/DEVELOPMENT.md](../../docs/DEVELOPMENT.md).
+Since 2026-12-13 release-like builds offer only the classic maps for a new game; flows that pick another map (`s6/map_*`, `s6/rules_authors`, `s6/wwii_kill_prepare`, `s8/large_map_wwii`) need a debug build, or the benchmark build with the launch extra `allMaps: true`.
 
 | Flow | Check | Device |
 |---|---|---|

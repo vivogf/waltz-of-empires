@@ -9,6 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.MissingResourceException
 
 /** A parsed map with cached province paths and colours, shared by all screens. */
 class MapModel(val json: MapJson, val mapId: String = json.variant) {
@@ -147,14 +148,28 @@ object MapAssets {
 
     fun mapJsonPath(mapId: String) = "files/maps/$mapId/map.json"
 
+    /** The point overrides of a map ([MapPlacementJson]); only some maps have one. */
+    fun placementPath(mapId: String) = "files/maps/$mapId/placement.json"
+
+    /**
+     * The lock is taken and released on [Dispatchers.Default], never on the caller's thread: a caller
+     * whose thread stops running (a screen closed mid-load) must not keep the lock for every later load.
+     */
     suspend fun load(variant: String): MapModel {
         val id = mapIdFor(variant)
-        return mutex.withLock {
-            cache[id] ?: withContext(Dispatchers.Default) {
-                MapModel(MapJsonCodec.decode(Res.readBytes(mapJsonPath(id)).decodeToString()), id)
-            }.also {
-                cache.clear()
-                cache[id] = it
+        return withContext(Dispatchers.Default) {
+            mutex.withLock {
+                cache[id] ?: run {
+                    val placement = try {
+                        Res.readBytes(placementPath(id)).decodeToString()
+                    } catch (_: MissingResourceException) {
+                        null
+                    }
+                    MapModel(MapJsonCodec.decode(Res.readBytes(mapJsonPath(id)).decodeToString(), placement), id)
+                }.also {
+                    cache.clear()
+                    cache[id] = it
+                }
             }
         }
     }

@@ -32,19 +32,30 @@ internal fun mapContentLayers(): List<MapContentLayer> = MapContentLayer.entries
 
 /** The overlay layers above the political fills and borders, in the order [overlayLayers] draws them. */
 internal enum class OverlayLayer {
-    /** Empty supply-centre marks that no unit token or ring touches. */
+    /** Empty supply-centre dots that no unit token or badge touches. */
     MarkersUnder,
-
-    /**
-     * Rings around the tokens that stand on supply centres (K3). Under the province names: the
-     * name layout keeps names clear of the tokens, not of the wider rings.
-     */
-    Rings,
     ProvinceLabels,
+
     Tokens,
 
-    /** Empty supply-centre marks that a unit token or ring touches, drawn above it. */
+    /**
+     * The badges of the supply centres that units stand on, at their tokens' bottom-left corners,
+     * over their own tokens. A token that another unit's badge reaches is drawn again here, with
+     * its own badge, so no badge stays over another unit's token ([restackOrder]). The name
+     * layout keeps names clear of each token with its badge ([PieceReach.OnCentre]).
+     */
+    Badges,
+
+    /** Empty supply-centre dots that a unit token or badge touches, drawn above it. */
     MarkersOver,
+
+    /**
+     * The rings of the turn results around the badges of centres that changed owner
+     * ([drawBadgeRings]): over the other tokens, badges and dots, as the result lines are, so a
+     * ring stays in sight in a crowd, but cut out of its own token's outline, so it never crosses
+     * that token's symbol. The dislodged units stay on top, as tokens.
+     */
+    ChangeRings,
     Dislodged,
 }
 

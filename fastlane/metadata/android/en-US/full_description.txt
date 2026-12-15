@@ -4,7 +4,6 @@ Every turn all players write their orders at the same time: move, hold, support,
 
 Features:
 * Classic map of Europe in 1901, plus two duel modes (France vs Austria, Germany vs Italy).
-* Nine more maps: Cold War, Ancient Mediterranean, Fall of the American Empire: Civil War, World War II, South America, North Sea Wars, 843: Treaty of Verdun, Hundred and Atlantic Colonies. The rules of each map are in the game.
 * Bots on three levels: easy, normal and hard.
 * A hand-made map: terrain up close, a paper map from afar, smooth zoom up to 4x.
 * The map fills the whole screen; menus and orders are glass cards over it.
@@ -18,6 +17,7 @@ Features:
 No ads, no in-app purchases, no tracking. The app does not request network access.
 
 Free software under the GPL-3.0-only licence. Source code: https://github.com/vivogf/waltz-of-empires
+Questions and feedback: waltz_of_empires@proton.me
 The rules engine is godip (GPL-3.0). Some maps are converted from vDiplomacy (AGPL-3.0); their authors are listed on the Authors & Licenses screen.
 
 Waltz of Empires is inspired by the classic board game Diplomacy®. It is not affiliated with, endorsed or sponsored by Hasbro, Inc. or Avalon Hill. Diplomacy is a trademark of Hasbro, Inc.

@@ -88,8 +88,18 @@ fun newGameConfig(
     variant: String = "classical",
 ) = NewGameConfig(variant = variant, seed = seed, human = power, botLevel = level)
 
-/** What the map list of the New game sheet offers: the core's `inPicker` variants, in the core's menu order. */
-fun pickerVariants(variants: List<VariantDto>): List<VariantDto> = variants.filter { it.inPicker }
+/**
+ * The only maps a release build offers for a new game, until the others are fixed (2026-12-13).
+ * Saves on any map still open, list and continue. To offer every map again, delete this list.
+ */
+val RELEASE_MAPS = listOf("classical", "classical-fva", "classical-gvi")
+
+/**
+ * What the map list of the New game sheet offers: the core's `inPicker` variants, in the core's
+ * menu order. [allMaps] false (release builds) keeps only [RELEASE_MAPS].
+ */
+fun pickerVariants(variants: List<VariantDto>, allMaps: Boolean = true): List<VariantDto> =
+    variants.filter { it.inPicker && (allMaps || it.id in RELEASE_MAPS) }
 
 /** The map list of the New game sheet: [Loaded] or [Failed]; null in the sheet while loading. */
 sealed interface VariantsLoad {
@@ -105,7 +115,7 @@ sealed interface VariantsLoad {
  * bot level as a segmented control (`level:<level>`, normal preselected), a summary and Start
  * (`btn:start`). The back arrow (`btn:back`) calls [onBack], which goes back one step. [seed]
  * fixes the seed (debug test flows), else each game gets a new one. [includeRandom] offers the
- * random bot level only in the debug app.
+ * random bot level only in the debug app. [allMaps] false (release builds) offers only [RELEASE_MAPS].
  */
 @Composable
 fun NewGameScreen(
@@ -118,8 +128,9 @@ fun NewGameScreen(
     onBack: (() -> Unit)? = null,
     onRules: ((String) -> Unit)? = null,
     includeRandom: Boolean = false,
+    allMaps: Boolean = true,
 ) {
-    val list = (variants as? VariantsLoad.Loaded)?.variants?.let(::pickerVariants)
+    val list = (variants as? VariantsLoad.Loaded)?.variants?.let { pickerVariants(it, allMaps) }
     val chosen = list?.firstOrNull { it.id == draft.variant }
     // A pick the list does not offer (yet) shows the map list.
     val step = if (chosen == null) NewGameStep.Map else draft.step
@@ -196,6 +207,7 @@ fun NewGameScreen(
     onBack: (() -> Unit)? = null,
     onRules: ((String) -> Unit)? = null,
     includeRandom: Boolean = false,
+    allMaps: Boolean = true,
 ) {
     var draft by remember(picked) { mutableStateOf(NewGameDraft(variant = picked)) }
     NewGameScreen(
@@ -211,6 +223,7 @@ fun NewGameScreen(
         onBack = { draft.back()?.let { draft = it; if (it.variant == null) onPick(null) } ?: onBack?.invoke() },
         onRules = onRules,
         includeRandom = includeRandom,
+        allMaps = allMaps,
     )
 }
 

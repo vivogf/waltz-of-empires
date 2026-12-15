@@ -51,7 +51,9 @@ import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -81,6 +83,13 @@ import io.github.ray.greatpowers.shared.resources.results_hold
 import io.github.ray.greatpowers.shared.resources.results_legend
 import io.github.ray.greatpowers.shared.resources.results_legend_button
 import io.github.ray.greatpowers.shared.resources.results_back
+import io.github.ray.greatpowers.shared.resources.results_before
+import io.github.ray.greatpowers.shared.resources.results_before_note
+import io.github.ray.greatpowers.shared.resources.results_dislodged_by
+import io.github.ray.greatpowers.shared.resources.results_order_count
+import io.github.ray.greatpowers.shared.resources.results_order_hint
+import io.github.ray.greatpowers.shared.resources.results_order_next
+import io.github.ray.greatpowers.shared.resources.results_order_prev
 import io.github.ray.greatpowers.shared.resources.results_diverged
 import io.github.ray.greatpowers.shared.resources.results_forward
 import io.github.ray.greatpowers.shared.resources.results_next
@@ -118,7 +127,10 @@ import org.jetbrains.compose.resources.stringResource
  * the legend card (`results-legend`); «Ничего не изменилось.» (`results-nothing`) when the
  * phase has no orders and no centre changes, on a turn the core could not rebuild
  * (`results-diverged`) a note saying so with the recorded orders, a note (`results-filtered`) when the filter keeps
- * none of them. The node `results-shown` reads the drawn orders as text.
+ * none of them. Otherwise the order card (`results-order`, android.md §3): ‹ › ([onOrderStep])
+ * step through the drawn orders, the picked one reads with full names, its result and what the
+ * core's report explains about it; «До хода» ([onBefore], `btn:results-before`) shows the board
+ * before the part. The node `results-shown` reads the drawn orders as text.
  */
 @Composable
 fun ResultsStrip(
@@ -130,6 +142,8 @@ fun ResultsStrip(
     onStep: (Int) -> Unit,
     onNext: () -> Unit,
     onTurnStep: (Int) -> Unit = {},
+    onOrderStep: (Int) -> Unit = {},
+    onBefore: (() -> Unit)? = null,
 ) {
     var legend by remember { mutableStateOf(false) }
     val title = stringResource(Res.string.results_title)
@@ -143,6 +157,8 @@ fun ResultsStrip(
             .padding(start = pad.left + HudGrid.GAP, end = pad.right + HudGrid.GAP, bottom = HudGrid.GAP).widthIn(max = 360.dp).heightIn(max = CARD_MAX)
         when {
             legend -> Note(stringResource(Res.string.results_legend), "results-legend", card)
+            // A picked order is named under every filter, on a diverged turn too.
+            view.selection != null -> OrderCard(view, onOrderStep, onBefore, card)
             view.diverged -> {
                 val type = view.report.phase.type
                 val lines = view.marks.map { stringResource(Res.string.result_line, orderText(it.order, type), resultWord(it.result)) }
@@ -156,6 +172,7 @@ fun ResultsStrip(
                 val text = if (f is ResultsFilter.Power) stringResource(Res.string.results_none_power, powerName(f.nation)) else stringResource(Res.string.results_none_mine)
                 Note(text, "results-filtered", card)
             }
+            else -> OrderCard(view, onOrderStep, onBefore, card)
         }
         Glass(
             Modifier.hudRect(RESULTS_PANEL_TAG).coversMap().semantics { paneTitle = title }.testTag(RESULTS_PANEL_TAG),
@@ -430,6 +447,57 @@ private fun ConflictCard(view: ResultsView, onStep: (Int) -> Unit, modifier: Mod
             }
         }
     }
+}
+
+/**
+ * The picked order (android.md §3) between ‹ and ›: "Tyrolia: Move to Venice — bounced" in full
+ * names, under it its place among the drawn orders and the report's notes ([ResultsView.notes]);
+ * with no pick, how many orders there are and how to pick one; under «До хода» a note that the
+ * map shows the positions before the turn. The text is a polite live region, so a screen reader
+ * says each new pick. «До хода» (with [onBefore]) is a chip at the end.
+ */
+@Composable
+private fun OrderCard(view: ResultsView, onStep: (Int) -> Unit, onBefore: (() -> Unit)?, modifier: Modifier) {
+    val type = view.report.phase.type
+    val i = view.selected
+    val m = view.selectedMark
+    val title = if (m != null) stringResource(Res.string.result_line, orderText(m.order, type), resultWord(m.result)) else stringResource(Res.string.results_order_hint, view.marks.size)
+    val notes = if (i != null && m != null) view.notes(i).mapNotNull { noteText(it) } else emptyList()
+    val detail = when {
+        view.before -> stringResource(Res.string.results_before_note)
+        i != null && m != null -> (listOf(stringResource(Res.string.results_order_count, i + 1, view.marks.size)) + notes).joinToString(" · ")
+        else -> null
+    }
+    Glass(modifier.coversMap().testTag("results-order"), shape = HudGrid.shape, high = true) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            StepButton("‹", stringResource(Res.string.results_order_prev), "btn:order-prev") { onStep(-1) }
+            val scroll = rememberScrollState()
+            Column(
+                Modifier.weight(1f, fill = false).bottomScrollCue(scroll).verticalScroll(scroll).padding(vertical = HudGrid.GAP / 2)
+                    .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }.testTag("order-text"),
+            ) {
+                Text(title, style = HudText.bodyBold, color = if (m != null) Palette.Gold else Palette.Text, modifier = Modifier.testTag("order-title"))
+                if (detail != null) Text(detail, style = HudText.small, color = Palette.Text2, modifier = Modifier.testTag("order-detail"))
+            }
+            StepButton("›", stringResource(Res.string.results_order_next), "btn:order-next") { onStep(1) }
+            if (onBefore != null) {
+                StripChip(stringResource(Res.string.results_before), view.before, "btn:results-before", BEFORE_CHIP_MAX) { onBefore() }
+                Box(Modifier.size(width = HudGrid.GAP / 2, height = 1.dp))
+            }
+        }
+    }
+}
+
+/** The widest «До хода» gets in the order card before its label takes a second line. */
+private val BEFORE_CHIP_MAX = 112.dp
+
+/** One of [ResultsView.notes] in words; null when there is nothing to add. */
+@Composable
+private fun noteText(n: ResultNote): String? = when (n) {
+    is ResultNote.Score -> "${nodeName(n.province)} ${n.score.joinToString(" : ")}"
+    is ResultNote.Numbers -> numbersText(n.numbers)
+    is ResultNote.DislodgedBy -> stringResource(Res.string.results_dislodged_by, nodeName(n.by))
+    ResultNote.Uncertain -> stringResource(Res.string.results_uncertain)
 }
 
 /**

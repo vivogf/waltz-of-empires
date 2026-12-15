@@ -30,6 +30,13 @@ var SemanticsPropertyReceiver.mapOrders by MapOrdersKey
 val MapResultsKey = SemanticsPropertyKey<List<List<String>>>("MapResults")
 var SemanticsPropertyReceiver.mapResults by MapResultsKey
 
+/**
+ * The order picked in the turn results ([ResultFocus]): its place in [MapResultsKey]'s list first,
+ * then the orders drawn with it; absent when none is picked.
+ */
+val MapResultFocusKey = SemanticsPropertyKey<List<Int>>("MapResultFocus")
+var SemanticsPropertyReceiver.mapResultFocus by MapResultFocusKey
+
 /** The turn-animation picture, or null when the map shows the settled state. */
 val AnimSampleKey = SemanticsPropertyKey<io.github.ray.greatpowers.shared.anim.AnimSample?>("AnimSample")
 var SemanticsPropertyReceiver.animSample by AnimSampleKey

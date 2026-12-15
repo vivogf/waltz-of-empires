@@ -35,7 +35,7 @@ class OwnerFeelTest {
     fun openGame() {
         val map = args.getString("map") ?: "classical"
         val power = mapOf("classical" to "England", "civilwar" to "Union", "wwii" to "Britain").getValue(map)
-        coldHome()
+        coldHome(allMaps = map != "classical")
         click("btn:new-game")
         pickMap(map)
         reveal("power:$power").click()
@@ -154,10 +154,12 @@ class OwnerFeelTest {
         SystemClock.sleep(800)
     }
 
-    private fun coldHome() {
+    /** [allMaps]: civilwar and wwii are hidden from the New game sheet without the launch extra. */
+    private fun coldHome(allMaps: Boolean = false) {
         sh("am force-stop $PKG")
         SystemClock.sleep(500)
-        val start = sh("am start -W -n $PKG/${BenchmarkUi.NAMESPACE}.MainActivity")
+        val extra = if (allMaps) " ${BenchmarkUi.ALL_MAPS_AM_ARG}" else ""
+        val start = sh("am start -W -n $PKG/${BenchmarkUi.NAMESPACE}.MainActivity$extra")
         line("cold start: ${start.lines().firstOrNull { it.startsWith("TotalTime") } ?: "?"}")
         awaitHome()
         SystemClock.sleep(3_000)

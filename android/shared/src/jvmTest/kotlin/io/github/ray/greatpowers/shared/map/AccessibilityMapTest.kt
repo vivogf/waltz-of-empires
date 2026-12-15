@@ -41,7 +41,7 @@ class AccessibilityMapTest {
         val dirs = File("src/commonMain/composeResources/files/maps").listFiles()!!.filter { File(it, "map.json").isFile }.sortedBy { it.name }
         assertEquals(11, dirs.size)
         for (d in dirs) {
-            val json = MapJsonCodec.decode(File(d, "map.json").readText())
+            val json = ShippedMap.decode(d.name)
             val pats = json.powers.values.map { it.pattern }
             assertTrue(pats.all { it in TERRITORY_PATTERNS }, "${d.name}: unknown pattern in $pats")
             assertEquals(pats.size, pats.toSet().size, "${d.name}: patterns repeat: $pats")

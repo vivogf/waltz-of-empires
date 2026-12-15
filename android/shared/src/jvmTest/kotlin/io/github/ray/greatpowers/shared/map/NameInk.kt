@@ -16,7 +16,7 @@ import kotlin.math.sin
 internal object NameInk {
     val maps: List<String> = File("src/commonMain/composeResources/files/maps").listFiles()!!.filter { File(it, "map.json").exists() }.map { it.name }.sorted()
 
-    fun model(mapId: String) = MapModel(MapJsonCodec.decode(File("src/commonMain/composeResources/files/maps/$mapId/map.json").readText()), mapId)
+    fun model(mapId: String) = ShippedMap.modelOf(mapId)
 
     private val font by lazy { Font(FontMgr.default.makeFromData(Data.makeFromBytes(File("src/commonMain/composeResources/font/ebgaramond_regular.ttf").readBytes()))!!, 100f) }
 

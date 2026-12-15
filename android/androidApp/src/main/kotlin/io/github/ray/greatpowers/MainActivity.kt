@@ -52,6 +52,11 @@ open class MainActivity : ComponentActivity() {
         // The bots-only screen is a debug tool: release and benchmark builds are not debuggable.
         val debuggable = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         val debugBots = if (debuggable) app.debugBots else null
+        // Release-like builds (release, its debug-signed copy, benchmark) offer only the classic
+        // maps for a new game (RELEASE_MAPS); debug builds offer every map. Saves on any map still open.
+        // The benchmark build alone honours a launch extra "allMaps" (true) for the timing runs.
+        @Suppress("DEPRECATION")
+        val allMaps = allMapsFor(debuggable, BuildConfig.BUILD_TYPE, intent?.extras?.get("allMaps")?.toString())
         // A launch extra "seed" (e.g. Maestro `launchApp: arguments: {seed: 1}`) fixes the seed of
         // games started from the New game screen, so test flows are repeatable. Every build type
         // reads it: the OPPO frame gate replays a fixed position on the release-signed APK
@@ -94,7 +99,7 @@ open class MainActivity : ComponentActivity() {
         setContent {
             // Maestro and UiAutomator see Compose test tags as resource ids only with this flag.
             Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
-                GreatPowersApp(home, navigator, debugBots, app.game, fixedSeed = fixedSeed, settings = app.settings, tutorial = app.tutorial, mapOpensAtFit = mapFit, selectionCamera = selectionCamera)
+                GreatPowersApp(home, navigator, debugBots, app.game, fixedSeed = fixedSeed, settings = app.settings, tutorial = app.tutorial, mapOpensAtFit = mapFit, selectionCamera = selectionCamera, allMaps = allMaps)
             }
         }
         // The app pads its own panels by the insets (overlaySafe), so the framework's content root

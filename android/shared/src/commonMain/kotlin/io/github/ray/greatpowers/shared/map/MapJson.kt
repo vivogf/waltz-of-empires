@@ -63,10 +63,47 @@ data class MapPowerJson(val color: String, val pattern: String = "", val home: L
 @Serializable
 data class MapPowersJson(val powers: Map<String, MapPowerJson>)
 
+/**
+ * `placement.json` next to a map's `map.json`: the app's corrections to the mapgen output without a
+ * new mapgen run (mapgen and the tiles stay frozen). [sc]: supply-centre dot places by province,
+ * `[x, y]`. [names]: province names that replace the source's, by province (a typo fix).
+ */
+@Serializable
+data class MapPlacementJson(
+    val version: Int,
+    val sc: Map<String, List<Float>> = emptyMap(),
+    val names: Map<String, String> = emptyMap(),
+)
+
 object MapJsonCodec {
     private val json = Json { ignoreUnknownKeys = true }
 
-    fun decode(text: String): MapJson = json.decodeFromString(MapJson.serializer(), text)
+    /**
+     * The one decode step of a map: [map] (`map.json`) with [placement] (its `placement.json`, null
+     * when the map has none) applied. Every reader of a map (the app's [MapAssets.load], the tests)
+     * goes through here, so all see the same points and names. A placement of another version than
+     * 1, a point for a centre that `map.json` does not have or not `[x, y]`, or a name for a province
+     * that `map.json` does not have or a blank one, fails.
+     */
+    fun decode(map: String, placement: String?): MapJson {
+        val base = json.decodeFromString(MapJson.serializer(), map)
+        if (placement == null) return base
+        val p = json.decodeFromString(MapPlacementJson.serializer(), placement)
+        require(p.version == 1) { "placement.json of ${base.variant}: version ${p.version}, this app reads 1" }
+        for ((id, v) in p.sc) {
+            require(id in base.anchors.sc) { "placement.json of ${base.variant}: no supply centre $id in map.json" }
+            require(v.size == 2) { "placement.json of ${base.variant}: sc $id is not [x, y]: $v" }
+        }
+        val ids = base.provinces.mapTo(HashSet()) { it.id }
+        for ((id, name) in p.names) {
+            require(id in ids) { "placement.json of ${base.variant}: no province $id in map.json" }
+            require(name.isNotBlank()) { "placement.json of ${base.variant}: blank name for $id" }
+        }
+        return base.copy(
+            provinces = base.provinces.map { pr -> p.names[pr.id]?.let { pr.copy(name = it) } ?: pr },
+            anchors = base.anchors.copy(sc = base.anchors.sc + p.sc),
+        )
+    }
 
     fun decodePowers(text: String): MapPowersJson = json.decodeFromString(MapPowersJson.serializer(), text)
 }

@@ -30,7 +30,19 @@ internal class MapNames(
     val rasterZooms: FloatArray,
     /** Layouts measured to fit the budget; only the last one is baked into pixels. */
     val attempts: Int = 1,
+    /** Per name, the index in each set of [levels] of the sprite of its spare form ([LabelPlacement.spare]), or -1. */
+    val spareSprites: IntArray = IntArray(0),
 ) {
+    /** The size in map pixels the sprite of name [i] in [form] is baked at ([spriteOf]). */
+    fun bakedSize(i: Int, form: Int): Float = if (form == placements[i].form) placements[i].size else placements[i].floor
+
+    /** The sprite index of name [i] drawn in [form]: its own, its spare form's, or -1 (not baked). */
+    fun spriteOf(i: Int, form: Int): Int = when (form) {
+        placements[i].form -> i
+        placements[i].spare -> spareSprites.getOrElse(i) { -1 }
+        else -> -1
+    }
+
     val bytes: Long get() = levels.sumOf { it.bytes }
 
     fun release() {
@@ -62,6 +74,7 @@ internal class MapNamesPlan(
     val levels: List<List<SpriteSource?>>,
     val rasterZooms: FloatArray,
     val attempts: Int,
+    val spareSprites: IntArray = IntArray(0),
 ) {
     val bytes: Long get() = levels.sumOf { SpriteBaker.bytes(it) }
 }
@@ -69,8 +82,17 @@ internal class MapNamesPlan(
 /** The zoom the sprite set of [NAME_ZOOMS] index [level] is baked at, with the highest set at share [q] of its zoom. */
 internal fun rasterZoom(level: Int, q: Float): Float = min(NAME_ZOOMS[level], NAME_ZOOMS.last() * q)
 
-/** Province names laid out in map space: the part of [planMapNames] that [NameLayoutCache] keeps. */
-internal class NameLayout(val texts: List<String>, val placements: List<LabelPlacement>, val widths: FloatArray, val seas: BooleanArray)
+/**
+ * Province names laid out in map space: the part of [planMapNames] that [NameLayoutCache] keeps.
+ * [spares] holds per name the text of its spare form ([LabelPlacement.spare]), or null.
+ */
+internal class NameLayout(
+    val texts: List<String>,
+    val placements: List<LabelPlacement>,
+    val widths: FloatArray,
+    val seas: BooleanArray,
+    val spares: List<String?> = List(texts.size) { null },
+)
 
 /**
  * The last few province-name layouts by map, texts (the language), fit in dp (the screen size)
@@ -109,7 +131,7 @@ internal fun layoutProvinceNames(model: MapModel, labels: MapLabelTexts, fonts: 
                 part.map { p -> forms[byId.getValue(p.id)].map { m.widthEm(it, provinceNameStyle(fonts, p.kind == "sea")) } }
             }
             provinceLabelRequests(model, { forms[byId.getValue(it.id)][0] }, { _, _ -> 0f })
-                .mapIndexed { i, r -> LabelRequest(r.id, r.anchor, r.rings, widths[i][0], r.sea, r.ownUnits, r.lineEm, r.centre, r.ring, widths[i].drop(1).toFloatArray()) }
+                .mapIndexed { i, r -> LabelRequest(r.id, r.anchor, r.rings, widths[i][0], r.sea, r.ownUnits, r.lineEm, r.centre, r.ring, widths[i].drop(1).toFloatArray(), r.dot) }
         }
         val placements = traced("MapNames.place") {
             ProvinceLabelLayout.place(requests, provinceLabelObstacles(model), model.width.toFloat(), model.height.toFloat(), fitDp, fontScale)
@@ -117,6 +139,7 @@ internal fun layoutProvinceNames(model: MapModel, labels: MapLabelTexts, fonts: 
         NameLayout(
             placements.map { forms[byId.getValue(it.id)][it.form] }, placements,
             FloatArray(placements.size) { requests[it].widthOf(placements[it].form) * placements[it].size }, BooleanArray(placements.size) { requests[it].sea },
+            placements.map { p -> if (p.spare >= 0) forms[byId.getValue(p.id)][p.spare] else null },
         )
     }
 }
@@ -141,15 +164,20 @@ internal fun planMapNames(
     val layout = layoutProvinceNames(model, labels, fonts, measurer, fit / density.density, density.fontScale)
     val placements = layout.placements
     val widths = layout.widths
+    // A sprite per name in its form, then one per spare form, baked at the name's layout size.
+    val spareOf = placements.indices.filter { layout.spares[it] != null }
+    val spareSprites = IntArray(placements.size) { -1 }
+    spareOf.forEachIndexed { k, i -> spareSprites[i] = placements.size + k }
+    // A spare form is drawn at the smallest size only ([LabelPlacement.spare]): it is baked at that size.
+    val baked = placements.indices.map { Triple(it, layout.texts[it], placements[it].size) } + spareOf.map { Triple(it, layout.spares[it]!!, placements[it].floor) }
     fun sources(q: Float): List<List<SpriteSource?>> = NAME_ZOOMS.indices.map { level ->
-        inParts(placements.indices.toList()) { part ->
+        inParts(baked) { part ->
             val m = measurer()
-            part.map { i ->
-                val p = placements[i]
+            part.map { (i, text, size) ->
                 val sea = layout.seas[i]
-                val exact = p.size * fit * rasterZoom(level, q)
+                val exact = size * fit * rasterZoom(level, q)
                 val px = quantizedPx(exact)
-                m.spriteSource(layout.texts[i], provinceNameStyle(fonts, sea), px, HALO_EM * px, if (sea) MapSeaInk else MapInk, exact / px)
+                m.spriteSource(text, provinceNameStyle(fonts, sea), px, HALO_EM * px, if (sea) MapSeaInk else MapInk, exact / px)
             }
         }
     }
@@ -163,7 +191,7 @@ internal fun planMapNames(
         val bytes = planned.sumOf { SpriteBaker.bytes(it) }
         if (bytes <= room || q <= MIN_RASTER_SCALE) {
             // Only a set of thousands of names reaches the floor; the budget test covers every shipped map.
-            return MapNamesPlan(placements, widths, planned, FloatArray(NAME_ZOOMS.size) { rasterZoom(it, q) }, attempts)
+            return MapNamesPlan(placements, widths, planned, FloatArray(NAME_ZOOMS.size) { rasterZoom(it, q) }, attempts, spareSprites)
         }
         q = (q * sqrt(room.toFloat() / bytes) * 0.98f).coerceAtLeast(MIN_RASTER_SCALE)
     }
@@ -173,7 +201,7 @@ internal fun planMapNames(
 internal fun bakeMapNames(plan: MapNamesPlan): MapNames = MapNames(
     plan.placements, plan.widths,
     traced("MapNames.draw") { SpriteBaker.bakeSets(plan.levels) { traced("MapNames.upload") { ImageUpload.upload(it) } } },
-    plan.rasterZooms, plan.attempts,
+    plan.rasterZooms, plan.attempts, plan.spareSprites,
 )
 
 /** The province names in the whole budget, as the map view builds them. */

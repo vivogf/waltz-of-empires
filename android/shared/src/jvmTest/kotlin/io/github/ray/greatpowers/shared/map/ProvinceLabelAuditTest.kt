@@ -26,14 +26,12 @@ import kotlin.test.assertTrue
  * - Size: at least 9 dp × font scale on screen at 3×.
  * - Ink: at least 85 % of the ink box inside the own province, except the names with no free place.
  * - No free place: smallest size at the visual centre; every province has a name in the layout.
- *   Never hidden: on a board at rest with no clear spot near it stays under the piece (ProvinceNameClearanceTest).
- * - Overlaps: no two names' ink boxes meet from 2.2× to 4×, with no units and with a unit in every
- *   province, except where a name with no free place is one of them. Names stay clear of other
- *   provinces' tokens and rings, those with no free place too (rule 9: on the board at rest they
- *   step aside from a piece over them, [ProvinceLabelLayout.atRest]).
- *   A name with no clear spot near on that board stays under the piece and is reported.
- *   Names that touch a supply-centre marker are reported: a name may do that only where its
- *   province has no clear place.
+ *   On a board at rest a name with no place clear of the pieces hides (android spec §2).
+ * - Overlaps: no two names' ink boxes meet from 3.4× to 4×, with no units and with a unit in every
+ *   province, except where a name with no free place is one of them. On the board at rest
+ *   ([ProvinceLabelLayout.atRest]) no shown name touches a token, its own included (rule 9); a
+ *   name with no place clear of the pieces hides and is reported. Names that touch a
+ *   supply-centre dot are reported.
  *
  * Writes build/reports/province-labels-audit.txt.
  */
@@ -61,17 +59,18 @@ class ProvinceLabelAuditTest {
                 "other names touching a supply centre\n",
         )
         val failures = mutableListOf<String>()
-        val zooms = (44..80).map { it * 0.05f }
+        // Where names show: from FADE_FROM (3.4×) to 4×. Was 2.2× on: names no longer show there (queue 8).
+        val zooms = (68..80).map { it * 0.05f }
         for (mapId in maps) {
-            val model = MapModel(MapJsonCodec.decode(File("src/commonMain/composeResources/files/maps/$mapId/map.json").readText()), mapId)
+            val model = ShippedMap.modelOf(mapId)
             val fitDp = minOf(806f / model.width, 360f / model.height)
             val rings = model.json.provinces.associate { it.id to model.geometry.provinceRings[it.id].orEmpty() }
             // The deepest point of each province on a grid, for the visual-centre check.
             val deepest = rings.mapValues { (_, r) -> gridDepth(r) }
-            val units = model.json.anchors.unit.entries.groupBy({ it.key.substringBefore('/') }, { Offset(it.value[0], it.value[1]) })
-            // Unit states: none, one on each province's main anchor, one on each province's last anchor (a coast),
-            // one on a middle coast of each province with three or more unit nodes (the main anchor elsewhere).
-            val main = units.mapValues { (id, l) -> model.json.anchors.unit[id]?.let { Offset(it[0], it[1]) } ?: l.first() }
+            val units = model.json.anchors.unit.keys.groupBy { it.substringBefore('/') }
+            // Unit states (province to node): none, one on each province's main anchor, one on each province's last
+            // node (a coast), one on a middle coast of each province with three or more unit nodes (the main anchor elsewhere).
+            val main = units.mapValues { (id, l) -> if (id in model.json.anchors.unit) id else l.first() }
             val middle = units.mapValues { (id, l) -> l.firstOrNull { it != main.getValue(id) && it != l.last() } ?: main.getValue(id) }
             val states = listOf(emptyMap(), main, units.mapValues { it.value.last() }, middle)
             val scs = model.json.anchors.sc.map { (n, v) -> n to Offset(v[0], v[1]) }
@@ -146,27 +145,27 @@ class ProvinceLabelAuditTest {
                         if (share < INK_INSIDE) failures += "$row ${p.id}: ${"%.1f".format(share * 100)} % of the ink inside"
                     }
                 }
-                // Overlaps at draw time, as drawn on the board at rest: below the own token when the layout says
-                // that token covers it, a name with no free place aside from the pieces over it.
+                // Overlaps at draw time, as drawn on the board at rest: each name in the form and at the size atRest gives.
+                fun restInk(p: LabelPlacement): ProvinceLabelLayout.Box {
+                    val t = if (p.form == 0) texts.getValue(p.id) else shorter.getValue(p.id)[p.form - 1]
+                    val r = reqs.single { it.id == p.id }.withForm(p.form)
+                    return NameInk.box(NameInk.inkEm(t, r.sea, r.widthEm), p.size, p.center, p.angleDeg)
+                }
                 val issues = sortedSetOf<String>()
-                for (unitAt in states) {
-                    val board = unitAt.map { (n, at) -> LabelObstacle(at, n, if (n in model.json.anchors.sc) ObstacleKind.Ring else ObstacleKind.Token) }
-                    val restBoard = ProvinceLabelLayout.restBoard(placed, board, unitAt, model.width.toFloat(), model.height.toFloat(), fitDp)
-                    val rest = restBoard.names
+                for (state in states) {
+                    val unitAt = state.mapValues { model.unitAnchor(it.value)!! }
+                    val board = boardPieces(model, state.values.toList(), emptyList())
+                    val rest = ProvinceLabelLayout.atRest(placed, board, model.width.toFloat(), model.height.toFloat(), fitDp)
+                    val shown = rest.filter { it.place != NamePlace.Covered }.map { Ink(it.id, restInk(it)) }
+                    rest.filter { it.place == NamePlace.Covered }.forEach { issues += "covered ${it.id}" }
                     for (z in zooms) {
-                    val mark = PieceSizes.MARK_DP * z.pow(PieceSizes.GROWTH) / (fitDp * z)
-                    fun piece(n: String, at: Offset) = ProvinceLabelLayout.Box(at, ProvinceLabelLayout.pieceMap(z, fitDp, n in model.json.anchors.sc) / 2f, ProvinceLabelLayout.pieceMap(z, fitDp, n in model.json.anchors.sc) / 2f, 0f)
-                    val shown = rest.map { p ->
-                        val shifted = ProvinceLabelLayout.shownAt(p, unitAt[p.id], z, fitDp)
-                        if (shifted == null) unitAt[p.id]?.let { u -> if (inkBox(p.id, p.size, p.center, p.angleDeg).overlaps(piece(p.id, u))) issues += "own-token ${p.id}" }
-                        Ink(p.id, if (shifted != null) inkBox(p.id, p.size, shifted, 0f) else inkBox(p.id, p.size, p.center, p.angleDeg))
-                    }
-                    for (i in shown.indices) for (j in i + 1 until shown.size) if (shown[i].box.overlaps(shown[j].box)) issues += "name ${shown[i].id}~${shown[j].id}"
-                    for (s in shown) {
-                        for ((n, at) in scs) if (s.box.touchesDisc(at, mark)) issues += "sc ${s.id}~$n"
-                        // A name with no clear spot near stays under the piece (rule 10: never hidden).
-                        for ((n, at) in unitAt) if (n != s.id && s.box.overlaps(piece(n, at))) issues += (if (s.id in restBoard.underPiece) "under " else "token ") + "${s.id}~$n"
-                    }
+                        val mark = PieceSizes.MARK_DP * z.pow(PieceSizes.GROWTH) / (fitDp * z)
+                        val tok = ProvinceLabelLayout.tokenMap(z, fitDp)
+                        for (i in shown.indices) for (j in i + 1 until shown.size) if (shown[i].box.overlaps(shown[j].box)) issues += "name ${shown[i].id}~${shown[j].id}"
+                        for (s in shown) {
+                            for ((n, at) in scs) if (n !in unitAt && s.box.touchesDisc(at, mark)) issues += "sc ${s.id}~$n"
+                            for ((n, at) in unitAt) if (s.box.overlapsSquare(at, tok / 2f)) issues += "token ${s.id}~$n"
+                        }
                     }
                 }
                 val exempt = issues.filter { i ->
@@ -175,7 +174,7 @@ class ProvinceLabelAuditTest {
                     when {
                         i.startsWith("name ") -> ids.any { it in noRoom }
                         i.startsWith("sc ") -> ids.first() in noRoom
-                        i.startsWith("under ") -> true
+                        i.startsWith("covered ") -> true
                         else -> false
                     }
                 }
@@ -186,7 +185,7 @@ class ProvinceLabelAuditTest {
                     "$row: ${placed.size}; ${placed.count { it.place == NamePlace.Centre }} / ${placed.count { it.place == NamePlace.Moved }} / ${noRoom.size}; " +
                         "tilted $tilted (real level ink fits: ${tiltedRealFits.sorted()}); ${"%.2f".format(minDp)} dp; ${"%.1f".format(minShare * 100)} %; no free place ${noRoom.sorted()}; " +
                         "pairs ${exempt.filter { it.startsWith("name ") }.map { it.removePrefix("name ") }}; touching ${exempt.filter { it.startsWith("sc ") }}; " +
-                        "under a piece with no clear spot ${exempt.filter { it.startsWith("under ") }.map { it.removePrefix("under ") }}; " +
+                        "under the pieces on a board ${exempt.filter { it.startsWith("covered ") }.map { it.removePrefix("covered ") }}; " +
                         "marks ${marked.map { it.removePrefix("sc ") }}\n",
                 )
             }

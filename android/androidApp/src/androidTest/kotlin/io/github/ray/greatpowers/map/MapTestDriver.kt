@@ -30,6 +30,7 @@ import io.github.ray.greatpowers.shared.map.MAP_TAG
 import io.github.ray.greatpowers.shared.map.MapInk
 import io.github.ray.greatpowers.shared.map.MapModel
 import io.github.ray.greatpowers.shared.map.NeutralCentre
+import io.github.ray.greatpowers.shared.map.PieceSizes
 import io.github.ray.greatpowers.shared.map.MapTilesPendingKey
 import io.github.ray.greatpowers.shared.map.MapViewState
 import io.github.ray.greatpowers.shared.map.MapViewStateKey
@@ -357,16 +358,17 @@ fun Bitmap.near(p: Offset, c: Color): Boolean {
 }
 
 /** A supply centre as the pixel check [centreSeen] found it. */
-data class CentreSeen(val id: String, val ring: Boolean, val at: Offset, val visible: Boolean, val detail: String)
+data class CentreSeen(val id: String, val badge: Boolean, val at: Offset, val visible: Boolean, val detail: String)
 
 /**
- * Looks at the supply centre [id] (K3) in this screenshot. [at] maps a map point to screen pixels;
- * [markPx] and [tokenPx] are the drawn mark radius and token width on screen. A unit of [units] on
- * the centre (coasts count for the base province) has a ring around its token: the band in the
- * owner's colour of [owners] (neutral cream when unowned) shows on at least 3 of 4 sides, with the
- * ink edge outside it. An empty centre has a mark at its SC anchor: the centre dot (ink when
- * neutral, white when owned) and the fill around it on at least 3 of 4 sides. The sample radii
- * sit inside the bands of `drawCentreRing` and `drawScMark` (MapDrawing.kt); move them with those.
+ * Looks at the supply centre [id] in this screenshot (one sign per centre). [at] maps a map point
+ * to screen pixels; [markPx] and [tokenPx] are the drawn mark radius and token width on screen. A
+ * unit of [units] on the centre (coasts count for the base province) carries a badge at its
+ * token's bottom-left corner ([PieceSizes.BADGE_DX], [PieceSizes.BADGE_DY]); an empty centre has
+ * a dot at its SC anchor. Either is the centre's mark: the centre dot (ink when neutral, white
+ * when owned) and the fill in the owner's colour of [owners] (neutral cream when unowned) around
+ * it on at least 3 of 4 sides. The sample radii sit inside the bands of `drawScMark` and
+ * `drawScBadge` (MapDrawing.kt); move them with those.
  */
 fun Bitmap.centreSeen(
     model: MapModel,
@@ -380,16 +382,12 @@ fun Bitmap.centreSeen(
     val fill = owners[id]?.let { model.powerColors[it] }
     val unit = units.firstOrNull { it.province.substringBefore('/') == id }
     val sides = listOf(Offset(-1f, 0f), Offset(1f, 0f), Offset(0f, -1f), Offset(0f, 1f))
-    if (unit != null) {
-        val p = at(model.unitAnchor(unit.province)!!)
-        val r = tokenPx / 2f
-        val band = sides.count { near(p + it * (1.24f * r), fill ?: NeutralCentre) }
-        // The ink edge is 2-3 px wide near 1x: the darkest of three samples across it.
-        val edge = sides.count { s -> listOf(1.36f, 1.39f, 1.42f).any { near(p + s * (it * r), MapInk) } }
-        return CentreSeen(id, true, p, band >= 3 && edge >= 3, "ring band=$band/4 edge=$edge/4")
+    val (p, r) = if (unit != null) {
+        at(model.unitAnchor(unit.province)!!) + Offset(PieceSizes.BADGE_DX, PieceSizes.BADGE_DY) * tokenPx to markPx * PieceSizes.BADGE_MARK
+    } else {
+        at(model.scAnchors().getValue(id)) to markPx
     }
-    val p = at(model.scAnchors().getValue(id))
     val dot = near(p, if (fill == null) MapInk else Color.White)
-    val band = sides.count { near(p + it * (0.5f * markPx), fill ?: NeutralCentre) }
-    return CentreSeen(id, false, p, dot && band >= 3, "mark dot=$dot band=$band/4")
+    val band = sides.count { near(p + it * (0.5f * r), fill ?: NeutralCentre) }
+    return CentreSeen(id, unit != null, p, dot && band >= 3, "${if (unit != null) "badge" else "dot"} dot=$dot band=$band/4")
 }

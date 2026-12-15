@@ -25,6 +25,15 @@ internal object BenchmarkUi {
     const val TIMEOUT_MS = 20_000L
 
     /**
+     * Launch extra that makes the benchmark build offer every map for a new game; without it the
+     * New game sheet shows only the classic maps (RELEASE_MAPS). Release builds ignore it.
+     */
+    const val ALL_MAPS_EXTRA = "allMaps"
+
+    /** The same extra for `am start`. */
+    const val ALL_MAPS_AM_ARG = "--es $ALL_MAPS_EXTRA true"
+
+    /**
      * HUD elements of Game mode (architecture §13). Gestures start outside their bounds. The frame's
      * glass panels ("…-glass", "rail") reach the screen edges and cover more than their controls,
      * so they come first; the controls' tags and the older HUDs' ("order-pill", "power-label") stay

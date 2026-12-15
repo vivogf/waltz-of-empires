@@ -121,7 +121,9 @@ object SelectionFraming {
      * 0.9x. On a map with a table, [tableRoom] is the strip of table past each map edge (view
      * pixels from the view's edge) that the camera may show: the strips the view shows now, so the
      * table shows only where the player pulled it into view. The camera then neither zooms out
-     * until the centred map leaves a wider strip on a side nor overscrolls past that strip.
+     * until the centred map leaves a wider strip on a side nor overscrolls past that strip. With
+     * [freePan] (the turn results) [tableRoom] sets only that zoom floor: the plan may pan onto the
+     * table as far as it needs.
      */
     fun plan(
         now: MapViewState,
@@ -139,6 +141,7 @@ object SelectionFraming {
         arc: ArcRoom = ArcRoom.None,
         overscroll: Boolean = false,
         tableRoom: PanSlack? = null,
+        freePan: Boolean = false,
     ): Plan? {
         val fit = now.fitScale
         if (!(fit > 0f) || !free.isFinite || !(free.width > 0f) || !(free.height > 0f)) return null
@@ -158,7 +161,7 @@ object SelectionFraming {
         // The overscroll slack at a content size: slack is counted from the centred map, the table
         // room from the view's edge, so the centring strip ([MapViewport.clampOffset]) comes off it.
         fun slackAt(content: Float, view: Float, before: Float, after: Float, roomBefore: Float, roomAfter: Float): Pair<Float, Float> {
-            if (tableRoom == null) return before to after
+            if (tableRoom == null || freePan) return before to after
             val gap = max(0f, (view - content) / 2f)
             return min(before, max(0f, roomBefore - gap)) to min(after, max(0f, roomAfter - gap))
         }
@@ -196,14 +199,15 @@ object SelectionFraming {
         // target cut by the HUD cannot be tapped, a unit off its home centre only moves the arc.
         // When the whole squares cannot fit (the zoom floor of a map with a table keeps the set
         // too tall), half squares, then the province with the target anchors alone: a dot cut at
-        // its edge can still be tapped at its anchor, a dot under the HUD cannot.
+        // its edge can still be tapped at its anchor, a dot under the HUD cannot. Last, when even
+        // the province is too big (a wide sea at the floor), the unit and the target squares.
         fun fitted(x: Float, z: Float, content: Float, view: Float, before: Float, after: Float, lo: Float, hi: Float, fLo: Float, fHi: Float, at: (Offset) -> Float, srcLo: Float, srcHi: Float): Float {
             val s = fit * z
             val bLo = MapViewport.clampOffset(Float.NEGATIVE_INFINITY, content, view, before, after)
             val bHi = MapViewport.clampOffset(Float.POSITIVE_INFINITY, content, view, before, after)
-            for (k in listOf(r, r / 2f, 0f)) {
-                var first = srcLo * s
-                var last = srcHi * s
+            for ((k, whole) in listOf(r to true, r / 2f to true, 0f to true, r to false, 0f to false)) {
+                var first = if (whole) srcLo * s else at(unit) * s - k
+                var last = if (whole) srcHi * s else at(unit) * s + k
                 for (p in targets) {
                     first = min(first, at(p) * s - k)
                     last = max(last, at(p) * s + k)
@@ -272,7 +276,9 @@ object SelectionFraming {
         // or near 1.0× where nothing pans): try other zooms between the player's zoom and the
         // camera's cap, nearest first and in before out, and take the first view that works, else
         // the one that cuts the set least and, among those, brings the unit nearest its home.
-        val cap = max(max(zWant, AUTO_MAX_ZOOM), user).coerceAtMost(MapViewport.MAX_ZOOM)
+        // With [freePan] the pan reaches every home, so a zoom-in only makes a cut set bigger: the
+        // search only zooms out, and a set too big for the floor keeps the floor's zoom.
+        val cap = if (freePan) zoom else max(max(zWant, AUTO_MAX_ZOOM), user).coerceAtMost(MapViewport.MAX_ZOOM)
         val tries = mutableListOf<Float>()
         var up = zoom
         var down = zoom
@@ -345,6 +351,13 @@ object SelectionFraming {
         }
         return if (z == Float.MAX_VALUE) MapViewport.MAX_ZOOM else z
     }
+
+    /** True when [unit] and every one of [targets] (map pixels) lie inside [free] at [v]. */
+    fun holds(v: MapViewState, unit: Offset, targets: List<Offset>, free: Rect): Boolean =
+        (targets + unit).all { t ->
+            val p = v.mapToView(t.x, t.y)
+            p.x >= free.left - 0.5f && p.x <= free.right + 0.5f && p.y >= free.top - 0.5f && p.y <= free.bottom + 0.5f
+        }
 
     /** True when [source] and the [r] squares around [targets] lie inside [free] at [v]. */
     fun shows(v: MapViewState, source: Rect, targets: List<Offset>, free: Rect, r: Float): Boolean {

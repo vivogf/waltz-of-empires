@@ -1,10 +1,11 @@
 package io.github.ray.greatpowers.shared.map
 
+import io.github.ray.greatpowers.shared.map.OverlayLayer.Badges
+import io.github.ray.greatpowers.shared.map.OverlayLayer.ChangeRings
 import io.github.ray.greatpowers.shared.map.OverlayLayer.Dislodged
 import io.github.ray.greatpowers.shared.map.OverlayLayer.MarkersOver
 import io.github.ray.greatpowers.shared.map.OverlayLayer.MarkersUnder
 import io.github.ray.greatpowers.shared.map.OverlayLayer.ProvinceLabels
-import io.github.ray.greatpowers.shared.map.OverlayLayer.Rings
 import io.github.ray.greatpowers.shared.map.OverlayLayer.Tokens
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -14,7 +15,7 @@ import kotlin.test.assertTrue
 class OverlayLayersTest {
     @Test
     fun scMarkersAreDrawnUnderProvinceNames() {
-        assertEquals(listOf(MarkersUnder, Rings, ProvinceLabels, Tokens, MarkersOver, Dislodged), overlayLayers())
+        assertEquals(listOf(MarkersUnder, ProvinceLabels, Tokens, Badges, MarkersOver, ChangeRings, Dislodged), overlayLayers())
     }
 
     /** VAL-BORD-011: the border tiles lie over the fills and patterns and under every piece and the selection. */
@@ -30,10 +31,11 @@ class OverlayLayersTest {
     }
 
     @Test
-    fun centreRingsAreDrawnUnderTheProvinceNames() {
-        // The name layout keeps names clear of tokens only, so a ring must never cover a name.
+    fun badgesAreDrawnOverTheirTokens() {
+        // A badge sits on its token's bottom-left corner: under the token it would be half hidden.
+        // A dot that a badge touches still goes above it.
         val order = overlayLayers()
-        assertTrue(order.indexOf(Rings) < order.indexOf(ProvinceLabels))
-        assertTrue(order.indexOf(Rings) < order.indexOf(Tokens))
+        assertTrue(order.indexOf(Badges) > order.indexOf(Tokens))
+        assertTrue(order.indexOf(Badges) < order.indexOf(MarkersOver))
     }
 }

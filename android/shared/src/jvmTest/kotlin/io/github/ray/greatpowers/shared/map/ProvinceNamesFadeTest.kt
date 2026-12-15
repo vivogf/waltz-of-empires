@@ -45,7 +45,7 @@ class ProvinceNamesFadeTest {
         val low = listOf(MapViewport.TABLE_MIN_ZOOM) + zooms(0.9f, 3.4f, 0.01f)
         val report = StringBuilder()
         for (mapId in maps) {
-            val model = MapModel(MapJsonCodec.decode(File("src/commonMain/composeResources/files/maps/$mapId/map.json").readText()), mapId)
+            val model = ShippedMap.modelOf(mapId)
             val fitDp = minOf(806f / model.width, 360f / model.height)
             for ((lang, strs) in listOf("en" to en, "ru" to ru)) {
                 val reqs = provinceLabelRequests(model, { text(mapId, it, strs) }, ::widthEm)

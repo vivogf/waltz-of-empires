@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Legal checks of a built APK: labels, permissions, no DumbBot/svg/tracking code, image origin,
-# godip art hashes, fonts and the shipped OFL text (see check_apk_legal.py).
+# godip art hashes, fonts and the shipped licence texts: OFL, GPL, AGPL, Go (see check_apk_legal.py).
 # Usage: scripts/check-apk-legal.sh <path-to-apk>
 set -euo pipefail
 if [ $# -ne 1 ] || [ ! -f "$1" ]; then

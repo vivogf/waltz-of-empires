@@ -259,8 +259,8 @@ class MapZoomScreenshotTest {
     }
 
     /**
-     * Looks at every supply centre in the screenshot [shot] ([centreSeen]): an empty centre's mark
-     * at its SC anchor, or the ring around the token of the unit on the centre, so no token or
+     * Looks at every supply centre in the screenshot [shot] ([centreSeen]): an empty centre's dot
+     * at its SC anchor, or the badge on the token of the unit on the centre, so no token or
      * label covers a centre. A centre under a fixed HUD part (orders handle, Ready, pills) is
      * tinted by the glass: it is logged as under the HUD and not judged.
      */
@@ -276,7 +276,7 @@ class MapZoomScreenshotTest {
         val lines = StringBuilder("map origin=$origin density=$density\n")
         val hidden = mutableListOf<String>()
         val underHud = mutableListOf<String>()
-        var rings = 0
+        var badges = 0
         for (id in model.scAnchors().keys.sorted()) {
             val seen = shot.centreSeen(model, id, game.units, game.supplyCenters, { origin + v.mapToView(it.x, it.y) }, markPx, tokenPx)
             if (d.coveredByHudOnly(rootOrigin + (seen.at - origin))) {
@@ -284,13 +284,13 @@ class MapZoomScreenshotTest {
                 lines.append("$id under the HUD, not judged\n")
                 continue
             }
-            if (seen.ring) rings++
+            if (seen.badge) badges++
             val verdict = if (seen.visible) "VISIBLE" else "HIDDEN"
             lines.append("$id at (${seen.at.x.roundToInt()}, ${seen.at.y.roundToInt()}) ${seen.detail} $verdict\n")
             if (!seen.visible) hidden += id
         }
         val total = model.scAnchors().size
-        lines.append("visible ${total - underHud.size - hidden.size}/${total - underHud.size} ($rings rings), under the HUD ${underHud.size}: $underHud\n")
+        lines.append("visible ${total - underHud.size - hidden.size}/${total - underHud.size} ($badges badges), under the HUD ${underHud.size}: $underHud\n")
         TestOutput.write(log, lines.toString())
         assertTrue("SC markers hidden at 1x: $hidden", hidden.isEmpty())
     }

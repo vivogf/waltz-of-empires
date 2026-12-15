@@ -77,10 +77,12 @@ appId: com.waltzofempires
 - assertVisible:
     id: "authors-title"
 - assertVisible:
-    text: ".*github.com/zond/godip, GPL-3.0.*"
-- assertVisible:
     id: "authors-source"
 - takeScreenshot: nav-06-authors-top
+- scrollUntilVisible:
+    element:
+      text: ".*github.com/zond/godip, GPL-3.0.*"
+    direction: DOWN
 - scrollUntilVisible:
     element:
       id: "authors-map:civilwar"

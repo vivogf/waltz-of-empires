@@ -220,6 +220,7 @@ class NameLayoutShortcutsTest {
                 places += plain.size
             }
         }
-        assertTrue(names > 100 && places > 5_000, "$names names, $places places")
+        // Was 5 000 places: pieces reserved at 3.4× (not 2.2×) leave fewer names without a free place (queue 8).
+        assertTrue(names > 100 && places > 3_000, "$names names, $places places")
     }
 }

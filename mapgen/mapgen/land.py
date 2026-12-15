@@ -35,17 +35,17 @@ def _load_ne(name: str, frame: Frame, keep=lambda rec: True) -> list:
     clip = box(lon0, lat0, lon1, lat1)
     rect = frame.rect()
     out = []
-    reader = shapefile.Reader(str(fetch.ensure(name)))
-    for sr in reader.iterShapeRecords():
-        bx0, by0, bx1, by1 = sr.shape.bbox
-        if bx1 < lon0 or bx0 > lon1 or by1 < lat0 or by0 > lat1 or not keep(sr.record.as_dict()):
-            continue
-        g = shapely.make_valid(shape(sr.shape.__geo_interface__)).intersection(clip)
-        if g.is_empty:
-            continue
-        g = polygonal(shapely.make_valid(frame.project(g.segmentize(0.05))).intersection(rect))
-        if not g.is_empty:
-            out.append(g)
+    with shapefile.Reader(str(fetch.ensure(name))) as reader:
+        for sr in reader.iterShapeRecords():
+            bx0, by0, bx1, by1 = sr.shape.bbox
+            if bx1 < lon0 or bx0 > lon1 or by1 < lat0 or by0 > lat1 or not keep(sr.record.as_dict()):
+                continue
+            g = shapely.make_valid(shape(sr.shape.__geo_interface__)).intersection(clip)
+            if g.is_empty:
+                continue
+            g = polygonal(shapely.make_valid(frame.project(g.segmentize(0.05))).intersection(rect))
+            if not g.is_empty:
+                out.append(g)
     return out
 
 

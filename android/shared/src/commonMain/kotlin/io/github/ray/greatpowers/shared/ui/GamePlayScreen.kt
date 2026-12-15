@@ -89,6 +89,7 @@ fun GamePlayScreen(
     val missingFirst by game.missingFirst.collectAsState()
     val results by game.results.collectAsState()
     val resultsFocus by game.resultsFocus.collectAsState()
+    val resultsPicks by game.resultsPicks.collectAsState()
     val resultsView by game.resultsView.collectAsState()
     // The layer reads the card state itself: opening the card must not recompose this screen and the map.
     val readyConfirm = remember(game) { @Composable { ReadyConfirmLayer(game) } }
@@ -133,8 +134,9 @@ fun GamePlayScreen(
     // The results panel of the last turn comes before any order entry and before the game-over card.
     val showingResults = results != null && !playing
     val entering = !playing && finished == null && !showingResults
-    // While the results show, nothing is selected: the marks say what happened.
-    val selected = if (showingResults) null else orders.draft?.source ?: orders.selected
+    // While the results show, the province the picked order aims at is outlined (android.md §3).
+    val resultFocus = if (showingResults) resultsView?.selection else null
+    val selected = if (showingResults) resultFocus?.target else orders.draft?.source ?: orders.selected
     // The same instance while its inputs stay, so the map is not recomposed for it.
     val reach = remember(enemyReach, entering, graph, ready?.game, orders) {
         if (enemyReach && entering && ready != null) EnemyReach.of(graph, ready.game, orders) else null
@@ -174,7 +176,8 @@ fun GamePlayScreen(
         gameState,
         modifier,
         selected = selected,
-        onSelect = game::select,
+        // On the results a province's accessible node picks the order of the unit shown there.
+        onSelect = if (showingResults) game::tapResultProvince else game::select,
         onSelectDislodged = game::selectDislodged,
         // Same instances while the inputs stay: Ready's busy state alone must not recompose the map.
         targets = remember(playing, orders.targets, showingResults) {
@@ -232,7 +235,7 @@ fun GamePlayScreen(
             // and what the results draw after the player chose a phase, a filter or a conflict.
             val camera = when {
                 !cameraOn -> null
-                showingResults -> resultsFocus?.let { CameraRequest(it.first(), it) }
+                showingResults -> resultsFocus?.let { CameraRequest(it.first(), it, resultsPicks) }
                 entry -> OrderSession.framingSet(orders)?.let { CameraRequest(it.first(), it) }
                 else -> null
             }
@@ -245,7 +248,7 @@ fun GamePlayScreen(
                 null
             }
             { model, viewport ->
-                SelectionCamera(model, ready.game, viewport, camera, instant = !animationOn)
+                SelectionCamera(model, ready.game, viewport, camera, instant = !animationOn, freeTable = showingResults)
                 AnimatedOrderArc(model, viewport, arc, press)
             }
         } else {
@@ -269,6 +272,8 @@ fun GamePlayScreen(
                         onStep = game::stepConflict,
                         onNext = { game.dismissResults(tapped = true) },
                         onTurnStep = game::stepResults,
+                        onOrderStep = game::stepResultOrder,
+                        onBefore = game::toggleResultsBefore,
                     )
                 }
             }
@@ -320,10 +325,18 @@ fun GamePlayScreen(
         modal = if (entering) readyConfirm else null,
         coach = coach,
         results = if (showingResults) {
-            resultsView?.let { v -> remember(v) { ResultsLayer(v.after.units, v.retreating, v.centresBefore, v.marks, v.dislodged, v.centreChanges, v.retreatStarts) } }
+            resultsView?.let { v ->
+                // «До хода»: the board the part began on, with no result lines.
+                remember(v) {
+                    if (v.before) ResultsLayer(v.board.units, v.waiting, v.centresBefore, emptyList(), emptyList())
+                    else ResultsLayer(v.after.units, v.retreating, v.centresBefore, v.marks, v.centreChanges, v.retreatStarts, v.destroyed)
+                }
+            }
         } else {
             null
         },
+        resultFocus = resultFocus,
+        onResultTap = if (showingResults) game::tapResult else null,
     )
     }
     }

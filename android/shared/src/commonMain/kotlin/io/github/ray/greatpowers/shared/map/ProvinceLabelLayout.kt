@@ -25,19 +25,21 @@ class LabelRequest(
     /** Advance width of the drawn text in em. */
     val widthEm: Float,
     val sea: Boolean,
-    /** Unit anchors of this province (coast nodes too): a unit there can push the name below its token. */
+    /** Unit anchors of this province (coast nodes too): a unit there holds the name on its axis ([ProvinceLabelLayout.atRest]). */
     val ownUnits: List<Offset>,
     /** Line box height in em. */
     val lineEm: Float = LINE_EM,
     /** The visual centre of the outline ([visualCentre]); null with no inside. */
     val centre: Offset? = visualCentre(rings),
-    /** The province is a supply centre: a unit in it stands in a K3 ring ([PieceSizes.RING_OUTER]). */
+    /** The province is a supply centre: a unit in it carries the centre's badge ([PieceReach.OnCentre]). */
     val ring: Boolean = false,
     /**
      * Advance widths in em of the shorter forms of the name ([shorterProvinceNames]), longest
      * first: a name too long for its province takes the first that fits ([ProvinceLabelLayout.place]).
      */
     val shorter: FloatArray = FloatArray(0),
+    /** The supply-centre dot of this province ([MapModel.scAnchors]), null for a province with no centre. */
+    val dot: Offset? = null,
 ) {
     /** Which form of the name this request measures: 0 the full name, k the k-th of [shorter]. */
     var form: Int = 0
@@ -63,7 +65,7 @@ class LabelRequest(
     /** This request for form [k] of the name, sharing the outline's tables: used by one thread at a time, as this one. */
     internal fun withForm(k: Int): LabelRequest {
         if (k == form) return this
-        val r = LabelRequest(id, anchor, rings, widthOf(k), sea, ownUnits, lineEm, centre, ring, shorter)
+        val r = LabelRequest(id, anchor, rings, widthOf(k), sea, ownUnits, lineEm, centre, ring, shorter, dot)
         r.form = k
         r.fullWidthEm = fullWidthEm
         r.outline = outline
@@ -100,9 +102,10 @@ enum class NamePlace {
     Moved,
 
     /**
-     * No free place in the province: at the visual centre at the smallest size, never hidden. It
-     * may touch another name (architecture §2.4 rule 10); on a board where a piece covers it there
-     * it steps aside ([NoRoomAside]), or with no clear spot near stays under the piece.
+     * No free place in the province: at the visual centre at the smallest size. In the layout it
+     * may touch another name (architecture §2.4 rule 10); on a board it lies on no name, and where
+     * a piece or a name covers it there it steps aside ([NoRoomAside]), or with no spot clear of
+     * the pieces near it stays under them ([Covered]).
      */
     NoRoom,
 
@@ -112,13 +115,27 @@ enum class NamePlace {
      * ([ProvinceLabelLayout.atRest]).
      */
     NoRoomAside,
+
+    /**
+     * On a board at rest, centred on the axis of its province's unit token, or of its empty
+     * supply centre's dot: level, just below the token and its badge (or the dot), else just
+     * above ([ProvinceLabelLayout.atRest]).
+     */
+    Seated,
+
+    /**
+     * On a board at rest, drawn under the pieces: no form of the name at any size has a place
+     * clear of them near its token, dot or place ([ProvinceLabelLayout.atRest]). It lies on no
+     * other name. The pieces are drawn over the names.
+     */
+    Covered,
 }
 
 /**
  * Where a province name stands and how large it is, fixed in map space: the name scales with the
  * map while it zooms and only its alpha changes, the same for every name ([ProvinceLabelLayout.alpha]).
- * [size] is the font size in map pixels. [below] are the unit anchors of the province whose token
- * covers the name: with a unit there the name stands level just below the token ([ProvinceLabelLayout.belowAt]).
+ * [size] is the font size in map pixels; [center] is the name's pivot, the middle of its capitals.
+ * It does not depend on where the map is panned to.
  */
 data class LabelPlacement(
     val id: String,
@@ -126,9 +143,6 @@ data class LabelPlacement(
     val angleDeg: Float,
     val size: Float,
     val place: NamePlace,
-    val below: List<Offset> = emptyList(),
-    /** The province is a supply centre: the piece the name stands below is a ring ([LabelRequest.ring]). */
-    val ring: Boolean = false,
     /** Half sizes of the name's layout box (ink and halo), for [NamePlace.NoRoom] names; else 0. */
     val halfW: Float = 0f,
     val halfH: Float = 0f,
@@ -145,17 +159,33 @@ data class LabelPlacement(
     val request: LabelRequest? = null,
     /** Which form of the name is drawn ([LabelRequest.form]): 0 the full name, k the k-th shorter one. */
     val form: Int = 0,
+    /**
+     * The short form a name takes on a board where its own form has no clear place
+     * ([ProvinceLabelLayout.atRest]), or -1: the shortest form of a name that has shorter ones.
+     * It is drawn at [floor] only; the map bakes it too, at that size.
+     */
+    val spare: Int = -1,
+    /** The smallest size of a name in this layout ([ProvinceLabelLayout.floorSize]): a seated name may shrink to it. */
+    val floor: Float = size,
+    /** The places of the name centred on each of its unit anchors and its dot, worked out once per layout for [ProvinceLabelLayout.atRest]. */
+    val seats: List<SeatPlaces> = emptyList(),
 )
+
+/**
+ * The places of a name centred on the piece of [kind] at [at], best first, each with its tight
+ * box, before a board's pieces are known ([ProvinceLabelLayout.atRest]).
+ */
+class SeatPlaces internal constructor(val at: Offset, val kind: ObstacleKind, internal val places: List<Pair<LabelPlacement, ProvinceLabelLayout.Box>>)
 
 /** What may stand at a [LabelObstacle]. */
 enum class ObstacleKind {
-    /** A unit token at a unit anchor of a province that is no supply centre. */
+    /** A unit token at a unit anchor of a province that is no supply centre ([PieceReach.Token]). */
     Token,
 
-    /** A unit token in its K3 ring ([PieceSizes.RING_OUTER]) at a unit anchor of a supply centre. */
+    /** A unit token with its supply-centre badge at a unit anchor of a supply centre ([PieceReach.OnCentre]). */
     Ring,
 
-    /** An empty supply-centre mark at its SC anchor. */
+    /** An empty supply-centre dot at its SC anchor ([PieceSizes.REACH_DOT]). */
     Mark,
 
     /**
@@ -200,14 +230,16 @@ const val HALO_EM = 2.5f / 12f
  *   may it touch a marker, then cover a name with no free place.
  * - no free place: the name stands at the centre at the smallest size ([NamePlace.NoRoom]); the
  *   other names are placed round it where they can.
- * - clearance (rule 9): tokens, rings, dislodged units' discs and markers are checked at their
- *   size at [CLEAR_ZOOM], below [FADE_FROM], so no smaller in map pixels than at any zoom a name
- *   shows at. Every unit anchor of another province may hold a token or ring: a name with a
- *   place keeps clear of them all. A
- *   dislodged disc is rare (owner decision 2026-11-15), and a name with no free place cannot keep
- *   clear of anything, so on the board at rest a name steps aside only while a piece actually
- *   stands over it, or stays under it with no clear spot near ([atRest]). A name its own
- *   province's unit covers stands just below that unit's token or ring ([LabelPlacement.below], [shownAt]).
+ * - clearance (rule 9): tokens with their colour-blind marks and, on a supply centre, their
+ *   badges ([PieceReach]), dislodged units' discs and the centre dots are checked at their size at
+ *   [CLEAR_ZOOM] = [FADE_FROM], where names start to show: pieces shrink towards their anchors as
+ *   the zoom grows, so a name clear there stays clear at every zoom it shows at. Every unit anchor
+ *   of another province may hold a token: a name with a place keeps clear of them all.
+ * - on the board at rest ([atRest], android spec §2): a name whose province holds a unit is
+ *   centred on that token's axis, below it or else above; an empty centre's name sits under its
+ *   dot; with no place clear of the pieces even in its short form at the smallest size, the name
+ *   stays under the pieces, on no other name ([NamePlace.Covered]). Other names stay or step
+ *   aside from a piece; no name hides.
  */
 object ProvinceLabelLayout {
     /** The zoom the name sprites are baked for ([NAME_ZOOMS]): the largest zoom of the map. */
@@ -280,15 +312,14 @@ object ProvinceLabelLayout {
     fun alpha(zoom: Float): Float = NAME_OPACITY * fadeIn(zoom)
 
     /**
-     * The zoom the names are kept clear of the pieces at: where the paper map is last fully shown,
-     * below [FADE_FROM]. Pieces shrink in map pixels as the zoom grows, so a name clear of them
-     * here stays clear at every zoom it shows at; the layout did not change when the fade moved
-     * to [FADE_FROM].
+     * The zoom the names are kept clear of the pieces at: [FADE_FROM], where the names start to
+     * show. Pieces shrink in map pixels towards their anchors as the zoom grows, so a name clear
+     * of them here stays clear at every zoom it shows at.
      */
-    const val CLEAR_ZOOM = CROSSFADE_B_FULL_ZOOM
+    const val CLEAR_ZOOM = FADE_FROM
 
-    /** The gap between a unit's token or ring and the top of the name's line box below it, in dp. */
-    const val BELOW_GAP_DP = 0.5f
+    /** The gap between a token, its badge or a dot and a name centred on it ([NamePlace.Seated]), in dp at [CLEAR_ZOOM]. */
+    const val SEAT_GAP_DP = 1f
 
     /** The smallest font size of any name in map pixels: [FLOOR_DP] on screen at [FLOOR_ZOOM]. */
     fun floorSize(fitDp: Float, fontScale: Float): Float = FLOOR_DP * fontScale / (fitDp * FLOOR_ZOOM)
@@ -299,10 +330,8 @@ object ProvinceLabelLayout {
     /** Width of a unit token in map pixels at [zoom] ([PieceSizes.TOKEN_DP] grown by zoom ^ [PieceSizes.GROWTH]). */
     fun tokenMap(zoom: Float, fitDp: Float): Float = PieceSizes.TOKEN_DP * zoom.pow(PieceSizes.GROWTH) / (fitDp * zoom)
 
-    /** Width of a unit's piece in map pixels at [zoom]: its K3 ring on a supply centre ([ring]), else its token. */
-    fun pieceMap(zoom: Float, fitDp: Float, ring: Boolean): Float = tokenMap(zoom, fitDp) * (if (ring) PieceSizes.RING_OUTER else 1f)
-
-    private fun markerMap(zoom: Float, fitDp: Float): Float = PieceSizes.MARK_DP * zoom.pow(PieceSizes.GROWTH) / (fitDp * zoom)
+    /** Radius of an empty supply-centre dot in map pixels at [zoom], as large as the human's own ([PieceSizes.REACH_DOT]). */
+    fun dotMap(zoom: Float, fitDp: Float): Float = PieceSizes.REACH_DOT * PieceSizes.MARK_DP * zoom.pow(PieceSizes.GROWTH) / (fitDp * zoom)
 
     /**
      * The share of the ink of [r]'s name at [size], with its pivot at [at] and turned by [angleDeg],
@@ -314,12 +343,30 @@ object ProvinceLabelLayout {
      * [insideShare], but it may stop early with a share under [need] once the rows measured so far
      * already lose more than 1 - [need] of the whole: the result is then only known to miss [need].
      */
-    private fun insideShare(r: LabelRequest, at: Offset, size: Float, angleDeg: Float, need: Float): Float {
-        val edges = r.along(angleDeg)
-        val hw = r.widthEm * size / 2f + HALO_EM / 2f * size
+    private fun insideShare(r: LabelRequest, at: Offset, size: Float, angleDeg: Float, need: Float): Float =
+        rowsInside(r.along(angleDeg), r.widthEm, at, size, angleDeg, need)
+
+    /**
+     * The share of a name [widthEm] wide at [size], with its pivot at [at] and turned by
+     * [angleDeg], that lies inside the outline of [province] ([insideShare] measures a name in its own).
+     */
+    internal fun shareIn(province: LabelRequest, widthEm: Float, at: Offset, size: Float, angleDeg: Float): Float =
+        rowsInside(province.along(angleDeg), widthEm, at, size, angleDeg, 0f)
+
+    /**
+     * The share of the body of a name [widthEm] wide at [size] (its letters from the top of the
+     * capitals to the baseline, no halo), with its pivot at [at] and turned by [angleDeg], that
+     * lies inside the outline of [province]. Whose name a reader takes it for: [shareIn] also
+     * counts the halo and the room kept for ascenders and descenders, rows mostly empty of ink.
+     */
+    internal fun bodyShareIn(province: LabelRequest, widthEm: Float, at: Offset, size: Float, angleDeg: Float): Float =
+        rowsInside(province.along(angleDeg), widthEm * size / 2f, -CAP_EM / 2f * size, CAP_EM / 2f * size, at, angleDeg, 0f)
+
+    private fun rowsInside(edges: AlongEdges, widthEm: Float, at: Offset, size: Float, angleDeg: Float, need: Float): Float =
+        rowsInside(edges, widthEm * size / 2f + HALO_EM / 2f * size, -(INK_UP_EM + HALO_EM / 2f) * size, (INK_DOWN_EM + HALO_EM / 2f) * size, at, angleDeg, need)
+
+    private fun rowsInside(edges: AlongEdges, hw: Float, top: Float, bottom: Float, at: Offset, angleDeg: Float, need: Float): Float {
         if (hw <= 0f) return 1f
-        val top = -(INK_UP_EM + HALO_EM / 2f) * size
-        val bottom = (INK_DOWN_EM + HALO_EM / 2f) * size
         val a = angleDeg * DEG
         val ux = cos(a)
         val uy = sin(a)
@@ -361,7 +408,7 @@ object ProvinceLabelLayout {
         val maxS = max(floor, maxSize(fitDp, fontScale))
         // A bad font scale or a tiny fit gives sizes no search can step through.
         if (!(floor > 0f && maxS.isFinite())) return emptyList()
-        val ctx = Ctx(index, mapW, mapH, fitDp, floor)
+        val ctx = Ctx(index, mapW, mapH, fitDp, floor, requests)
         // What each province needs whatever the others do, on several threads at once.
         val prep = inParts(requests.indices.toList()) { part -> part.map { prepareForms(requests[it], it, maxS, ctx) } }.toMutableList()
         // Big provinces first: they have the room for big names.
@@ -411,7 +458,7 @@ object ProvinceLabelLayout {
                 }
             }
             if (newPins) anyPinned = true
-            if (!anyFailed && !newPins) return requests.indices.map { out[it] ?: prep[it].noRoom.first }
+            if (!anyFailed && !newPins) return withSpares(requests.indices.map { out[it] ?: prep[it].noRoom.first }, ctx)
             if (!anyFailed) continue
             val next = order.filter { isFirst[it] || failed[it] }
             // Another promotion only helps while it changes who goes first.
@@ -446,13 +493,16 @@ object ProvinceLabelLayout {
             anyPinned = true
             // The names just pinned stand at their centres; a pass again only if one covers a placed name.
             val covers = order.any { i -> failed[i] && prep[i].noRoom.second.any { b -> placed.hits(i, b) } }
-            if (!covers) return requests.indices.map { out[it] ?: prep[it].noRoom.first }
+            if (!covers) return withSpares(requests.indices.map { out[it] ?: prep[it].noRoom.first }, ctx)
         }
     }
 
     /** What [search] needs of [place]'s arguments. */
-    private class Ctx(val obstacles: Obstacles, val mapW: Float, val mapH: Float, val fitDp: Float, val floor: Float) {
+    private class Ctx(val obstacles: Obstacles, val mapW: Float, val mapH: Float, val fitDp: Float, val floor: Float, requests: List<LabelRequest>) {
         val reach get() = obstacles.reach
+
+        /** The land provinces, read only once the names are placed ([withSpares]). */
+        val land = lazy(LazyThreadSafetyMode.NONE) { Land(requests) }
     }
 
     /**
@@ -467,7 +517,6 @@ object ProvinceLabelLayout {
         val floor = ByteArray(at.size)
         val state = ByteArray(at.size * sizes)
         val boxes = arrayOfNulls<List<Box>>(at.size * sizes)
-        val below = arrayOfNulls<List<Offset>>(at.size * sizes)
 
         /** Whether a place here touches a marker only ([MARKED]). */
         var marked = false
@@ -612,14 +661,13 @@ object ProvinceLabelLayout {
     private fun noRoom(r: LabelRequest, centre: Offset, angleDeg: Float, ctx: Ctx): Pair<LabelPlacement, List<Box>> {
         val floor = ctx.floor
         val name = nameBox(r, centre, angleDeg, floor)
-        val below = belowUnits(r, name, ctx.fitDp)
         val hw = halfW(r, floor)
         val hh = halfH(r, floor)
         // Worked out as read ([AsidePlaces]): only a name a piece covers on a board reads them, and
         // working them all out here took most of a layout's time.
         val aside = asideSpots(r, centre, angleDeg, floor, ctx.reach, ctx.mapW, ctx.mapH)
-        val p = LabelPlacement(r.id, centre, angleDeg, floor, NamePlace.NoRoom, below, r.ring, hw, hh, aside, form = r.form)
-        return p to footprint(r, name, below, centre, floor, ctx.fitDp)
+        val p = LabelPlacement(r.id, centre, angleDeg, floor, NamePlace.NoRoom, hw, hh, aside, request = r, form = r.form)
+        return p to listOf(name)
     }
 
     /**
@@ -747,106 +795,408 @@ object ProvinceLabelLayout {
     internal const val ASIDE_MAX_STEPS = 60
 
     /**
-     * The names of [placed] as drawn on a board at rest with [pieces] on it ([boardPieces]) and
-     * the own units [unitAt] (base id to unit anchor). The layout keeps a name with a place clear
-     * of other provinces' tokens and rings but not of dislodged discs, and a name with no free place
-     * (rule 10) clear of nothing; so on a board a piece may stand over a name at its place or over
-     * the band below its own unit. Such a name steps aside to the first spot near it that is on the
-     * map, clear of every piece and keeps at least [ASIDE_MIN_SHARE] of it inside its province: a
-     * name with no free place to one of [LabelPlacement.aside] ([NamePlace.NoRoomAside]); a name
-     * with a place to one of [asideSpots] at its own size, clear of the other names with a place
-     * (where they stand on this board) and of the supply-centre marks where such a spot exists
-     * ([NamePlace.Moved]). With no clear spot it stays at its place under
-     * the piece: a name is never hidden (architecture §2.4 rules 9 and 10).
+     * The names of [placed] as drawn on a board at rest with [pieces] on it ([boardPieces]). Each
+     * name stands where only the board puts it, never where the map is panned to (android spec §2),
+     * no name is ever hidden (rule 10 of 15.11), and no name lies on another: under a piece is
+     * the last resort, on a name never.
+     *
+     * The land rule ([Land]) holds for every shown name: all other land provinces together hold
+     * at most [ASIDE_SHARE] of its letters ([bodyShareIn]), and its own province at least
+     * [ASIDE_MIN_SHARE], except on its token's axis over the sea (a fleet on the coast holds its
+     * name there).
+     *
+     * A province with a unit (its own [ObstacleKind.Token] or [ObstacleKind.Ring]) or an empty
+     * supply centre (its [ObstacleKind.Mark]) has its name centred on the axis of that token or
+     * dot, level ([NamePlace.Seated]): the badge at the token's corner does not move the axis. The
+     * places it may take, best first ([seatPlaces]): those with at least [ASIDE_SHARE] of the name
+     * inside its province, in its own form at its size, then its own form at the smallest size
+     * ([LabelPlacement.floor]), then its short form ([LabelPlacement.spare]); below the token
+     * (with its badge and mark, or the dot, [SEAT_GAP_DP] off) before above at the same form and
+     * size. Then the places over the sea the land rule allows, most inside first.
+     * The names with the fewest places clear of the pieces go first; each takes its first place
+     * clear of the pieces and the names seated before it. A name with none left takes the
+     * nearest clear place within [NEAR_DP] of its token or dot ([NamePlace.Moved]); in large
+     * text it then tries the sizes down to the smallest at text 100 % ([smaller]), on the axis
+     * and near it. With none, it goes under the pieces ([NamePlace.Covered]) but on no name: its
+     * first seat place clear of the names, else the last resort.
+     *
+     * Every other name stays at its place in the layout where that is clear of every piece and
+     * every name placed before. Else it tries its smaller size and short form there, then the
+     * places of [asideSpots] in each ([LabelPlacement.aside] for a name with no free place) clear
+     * of the pieces and the names ([NamePlace.Moved], [NamePlace.NoRoomAside]); then the same in
+     * [smaller] sizes. With none it goes under the pieces after the seated names (the last resort).
+     *
+     * The last resort, under the pieces and on no name: near its token, dot or place, else in its
+     * province, in its forms and sizes, then smaller ones, under the land rule. Only where no such
+     * spot is left (the crowded debug maps `wwii`, `civilwar`, `atlanticcolonies`; never on
+     * `classical` in the tests) does it give up the land rule, and then looks up to 4 × [NEAR_DP]
+     * away: a name on a name is worse than a name over a neighbour.
      * [mapW], [mapH] and [fitDp] are those of the layout.
      */
-    fun atRest(placed: List<LabelPlacement>, pieces: List<LabelObstacle>, unitAt: Map<String, Offset>, mapW: Float, mapH: Float, fitDp: Float): List<LabelPlacement> =
-        restBoard(placed, pieces, unitAt, mapW, mapH, fitDp).names
-
-    /** The names of a board at rest ([atRest]) and the ids of those left at their place under a piece. */
-    internal class RestBoard(val names: List<LabelPlacement>, val underPiece: Set<String>)
-
-    /** [atRest], also telling which names found no clear spot. */
-    internal fun restBoard(placed: List<LabelPlacement>, pieces: List<LabelObstacle>, unitAt: Map<String, Offset>, mapW: Float, mapH: Float, fitDp: Float): RestBoard {
-        if (pieces.isEmpty() || !(fitDp > 0f && fitDp.isFinite())) return RestBoard(placed, emptySet())
+    fun atRest(placed: List<LabelPlacement>, pieces: List<LabelObstacle>, mapW: Float, mapH: Float, fitDp: Float): List<LabelPlacement> {
+        if (!(fitDp > 0f && fitDp.isFinite())) return placed
         val idOf = HashMap<String, Int>(2 * placed.size)
         placed.forEachIndexed { i, p -> idOf[p.id] = i }
         val reach = Reach(fitDp)
         val grid = Grid(mapW, mapH, CELL_DP / fitDp)
         val board = Obstacles(pieces, grid, reach) { idOf[it] ?: -1 }
-        val under = HashSet<String>()
-        // The names with a place where the layout put them, built only when one has to step aside.
-        val others by lazy(LazyThreadSafetyMode.NONE) {
-            Placed(grid, placed.size).also { names ->
-                placed.forEachIndexed { i, p ->
-                    val r = p.request
-                    if (p.place != NamePlace.NoRoom && r != null) {
-                        val hw = halfW(r, p.size)
-                        val hh = halfH(r, p.size)
-                        names[i] = placementBoxes(p, Box(p.center, hw, hh, p.angleDeg), p.below.filter { it == unitAt[p.id] }, p.center, fitDp, hw, hh)
+        val land = lazy(LazyThreadSafetyMode.NONE) { Land(placed.mapNotNull { it.request }) }
+        // Each province's seat: its unit's token, else its empty centre's dot.
+        val seatOf = HashMap<String, LabelObstacle>()
+        for (o in pieces) {
+            if (o.kind == ObstacleKind.Token || o.kind == ObstacleKind.Ring) seatOf[o.province] = o
+            else if (o.kind == ObstacleKind.Mark && o.province !in seatOf) seatOf[o.province] = o
+        }
+        val out = placed.toMutableList()
+        val names = Placed(grid, placed.size)
+        fun clearOfPieces(b: Box) = b.inside(mapW, mapH) && !board.hitsAnyPiece(b) && !board.touchesMark(b)
+        fun take(i: Int, p: LabelPlacement, box: Box) {
+            out[i] = p
+            names[i] = listOf(box)
+        }
+
+        // Seated names, the fewest places clear of the pieces first (a stable sort keeps the layout's order among equals).
+        class Seat(val i: Int, val seat: LabelObstacle, val places: List<Pair<LabelPlacement, Box>>) {
+            val clear = places.filter { clearOfPieces(it.second) }
+        }
+        val seated = BooleanArray(placed.size)
+        val seats = placed.indices.mapNotNull { i ->
+            val p = placed[i]
+            val r = p.request ?: return@mapNotNull null
+            val seat = seatOf[p.id] ?: return@mapNotNull null
+            seated[i] = true
+            val known = p.seats.firstOrNull { it.at == seat.at && it.kind == seat.kind }?.places
+            Seat(i, seat, known ?: seatPlaces(p, r, seat, reach, land, mapW, mapH))
+        }
+        val unseated = ArrayList<Seat>()
+        for (s in seats.sortedBy { it.clear.size }) {
+            val pick = s.clear.firstOrNull { !names.hits(s.i, it.second) }
+            if (pick == null) unseated += s else take(s.i, pick.first, pick.second)
+        }
+
+        // The other names: at their place where no piece and no name placed before is over it.
+        fun boxOf(p: LabelPlacement, at: Offset): Box? {
+            val r = p.request ?: return null
+            val noRoom = p.place == NamePlace.NoRoom
+            return Box(at, if (noRoom) p.halfW else halfW(r, p.size), if (noRoom) p.halfH else halfH(r, p.size), p.angleDeg)
+        }
+        val blocked = ArrayList<Int>()
+        // Free names that go under the pieces: after the seated names have found their places.
+        val underLast = ArrayList<Int>()
+        val near = NEAR_DP / (fitDp * MAX_LABEL_ZOOM)
+        // The smallest size at text 100 %: a name in large text may go down to it before it goes under the pieces.
+        val base = floorSize(fitDp, 1f)
+        // The last resort of a name with no place clear of the pieces: under them, but on no other
+        // name. The first of [spots] (centres and angles) that no placed name overlaps in any of
+        // its forms and sizes and, if [onLand], that keeps the land rule ([Land]).
+        fun underPieces(i: Int, p: LabelPlacement, forms: List<Pair<LabelRequest, Float>>, onLand: Boolean, spots: (rf: LabelRequest, size: Float, hw: Float, hh: Float) -> Sequence<Pair<Offset, Float>>): Pair<LabelPlacement, Box>? {
+            for ((rf, size) in forms) {
+                val hw = halfW(rf, size)
+                val hh = halfH(rf, size)
+                for ((at, angle) in spots(rf, size, hw, hh)) {
+                    val b = Box(at, hw, hh, angle)
+                    if (b.inside(mapW, mapH) && !names.hits(i, b) && (!onLand || land.value.ok(rf, at, size, angle, onAxis = false))) {
+                        val same = at == p.center && angle == p.angleDeg && rf.form == p.form && size == p.size
+                        val noRoom = p.place == NamePlace.NoRoom
+                        val q = if (same) p.copy(place = NamePlace.Covered)
+                        else p.copy(center = at, angleDeg = angle, size = size, form = rf.form, request = rf, place = NamePlace.Covered, halfW = if (noRoom) hw else p.halfW, halfH = if (noRoom) hh else p.halfH)
+                        return q to b
                     }
                 }
             }
+            return null
         }
-        val names = placed.mapIndexed { self, p ->
-            val noRoom = p.place == NamePlace.NoRoom
-            val r = p.request
-            // A placement the layout did not make has no request to measure it by.
-            if (!noRoom && r == null) return@mapIndexed p
-            val unit = unitAt[p.id]
-            val hw = if (noRoom) p.halfW else halfW(r!!, p.size)
-            val hh = if (noRoom) p.halfH else halfH(r!!, p.size)
-            fun boxesAt(at: Offset): Pair<List<Box>, List<Offset>> {
-                val name = Box(at, hw, hh, p.angleDeg)
-                // At its place a name with a place stands below its own unit where its layout says so.
-                val below = if (!noRoom && at == p.center) p.below.filter { it == unit }
-                else if (unit != null && name.overlapsSquare(unit, pieceMap(CLEAR_ZOOM, fitDp, p.ring) / 2f)) listOf(unit) else emptyList()
-                return placementBoxes(p, name, below, at, fitDp, hw, hh) to below
+        // [p]'s layout place, then the places beside it inside its province, best first ([asideSpots]).
+        fun inProvince(p: LabelPlacement): Sequence<Pair<Offset, Float>> = sequenceOf(p.center to p.angleDeg) +
+            asideSpots(p.request!!, p.center, p.angleDeg, p.floor, reach, mapW, mapH).asSequence().map { it to p.angleDeg }
+        // The centres, on a grid of a quarter of the name's height, of a name box [hw] by [hh] at
+        // each of [angles] that comes within [within] of [anchor], nearest first.
+        fun around(anchor: Offset, angles: List<Float>, hw: Float, hh: Float, within: Float): Sequence<Pair<Offset, Float>> {
+            val step = hh / 2f
+            val n = ((hw + within) / step).toInt() + 1
+            val grid = ArrayList<Offset>()
+            for (j in -n..n) for (k in -n..n) grid += Offset(j * step, k * step)
+            grid.sortBy { it.getDistanceSquared() }
+            return angles.asSequence().flatMap { angle ->
+                grid.asSequence().map { anchor + it to angle }.filter { (at, a) -> Box(at, hw, hh, a).touchesDisc(anchor, within) }
             }
-            fun clear(boxes: List<Box>) = boxes.none { !it.inside(mapW, mapH) || board.hitsPiece(self, it) }
-            if (clear(boxesAt(p.center).first)) return@mapIndexed p
-            val aside = if (noRoom) p.aside else asideSpots(r!!, p.center, p.angleDeg, p.size, reach, mapW, mapH)
-            // Rule 10 lets a name with no free place touch other names and marks. A name with a place
-            // takes the first spot clear of the other names and the marks, else the first clear of
-            // the names, else the first clear of the pieces only.
-            var marked: Pair<LabelPlacement, List<Box>>? = null
-            var touching: Pair<LabelPlacement, List<Box>>? = null
-            for (at in aside) {
-                val (boxes, below) = boxesAt(at)
-                if (!clear(boxes)) continue
-                val q = p.copy(center = at, place = if (noRoom) NamePlace.NoRoomAside else NamePlace.Moved, below = below)
-                if (noRoom) return@mapIndexed q
-                if (boxes.any { others.hits(self, it) }) {
-                    if (touching == null) touching = q to boxes
-                } else if (boxes.any { board.touchesMark(it) }) {
-                    if (marked == null) marked = q to boxes
-                } else {
-                    others[self] = boxes
-                    return@mapIndexed q
+        }
+        // The same grid as far as [asideSpots] looks, where at least [ASIDE_MIN_SHARE] of the name is inside its province.
+        fun inProvinceFine(p: LabelPlacement, angles: List<Float>, rf: LabelRequest, size: Float, hw: Float, hh: Float): Sequence<Pair<Offset, Float>> =
+            around(p.center, angles, hw, hh, ASIDE_PIECES * 2f * reach.ring).filter { (at, a) -> insideShare(rf, at, size, a) >= ASIDE_MIN_SHARE }
+        // Under the pieces, on no name and under the land rule: near [anchor], else in its
+        // province; in its forms and sizes, then smaller ones. Where none is left (crowded debug
+        // maps only), the same without the land rule, then up to 4 × [near] from [anchor].
+        fun lastResort(i: Int, p: LabelPlacement, anchor: Offset, angles: List<Float>): Pair<LabelPlacement, Box>? {
+            val all = listOf(variants(p, p.request!!), smaller(p, p.request, base))
+            return listOf(true, false).firstNotNullOfOrNull { onLand ->
+                all.firstNotNullOfOrNull { forms ->
+                    underPieces(i, p, forms, onLand) { _, _, hw, hh -> around(anchor, angles, hw, hh, near) }
+                        ?: underPieces(i, p, forms, onLand) { _, _, _, _ -> inProvince(p) }
+                        ?: underPieces(i, p, forms, onLand) { rf, size, hw, hh -> inProvinceFine(p, angles, rf, size, hw, hh) }
+                }
+            } ?: all.firstNotNullOfOrNull { forms -> underPieces(i, p, forms, onLand = false) { _, _, hw, hh -> around(anchor, angles, hw, hh, 4f * near) } }
+        }
+        fun levelThenTurned(p: LabelPlacement) = if (p.angleDeg == 0f) listOf(0f) else listOf(0f, p.angleDeg)
+        for (i in placed.indices) {
+            if (seated[i]) continue
+            val p = placed[i]
+            // A placement the layout did not make has no request to measure it by: it stays.
+            val box = boxOf(p, p.center) ?: continue
+            if (clearOfPieces(box) && !names.hits(i, box)) names[i] = listOf(box) else blocked += i
+        }
+        for (i in blocked) {
+            val p = placed[i]
+            val noRoom = p.place == NamePlace.NoRoom
+            val forms = variants(p, p.request!!)
+            // [p] in form [rf] at size [s] at [at], with its box.
+            fun variant(rf: LabelRequest, s: Float, at: Offset): Pair<LabelPlacement, Box> {
+                val hw = halfW(rf, s)
+                val hh = halfH(rf, s)
+                val place = if (at == p.center) p.place else if (noRoom) NamePlace.NoRoomAside else NamePlace.Moved
+                val q = p.copy(center = at, size = s, form = rf.form, request = rf, place = place, halfW = if (noRoom) hw else p.halfW, halfH = if (noRoom) hh else p.halfH)
+                return q to Box(at, hw, hh, p.angleDeg)
+            }
+            fun inside(rf: LabelRequest, s: Float, at: Offset) = land.value.ok(rf, at, s, p.angleDeg, onAxis = false)
+            // Its place in a smaller size or its short form, then a place aside clear of everything;
+            // then the same in sizes under its smallest (large text only).
+            fun clearIn(forms: List<Pair<LabelRequest, Float>>, skipOwn: Boolean) =
+                forms.drop(if (skipOwn) 1 else 0).map { (rf, s) -> variant(rf, s, p.center) }.firstOrNull { (_, b) -> clearOfPieces(b) && !names.hits(i, b) }
+                    ?: forms.firstNotNullOfOrNull { (rf, s) ->
+                        val aside = if (noRoom && rf.form == p.form && s == p.size) p.aside else asideSpots(rf, p.center, p.angleDeg, s, reach, mapW, mapH)
+                        aside.asSequence().map { variant(rf, s, it) }.firstOrNull { (q, b) -> clearOfPieces(b) && !names.hits(i, b) && inside(rf, s, q.center) }
+                    }
+            val pick = clearIn(forms, skipOwn = true) ?: clearIn(smaller(p, p.request, base), skipOwn = false)
+            if (pick != null) take(i, pick.first, pick.second) else underLast += i
+        }
+        // A name with no seat clear of the pieces and the seated names takes the nearest clear
+        // place near its token or dot with at least half of it inside its province; else its
+        // first seat anyway, under the pieces.
+        for (s in unseated) {
+            val p = placed[s.i]
+            // Level first, then along the province as the layout turned it.
+            val angles = levelThenTurned(p)
+            fun nearIn(forms: List<Pair<LabelRequest, Float>>) = angles.firstNotNullOfOrNull { angle ->
+                forms.firstNotNullOfOrNull { (rf, size) ->
+                    val hw = halfW(rf, size)
+                    val hh = halfH(rf, size)
+                    // Nearest first: past this no box comes within [near] of the seat.
+                    val nearest = asideSpots(rf, s.seat.at, angle, size, reach, mapW, mapH).asSequence().takeWhile { (it - s.seat.at).getDistance() <= near + hypot(hw, hh) }
+                    nearest.map { at -> at to Box(at, hw, hh, angle) }.firstOrNull { (at, b) ->
+                        b.touchesDisc(s.seat.at, near) && clearOfPieces(b) && !names.hits(s.i, b) && land.value.ok(rf, at, size, angle, onAxis = false)
+                    }?.let { (at, b) -> LabelPlacement(p.id, at, angle, size, NamePlace.Moved, request = rf, form = rf.form, spare = p.spare, floor = p.floor) to b }
                 }
             }
-            (marked ?: touching)?.let { (q, boxes) ->
-                // The names placed after it keep clear of where it now stands.
-                others[self] = boxes
-                return@mapIndexed q
+            // Its forms and sizes near the seat; then, in large text, smaller ones on the axis and near it.
+            val small = smaller(p, p.request!!, base)
+            val pick = nearIn(variants(p, p.request))
+                ?: seatPlaces(p, small, s.seat, reach, land, mapW, mapH).firstOrNull { (_, b) -> clearOfPieces(b) && !names.hits(s.i, b) }
+                ?: nearIn(small)
+            // Under the pieces, on no name: a seat place, a place near the seat, a place in the province.
+            val under = pick
+                ?: s.places.firstOrNull { !names.hits(s.i, it.second) }?.let { (q, b) -> q.copy(place = NamePlace.Covered) to b }
+                ?: lastResort(s.i, p, s.seat.at, angles)
+            when {
+                under != null -> take(s.i, under.first, under.second)
+                s.places.isNotEmpty() -> s.places.first().let { (q, b) -> take(s.i, q.copy(place = NamePlace.Covered), b) }
+                else -> take(s.i, p.copy(place = NamePlace.Covered), boxOf(p, p.center)!!)
             }
-            // Farther off it would read as another province's name: it stays, under the piece.
-            under += p.id
-            p
         }
-        return RestBoard(names, under)
+        // Free names under the pieces, on no name, at their place or as near it as there is room.
+        for (i in underLast) {
+            val p = placed[i]
+            val pick = lastResort(i, p, p.center, listOf(p.angleDeg) + levelThenTurned(p).filter { it != p.angleDeg })
+            if (pick != null) take(i, pick.first, pick.second) else take(i, p.copy(place = NamePlace.Covered), boxOf(p, p.center)!!)
+        }
+        return out
     }
 
-    /** [footprint] of the placed name [p] with box [name] at [at] and the own units it stands [below]. */
-    private fun placementBoxes(p: LabelPlacement, name: Box, below: List<Offset>, at: Offset, fitDp: Float, hw: Float, hh: Float): List<Box> {
-        if (below.isEmpty()) return listOf(name)
-        val h = LINE_EM * p.size
-        return listOf(name) + below.map { u ->
-            val low = belowAt(at, h, u, pieceMap(CLEAR_ZOOM, fitDp, p.ring), gapMap(CLEAR_ZOOM, fitDp))
-            val high = belowAt(at, h, u, pieceMap(MAX_LABEL_ZOOM, fitDp, p.ring), gapMap(MAX_LABEL_ZOOM, fitDp))
-            Box((low + high) / 2f, hw, hh + (low.y - high.y) / 2f, 1f, 0f)
+    /**
+     * How far, in dp at [MAX_LABEL_ZOOM], the box of a name whose token or dot has no clear seat
+     * may stand from the token's or dot's centre ([atRest]): a token with its badge reaches 21 dp
+     * from its centre there, so at most about half a token (11 dp) of map lies between the piece
+     * and its name, and the name still reads as that piece's. Any side will do, so a long name
+     * may stand beside its token.
+     */
+    const val NEAR_DP = 32f
+
+    /** How many times seat places were worked out ([seatPlaces]): once per seat in a layout, never on a board. */
+    internal var seatsWorkedOut = 0
+
+    /**
+     * The forms and sizes a name may take on a board, best first: its own form at its size, its
+     * own form at the smallest size ([LabelPlacement.floor]), its short form
+     * ([LabelPlacement.spare]) at the smallest size. Each as the request in that form, and the size.
+     */
+    private fun variants(p: LabelPlacement, r: LabelRequest): List<Pair<LabelRequest, Float>> {
+        val own = r.withForm(p.form)
+        val out = ArrayList<Pair<LabelRequest, Float>>(3)
+        out += own to p.size
+        if (p.floor < p.size) out += own to p.floor
+        if (p.spare >= 0 && p.spare != p.form) out += r.withForm(p.spare) to p.floor
+        return out
+    }
+
+    /**
+     * The sizes under the smallest a name in large text ([LabelPlacement.floor] above [base], the
+     * smallest size at text 100 %) may still take on a board where it has no place in [variants]:
+     * steps of [SIZE_STEP] down to [base], each in its own form, then its short form. Empty at
+     * text 100 %. The sprites are drawn smaller than they are baked: no new sprite.
+     */
+    private fun smaller(p: LabelPlacement, r: LabelRequest, base: Float): List<Pair<LabelRequest, Float>> {
+        if (!(base < p.floor * 0.999f)) return emptyList()
+        val sizes = ArrayList<Float>()
+        var s = p.floor * SIZE_STEP
+        while (s > base * 1.001f) {
+            sizes += s
+            s *= SIZE_STEP
+        }
+        sizes += base
+        val own = r.withForm(p.form)
+        val spare = if (p.spare >= 0 && p.spare != p.form) r.withForm(p.spare) else null
+        return sizes.flatMap { listOfNotNull(own to it, spare?.let { f -> f to it }) }
+    }
+
+    /**
+     * The land provinces of a layout with their bounds: no name may lie mostly in another land
+     * province than its own ([ok]). The sea may hold it: a fleet on the coast holds its name there.
+     */
+    internal class Land(requests: List<LabelRequest>) {
+        private val land = requests.filter { !it.sea }
+        private val bounds = FloatArray(4 * land.size).also { b ->
+            land.forEachIndexed { k, r ->
+                var x0 = Float.MAX_VALUE
+                var y0 = Float.MAX_VALUE
+                var x1 = -Float.MAX_VALUE
+                var y1 = -Float.MAX_VALUE
+                for (ring in r.rings) {
+                    var j = 0
+                    while (j + 1 < ring.size) {
+                        x0 = min(x0, ring[j].toFloat())
+                        x1 = max(x1, ring[j].toFloat())
+                        y0 = min(y0, ring[j + 1].toFloat())
+                        y1 = max(y1, ring[j + 1].toFloat())
+                        j += 2
+                    }
+                }
+                b[4 * k] = x0
+                b[4 * k + 1] = y0
+                b[4 * k + 2] = x1
+                b[4 * k + 3] = y1
+            }
+        }
+
+        /**
+         * Whether [r]'s name at [size] at [at] turned by [angleDeg] reads as its province's, by the
+         * body of its letters ([bodyShareIn]): at least [ASIDE_SHARE] of it inside its province,
+         * or no more than [ASIDE_SHARE] inside all other land provinces together and, unless it
+         * sits on its piece's axis ([onAxis]: a fleet on the coast holds its name over the sea),
+         * at least [ASIDE_MIN_SHARE] inside its own.
+         */
+        fun ok(r: LabelRequest, at: Offset, size: Float, angleDeg: Float, onAxis: Boolean): Boolean {
+            val own = bodyShareIn(r, r.widthEm, at, size, angleDeg)
+            if (own >= ASIDE_SHARE) return true
+            if (!onAxis && own < ASIDE_MIN_SHARE) return false
+            val reach = r.widthEm * size / 2f + CAP_EM * size
+            var other = 0f
+            for (k in land.indices) {
+                val o = land[k]
+                if (o.id == r.id) continue
+                if (at.x + reach < bounds[4 * k] || at.x - reach > bounds[4 * k + 2] || at.y + reach < bounds[4 * k + 1] || at.y - reach > bounds[4 * k + 3]) continue
+                other += bodyShareIn(o, r.widthEm, at, size, angleDeg)
+                if (other > ASIDE_SHARE) return false
+            }
+            return true
         }
     }
+
+    /**
+     * The top and the bottom, in map pixels, of the piece [seat] at [CLEAR_ZOOM]: a unit's token
+     * with its mark (and its badge on a centre, [PieceReach]), or an empty centre's dot.
+     */
+    private fun seatSpan(seat: LabelObstacle, reach: Reach): Pair<Float, Float> {
+        if (seat.kind == ObstacleKind.Mark) return (seat.at.y - reach.mark) to (seat.at.y + reach.mark)
+        val p = PieceReach.of(seat.kind == ObstacleKind.Ring)
+        return (seat.at.y - p.up * reach.big) to (seat.at.y + p.down * reach.big)
+    }
+
+    /**
+     * The places of [p]'s name ([r] its request) centred on [seat], best first ([atRest]), each
+     * with its tight box ([seatBox]): those on the map that read as the province's ([Land]).
+     * The layout works them out once per seat ([LabelPlacement.seats]); a board works out only a
+     * seat the layout did not foresee.
+     */
+    private fun seatPlaces(p: LabelPlacement, r: LabelRequest, seat: LabelObstacle, reach: Reach, land: Lazy<Land>, mapW: Float, mapH: Float): List<Pair<LabelPlacement, Box>> {
+        seatsWorkedOut++
+        return seatPlaces(p, variants(p, r), seat, reach, land, mapW, mapH)
+    }
+
+    /** [seatPlaces] of [p]'s name in the forms and sizes of [forms] ([variants]). */
+    private fun seatPlaces(p: LabelPlacement, forms: List<Pair<LabelRequest, Float>>, seat: LabelObstacle, reach: Reach, land: Lazy<Land>, mapW: Float, mapH: Float): List<Pair<LabelPlacement, Box>> {
+        val (top, bottom) = seatSpan(seat, reach)
+        class Place(val placement: LabelPlacement, val box: Box, val share: Float, val below: Boolean, val k: Int)
+        val inside = ArrayList<Place>()
+        val coast = ArrayList<Place>()
+        forms.forEachIndexed { k, (rf, s) ->
+            for (below in listOf(true, false)) {
+                val at = seatPivot(seat.at, top, bottom, reach.gap, s, below)
+                val box = seatBox(rf, at, s)
+                if (!box.inside(mapW, mapH)) continue
+                val share = bodyShareIn(rf, rf.widthEm, at, s, 0f)
+                val place = Place(LabelPlacement(p.id, at, 0f, s, NamePlace.Seated, request = rf, form = rf.form, spare = p.spare, floor = p.floor), box, share, below, k)
+                if (share >= ASIDE_SHARE) inside += place else if (land.value.ok(rf, at, s, 0f, onAxis = true)) coast += place
+            }
+        }
+        // The own form at its size first, then at the smallest size, then the short form; below
+        // first in each, wherever half the name is inside. Then the places over the sea, most inside first.
+        inside.sortWith(compareBy<Place>({ it.k }, { !it.below }))
+        coast.sortWith(compareBy<Place>({ -it.share }, { !it.below }, { it.k }))
+        return (inside + coast).map { it.placement to it.box }
+    }
+
+    /**
+     * [placed] with each name's smallest size ([LabelPlacement.floor]), short form
+     * ([LabelPlacement.spare]) and seated places ([LabelPlacement.seats]). The short form is the
+     * shortest form of a name that has shorter ones, kept only where a board may crowd the name
+     * ([mayBeCrowded]): its sprite costs pixels.
+     */
+    private fun withSpares(placed: List<LabelPlacement>, ctx: Ctx): List<LabelPlacement> {
+        val all = placed.map { p ->
+            val r = p.request
+            val spare = if (r != null && r.form < r.shorter.size) r.shorter.size else -1
+            withSeats(p.copy(floor = ctx.floor, spare = spare), ctx)
+        }
+        // The boxes of every name in its own form at the places a board may seat it.
+        val grid = Grid(ctx.mapW, ctx.mapH, CELL_DP / ctx.fitDp)
+        val seated = Placed(grid, all.size)
+        all.forEachIndexed { i, p -> seated[i] = p.seats.flatMap { s -> s.places.filter { it.first.form == p.form }.map { it.second } } }
+        return all.mapIndexed { i, p -> if (p.spare < 0 || mayBeCrowded(i, p, ctx, seated)) p else withSeats(p.copy(spare = -1), ctx) }
+    }
+
+    /**
+     * Whether a board may leave [p]'s name (the [i]-th) in its own form no clear place: at one of
+     * its seats every place in its own form meets a piece another province may hold, or its
+     * place in the layout ([p] itself) meets a place another name may be seated at ([seated]).
+     */
+    private fun mayBeCrowded(i: Int, p: LabelPlacement, ctx: Ctx, seated: Placed): Boolean {
+        val r = p.request ?: return false
+        val pieces = ctx.obstacles
+        val seatCrowded = p.seats.any { s ->
+            s.places.none { (q, b) -> q.form == p.form && !pieces.hitsPiece(i, b) && !pieces.touchesMark(b) }
+        }
+        if (seatCrowded) return true
+        val box = if (p.place == NamePlace.NoRoom) Box(p.center, p.halfW, p.halfH, p.angleDeg) else nameBox(r, p.center, p.angleDeg, p.size)
+        return seated.hits(i, box)
+    }
+
+    /** [p] with its places centred on each of its unit anchors and its dot ([LabelPlacement.seats]). */
+    private fun withSeats(p: LabelPlacement, ctx: Ctx): LabelPlacement {
+        val r = p.request ?: return p
+        val seats = r.ownUnits.map { LabelObstacle(it, r.id, if (r.ring) ObstacleKind.Ring else ObstacleKind.Token) } +
+            listOfNotNull(r.dot?.let { LabelObstacle(it, r.id, ObstacleKind.Mark) })
+        return p.copy(seats = seats.map { SeatPlaces(it.at, it.kind, seatPlaces(p, r, it, ctx.reach, ctx.land, ctx.mapW, ctx.mapH)) })
+    }
+
     /**
      * The places near [centre] a name may move to: points of a grid in the name's own frame, up to
      * [ALONG_REACH] of the chord [along] either side along the name and [ACROSS_REACH] of the chord
@@ -979,7 +1329,7 @@ object ProvinceLabelLayout {
             if (boxes.any { placed.hits(self, it, soft) }) return null
             placed[self] = boxes
             val where = if (spots === p.centre) NamePlace.Centre else NamePlace.Moved
-            return LabelPlacement(r.id, at[ci], p.angle, p.sizes[si], where, spots.below[k]!!, r.ring, request = r, form = r.form)
+            return LabelPlacement(r.id, at[ci], p.angle, p.sizes[si], where, request = r, form = r.form)
         }
         for (si in p.sizes.indices) for (ci in at.indices) tryAt(si, ci)?.let { return it }
         return null
@@ -1004,15 +1354,11 @@ object ProvinceLabelLayout {
             spots.state[k] = BAD
             return BAD
         }
-        val below = belowUnits(r, name, ctx.fitDp)
-        val boxes = footprint(r, name, below, at, s, ctx.fitDp)
+        val boxes = listOf(name)
         val state = clearOfMap(self, boxes, ctx.obstacles, ctx.mapW, ctx.mapH)
         spots.state[k] = state
         if (state == MARKED) spots.marked = true
-        if (state != BAD) {
-            spots.boxes[k] = boxes
-            spots.below[k] = below
-        }
+        if (state != BAD) spots.boxes[k] = boxes
         return state
     }
 
@@ -1085,10 +1431,12 @@ object ProvinceLabelLayout {
      * except where a dislodged disc moves, which [Obstacles] covers whole.
      */
     internal class Reach(fitDp: Float) {
-        private val big = tokenMap(CLEAR_ZOOM, fitDp)
+        /** A token's width at [CLEAR_ZOOM]; [PieceReach] scales by it. */
+        val big = tokenMap(CLEAR_ZOOM, fitDp)
         private val small = tokenMap(MAX_LABEL_ZOOM, fitDp)
-        val token = big / 2f
-        val ring = pieceMap(CLEAR_ZOOM, fitDp, ring = true) / 2f
+
+        /** The farthest a unit's piece with its badge reaches from its anchor ([PieceReach.OnCentre]). */
+        val ring = PieceReach.OnCentre.let { maxOf(it.left, it.right, it.up, it.down) } * big
 
         /** A dislodged disc's centre lies [discNear] to [discFar] from its anchor: it follows the token size. */
         val discNear = PieceSizes.DISLODGED_SHIFT * small
@@ -1096,7 +1444,10 @@ object ProvinceLabelLayout {
 
         /** The disc's radius with the outer half of its ink edge. */
         val disc = (PieceSizes.DISLODGED_RADIUS + PieceSizes.DISLODGED_STROKE / 2f) * big
-        val mark = markerMap(CLEAR_ZOOM, fitDp)
+        val mark = dotMap(CLEAR_ZOOM, fitDp)
+
+        /** The gap between a seated name and its token or dot ([SEAT_GAP_DP]). */
+        val gap = SEAT_GAP_DP / (fitDp * CLEAR_ZOOM)
     }
 
     /** The unit pieces and supply-centre markers bucketed by the cell of their anchor. */
@@ -1117,8 +1468,12 @@ object ProvinceLabelLayout {
         init {
             for (o in all) {
                 val ob = when (o.kind) {
-                    ObstacleKind.Token -> Ob(owner(o.province), o.kind, o.at.x, o.at.y, reach.token, reach.token)
-                    ObstacleKind.Ring -> Ob(owner(o.province), o.kind, o.at.x, o.at.y, reach.ring, reach.ring)
+                    ObstacleKind.Token, ObstacleKind.Ring -> {
+                        // The token, its colour-blind mark at the top right and, on a centre, its badge at the bottom left.
+                        val p = PieceReach.of(o.kind == ObstacleKind.Ring)
+                        val t = reach.big
+                        Ob(owner(o.province), o.kind, o.at.x + (p.right - p.left) / 2f * t, o.at.y + (p.down - p.up) / 2f * t, (p.left + p.right) / 2f * t, (p.up + p.down) / 2f * t)
+                    }
                     ObstacleKind.Mark -> Ob(owner(o.province), o.kind, o.at.x, o.at.y, reach.mark, reach.mark)
                     ObstacleKind.Dislodged -> {
                         // The disc slides along its direction as the token shrinks: one box over the whole slide.
@@ -1149,9 +1504,10 @@ object ProvinceLabelLayout {
         }
 
         /**
-         * Whether a token or ring of a province other than [self], or any dislodged disc, touches
-         * [b]. The own province's unit pushes the name below it instead ([footprint]); a dislodged
-         * disc may stand over the own province's name like any other.
+         * Whether a token (with its mark and badge) of a province other than [self], or any
+         * dislodged disc, touches [b]. A name stands in its province only while no unit is there
+         * ([atRest] centres it on the unit's token otherwise); a dislodged disc may stand over the
+         * own province's name like any other.
          */
         fun hitsPiece(self: Int, b: Box): Boolean = any(b, pieceFar) { o ->
             when (o.kind) {
@@ -1160,6 +1516,9 @@ object ProvinceLabelLayout {
                 ObstacleKind.Mark -> false
             }
         }
+
+        /** Whether any token, its mark or badge, or any dislodged disc touches [b]. */
+        fun hitsAnyPiece(b: Box): Boolean = hitsPiece(Int.MIN_VALUE, b)
 
         /** Whether a supply-centre marker touches [b]. */
         fun touchesMark(b: Box): Boolean = any(b, markFar) { o -> o.kind == ObstacleKind.Mark && b.touchesDisc(Offset(o.cx, o.cy), o.hx) }
@@ -1196,54 +1555,26 @@ object ProvinceLabelLayout {
     /** The box of a name of [size] at [at] turned by [angleDeg], no token band. */
     private fun nameBox(r: LabelRequest, at: Offset, angleDeg: Float, size: Float) = Box(at, halfW(r, size), halfH(r, size), angleDeg)
 
+    /** Half the height of a level name's tight box ([seatBox]): its ink above and below the pivot and the halo; [SEAT_GAP_DP] keeps the space. */
+    private fun seatHalfH(size: Float) = ((INK_UP_EM + INK_DOWN_EM) / 2f + HALO_EM / 2f) * size
+
+    /** How far below the pivot the centre of a level name's tight box lies: the ink reaches further down than up. */
+    private fun seatDrop(size: Float) = (INK_DOWN_EM - INK_UP_EM) / 2f * size
+
+    /** The tight box of [r]'s level name of [size] with its pivot at [at]: the box of a name centred on a token or dot. */
+    internal fun seatBox(r: LabelRequest, at: Offset, size: Float) = Box(Offset(at.x, at.y + seatDrop(size)), halfW(r, size), seatHalfH(size), 1f, 0f)
+
     /**
-     * The boxes a name can cover from [CLEAR_ZOOM] up: the name's own box [name] and, for each
-     * unit anchor of its province it stands [below] ([belowUnits]), the band below that unit's piece
-     * it slides through as the piece shrinks in map pixels up to [MAX_LABEL_ZOOM] ([belowAt]).
+     * The pivot of a level name of [size] centred on [seat]'s axis, just below it ([below]) or
+     * just above: its tight box ([seatBox]) [gap] map pixels from the seat's bottom [bottom] or
+     * top [top].
      */
-    private fun footprint(r: LabelRequest, name: Box, below: List<Offset>, at: Offset, size: Float, fitDp: Float): List<Box> {
-        if (below.isEmpty()) return listOf(name)
-        val out = ArrayList<Box>(1 + below.size)
-        out += name
-        val h = r.lineEm * size
-        for (u in below) {
-            val low = belowAt(at, h, u, pieceMap(CLEAR_ZOOM, fitDp, r.ring), gapMap(CLEAR_ZOOM, fitDp))
-            val high = belowAt(at, h, u, pieceMap(MAX_LABEL_ZOOM, fitDp, r.ring), gapMap(MAX_LABEL_ZOOM, fitDp))
-            // Below a piece the name is level; the band's own half width is the level name's.
-            out += Box((low + high) / 2f, halfW(r, size), halfH(r, size) + (low.y - high.y) / 2f, 1f, 0f)
-        }
-        return out
+    internal fun seatPivot(seat: Offset, top: Float, bottom: Float, gap: Float, size: Float, below: Boolean): Offset {
+        val h = seatHalfH(size)
+        val boxCentre = if (below) bottom + gap + h else top - gap - h
+        return Offset(seat.x, boxCentre - seatDrop(size))
     }
 
-    /**
-     * The unit anchors of [r] whose piece (token or ring) at [CLEAR_ZOOM], no smaller than at any
-     * zoom the name shows at, covers the name with box [name]. The name stands below such a piece
-     * at every zoom, so it never jumps while the map zooms.
-     */
-    private fun belowUnits(r: LabelRequest, name: Box, fitDp: Float): List<Offset> {
-        if (r.ownUnits.isEmpty()) return emptyList()
-        val half = pieceMap(CLEAR_ZOOM, fitDp, r.ring) / 2f
-        return r.ownUnits.filter { u -> name.overlapsSquare(u, half) }
-    }
-
-    /**
-     * Where a name [h] map pixels high (its line box) from [at] stands below a piece [piece] wide
-     * at [unit], level: the top of its line box [gap] below the piece's bottom.
-     */
-    fun belowAt(at: Offset, h: Float, unit: Offset, piece: Float, gap: Float): Offset = Offset(at.x, unit.y + (piece + h) / 2f + gap)
-
-    /**
-     * Where the name of [p] is drawn at [zoom] when its own province has a unit at [unit]: just
-     * below that unit's token or ring when the piece covers the name ([LabelPlacement.below]),
-     * level; else null (the name stands at [LabelPlacement.center], turned by its angle).
-     */
-    fun shownAt(p: LabelPlacement, unit: Offset?, zoom: Float, fitDp: Float): Offset? {
-        if (unit == null || unit !in p.below) return null
-        return belowAt(p.center, LINE_EM * p.size, unit, pieceMap(zoom, fitDp, p.ring), gapMap(zoom, fitDp))
-    }
-
-    /** [BELOW_GAP_DP] in map pixels at [zoom]: the gap between a piece and the name below it. */
-    fun gapMap(zoom: Float, fitDp: Float): Float = BELOW_GAP_DP / (fitDp * zoom)
     /** Length of the chord of [rings] through [p] at [angleDeg] (even-odd); 0 when [p] is outside. */
     fun chord(rings: List<IntArray>, p: Offset, angleDeg: Float): Float {
         val (lo, hi) = chordEnds(rings, p, angleDeg) ?: return 0f
@@ -1581,13 +1912,14 @@ fun provinceLabelRequests(
             p.id, Offset(p.label.x, p.label.y), model.geometry.provinceRings[p.id].orEmpty(), widthEm(text(p), sea), sea, units[p.id].orEmpty(),
             centre = model.geometry.visualCentres[p.id], ring = p.id in model.json.anchors.sc,
             shorter = shorter(p).map { widthEm(it, sea) }.toFloatArray(),
+            dot = model.json.anchors.sc[p.id]?.let { Offset(it[0], it[1]) },
         )
     }
 }
 
 /**
- * Every unit piece and supply-centre marker of [model]: any province may hold a unit in a game, in
- * a K3 ring on a supply centre. Dislodged units' discs are not reserved: on the board at rest a
+ * Every unit piece and supply-centre marker of [model]: any province may hold a unit in a game,
+ * with a badge on a supply centre ([PieceReach.OnCentre]). Dislodged units' discs are not reserved: on the board at rest a
  * name steps aside from a real one ([ProvinceLabelLayout.atRest]).
  */
 fun provinceLabelObstacles(model: MapModel): List<LabelObstacle> {
@@ -1600,7 +1932,7 @@ fun provinceLabelObstacles(model: MapModel): List<LabelObstacle> {
 }
 
 /**
- * The pieces on a board of [model] ([ProvinceLabelLayout.atRest]): a token, or a ring on a supply
+ * The pieces on a board of [model] ([ProvinceLabelLayout.atRest]): a token, or a token with a badge on a supply
  * centre, at the node of each of [units], a red disc beside the node of each of [dislodged], and
  * the mark of each supply centre no unit stands on.
  */

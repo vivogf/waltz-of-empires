@@ -1,5 +1,8 @@
 package io.github.ray.greatpowers.shared.ui
 
+import io.github.ray.greatpowers.shared.map.ResultFocus
+import io.github.ray.greatpowers.shared.map.linkedResults
+import io.github.ray.greatpowers.shared.map.resultTarget
 import io.github.ray.greatpowers.shared.model.DislodgedDto
 import io.github.ray.greatpowers.shared.model.MoveStrengthDto
 import io.github.ray.greatpowers.shared.model.NotCutDto
@@ -7,6 +10,7 @@ import io.github.ray.greatpowers.shared.model.PhaseReportDto
 import io.github.ray.greatpowers.shared.model.ReportOrderDto
 import io.github.ray.greatpowers.shared.model.ScChangeDto
 import io.github.ray.greatpowers.shared.model.StateDto
+import io.github.ray.greatpowers.shared.model.UnitDto
 import io.github.ray.greatpowers.shared.orders.baseOf
 
 /**
@@ -47,6 +51,13 @@ data class ResultsView(
     val diverged: Boolean = false,
     /** Some turn came before this one; for the results of the last Advance, known from its board. */
     val earlier: Boolean = true,
+    /** The order the player picked (android.md §3), its place in [marks]; null: none. */
+    val selected: Int? = null,
+    /**
+     * «До хода»: the map shows the board the chosen part began on, without the result lines. The
+     * pick keeps its target's outline and name pills there, to compare the board with the pick.
+     */
+    val before: Boolean = false,
 ) {
     /** The newest turn: the results of the last Advance. */
     val latest: Boolean get() = turn == null || turn == turns - 1
@@ -123,6 +134,27 @@ data class ResultsView(
             .mapNotNullTo(HashSet()) { p -> board.units.firstOrNull { baseOf(it.province) == p }?.province }
     }
 
+    /**
+     * The units disbanded or destroyed in the chosen part (a dislodged unit with no retreat, a
+     * retreat-phase or winter disband), each on the node it stood on before the part: all of them
+     * under «Все»; under «Мои» the player's and under a power's filter that power's, with or
+     * without an order (the core disbands some with none); and those a drawn order names.
+     */
+    val destroyed: List<UnitDto> by lazy {
+        val named = orders.flatMapTo(HashSet()) { resultFocus(it.order) }
+        report.disbanded.filter { d ->
+            baseOf(d.province) in named || when (val f = listed) {
+                ResultsFilter.All -> true
+                ResultsFilter.Mine -> human.isEmpty() || d.nation == human
+                is ResultsFilter.Power -> d.nation == f.nation
+                ResultsFilter.Contested -> false
+            }
+        }.map { d ->
+            val p = baseOf(d.province)
+            (board.units + board.dislodged).firstOrNull { baseOf(it.province) == p && it.nation == d.nation }?.let { d.copy(province = it.province) } ?: d
+        }
+    }
+
     /** The centre changes drawn: none under «Спорные», a power's own under its filter. */
     val centreChanges: List<ScChangeDto> get() = when (val f = listed) {
         ResultsFilter.Contested -> emptyList()
@@ -150,15 +182,111 @@ data class ResultsView(
     val centresBefore: Map<String, String> get() =
         reports.take(index).flatMap { it.scChanges }.fold(centres) { m, c -> if (c.to.isEmpty()) m - c.province else m + (c.province to c.to) }
 
+    /** The picked order's mark, or null. */
+    val selectedMark: ResultMark? get() = selected?.let { marks.getOrNull(it) }
+
+    /**
+     * What the map shows for the picked order ([ResultFocus]): it and the orders of the same move
+     * ([linkedResults]), its unit's node and the province it aims at ([resultTarget]).
+     */
+    val selection: ResultFocus? get() {
+        val i = selected ?: return null
+        val m = marks.getOrNull(i) ?: return null
+        return ResultFocus(i, linkedResults(marks, i), m.order[0], resultTarget(m.order))
+    }
+
+    /**
+     * A tap on order [index] of [marks] (null: on no order): picks it, or drops the pick when it is
+     * the picked one or [index] is null. Picking returns from «До хода» to the results.
+     */
+    fun tap(index: Int?): ResultsView =
+        if (index == null || index == selected || index !in marks.indices) copy(selected = null) else copy(selected = index, before = false)
+
+    /**
+     * ‹ ([step] -1) / › (1): the previous or next order in [marks], wrapping around; from no pick
+     * › starts at the first and ‹ at the last. Returns from «До хода» to the results.
+     */
+    fun stepOrder(step: Int): ResultsView {
+        val k = marks.size
+        if (k == 0) return this
+        val s = selected
+        val next = if (s == null) (if (step > 0) 0 else k - 1) else ((s + step) % k + k) % k
+        return copy(selected = next, before = false)
+    }
+
+    /** The provinces the camera frames for the picked order: its unit, the unit it serves, its target. */
+    val selectedFocus: List<String> get() = selectedMark?.let { resultFocus(it.order) }.orEmpty()
+
+    /**
+     * The units dislodged before the chosen part, waiting for its retreats, as «До хода» shows
+     * them: beside their provinces, towards where their attackers came from.
+     */
+    val waiting: List<DislodgedDto> get() {
+        val by = reports.getOrNull(index - 1)?.dislodged?.associate { baseOf(it.province) to it.by } ?: startAttackers
+        return board.dislodged.map { DislodgedDto(it.province, it.nation, it.type, by[baseOf(it.province)].orEmpty()) }
+    }
+
+    /**
+     * What the core's report says about the order at [index] of [marks], for the panel: the
+     * numbers of the contested province it aims at ([conflictNumbers]: its score, this order's
+     * strength or what became of its support, or that a convoy paradox decided it) and, when its
+     * unit was dislodged, by whom. Empty when the report says nothing more than the result.
+     */
+    fun notes(index: Int): List<ResultNote> {
+        val m = marks.getOrNull(index) ?: return emptyList()
+        if (diverged || report.phase.type != "Movement") return emptyList()
+        val out = ArrayList<ResultNote>()
+        val target = resultTarget(m.order)
+        val c = allConflicts.firstOrNull { it.province == target && it.contested }
+        val numbers = c?.let { conflictNumbers(it, report) }
+        if (c != null && numbers != null) {
+            if (numbers.uncertain) {
+                out += ResultNote.Uncertain
+            } else {
+                if (numbers.score.isNotEmpty()) out += ResultNote.Score(c.province, numbers.score)
+                numbers.orders[baseOf(m.order[0])].orEmpty().forEach { out += ResultNote.Numbers(it) }
+            }
+        }
+        // A support to an uncontested province still says what became of it, when it did not simply count.
+        if (m.order.getOrNull(1) == "Support" && out.none { (it as? ResultNote.Numbers)?.numbers is OrderNumbers.Support }) {
+            report.supports.firstOrNull { baseOf(it.at) == baseOf(m.order[0]) }?.let { sp ->
+                if (sp.result != "counted" || sp.notCutBy.isNotEmpty()) out += ResultNote.Numbers(OrderNumbers.Support(sp.result, sp.by, sp.reason, sp.notCutBy))
+            }
+        }
+        // A support's own numbers already name the unit that dislodged its supporter.
+        val said = out.any { (it as? ResultNote.Numbers)?.numbers.let { n -> n is OrderNumbers.Support && n.result == "dislodged" } }
+        report.dislodged.firstOrNull { baseOf(it.province) == baseOf(m.order[0]) }?.let { d ->
+            if (d.by.isNotEmpty() && !said) out += ResultNote.DislodgedBy(d.by)
+        }
+        return out
+    }
+
+    private val allConflicts: List<Conflict> by lazy { if (diverged) emptyList() else ResultsBoard.conflicts(report, board) }
+
     /** The chosen part has no orders and no centre changes at all (not only none the filter keeps). */
     val phaseEmpty: Boolean get() = report.orders.isEmpty() && report.scChanges.isEmpty()
+
+    /**
+     * The orders [filter] keeps, «Спорные» from its first conflict. The picked order stays picked
+     * when the filter still shows it (found again by its order and nation), else the pick drops.
+     * «Спорные» always drops it, so its conflict card and ‹ › for the conflicts show.
+     * The map shows the turn again: «До хода» has its chip only in the order card, which the
+     * conflict card and the filter notes replace.
+     */
+    fun withFilter(filter: ResultsFilter): ResultsView {
+        val next = copy(filter = filter, conflict = 0, selected = null, before = false)
+        if (filter == ResultsFilter.Contested) return next
+        val m = selectedMark ?: return next
+        val i = next.marks.indexOfFirst { it.order == m.order && it.nation == m.nation }
+        return if (i < 0) next else next.copy(selected = i)
+    }
 
     /**
      * The view of part [part], at its first conflict; a power filter whose power gave no orders
      * there becomes «Все» (its dot is not shown in that part).
      */
     fun withPart(part: Int): ResultsView {
-        val next = copy(part = part.coerceIn(0, model.parts.lastIndex), conflict = 0)
+        val next = copy(part = part.coerceIn(0, model.parts.lastIndex), conflict = 0, selected = null, before = false)
         val f = filter
         return if (f is ResultsFilter.Power && next.report.orders.none { it.nation == f.nation }) next.copy(filter = ResultsFilter.All) else next
     }
@@ -196,6 +324,21 @@ data class ResultsView(
                 before.dislodged.associate { it.province to it.attackerFrom }, earlier = earlier,
             )
     }
+}
+
+/** One thing the results panel says about a picked order ([ResultsView.notes]). */
+sealed interface ResultNote {
+    /** The contested [province] the order aims at and its [score] ([ConflictNumbers.score]). */
+    data class Score(val province: String, val score: List<String>) : ResultNote
+
+    /** This order's own numbers in that conflict. */
+    data class Numbers(val numbers: OrderNumbers) : ResultNote
+
+    /** The order's unit was dislodged by the unit from [by]. */
+    data class DislodgedBy(val by: String) : ResultNote
+
+    /** A convoy paradox decided the conflict: no numbers explain it. */
+    data object Uncertain : ResultNote
 }
 
 /** What the conflict card says about one order of a conflict, from the core's strength lists. */

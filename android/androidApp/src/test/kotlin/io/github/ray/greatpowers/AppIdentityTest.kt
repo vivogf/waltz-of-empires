@@ -147,7 +147,25 @@ class AppIdentityTest {
         assertEquals(emptyList<String>(), texts.filter { it.readText().contains(OLD_REPO) }.map { it.relativeTo(root).path })
     }
 
+    /**
+     * The public contact address (owner's choice, 2026-12-15) is written by hand in the docs, the store texts and
+     * the F-Droid recipe; Play Console's privacy rules want it in the privacy policy. Every copy must match the app.
+     */
+    @Test
+    fun theContactAddressIsTheSameEverywhere() {
+        val sourceCode = "android/shared/src/commonMain/kotlin/io/github/ray/greatpowers/shared/ui/SourceCode.kt"
+        val email = Regex("""const val CONTACT_EMAIL\s*=\s*"([^"]+)"""").find(read(sourceCode))?.groupValues?.get(1)
+        assertEquals(CONTACT_EMAIL, email)
+        val copies = listOf(
+            "PRIVACY.md", "SECURITY.md", "README.md", "README.ru.md", "CONTRIBUTING.md", "docs/RELEASE.md",
+            "fastlane/metadata/android/en-US/full_description.txt", "fastlane/metadata/android/ru/full_description.txt",
+        )
+        assertEquals(emptyList<String>(), copies.filter { !read(it).contains(CONTACT_EMAIL) })
+        assertTrue(Regex("""(?m)^AuthorEmail: ${Regex.escape(CONTACT_EMAIL)}$""").containsMatchIn(read("fdroid/$APP_ID.yml")))
+    }
+
     private companion object {
+        const val CONTACT_EMAIL = "waltz_of_empires@proton.me"
         const val REPO_URL = "https://github.com/vivogf/waltz-of-empires"
         // Split so that the tree holds no copy of the old link, not even here.
         const val OLD_REPO = "github.com" + "/ray/greatpowers"

@@ -1,6 +1,6 @@
 # Privacy policy
 
-Waltz of Empires. Last updated: 2026-12-11.
+Waltz of Empires. Last updated: 2026-12-15.
 
 ## Short version
 
@@ -24,10 +24,11 @@ The app collects no personal data. It sends nothing anywhere.
 
 The app collects no data from anyone, children included.
 
+## Contact
+
+Questions about this policy or the app: waltz_of_empires@proton.me,
+or the issue tracker: https://github.com/vivogf/waltz-of-empires/issues
+
 ## Changes
 
 If this policy changes, the new version will be published in this file with a new date.
-
-## Contact
-
-Ask questions in the issue tracker: https://github.com/vivogf/waltz-of-empires/issues

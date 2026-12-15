@@ -171,7 +171,8 @@ class MapNamesTimingBenchmark {
                 Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setClassName(PACKAGE, "${BenchmarkUi.NAMESPACE}.MainActivity")
             }
         }
-        startActivityAndWait(intent.putExtra("seed", "1"))
+        // wwii and civilwar are hidden from the New game sheet without the extra.
+        startActivityAndWait(intent.putExtra("seed", "1").putExtra(BenchmarkUi.ALL_MAPS_EXTRA, "true"))
     }
 
     private fun MacrobenchmarkScope.goHome() {

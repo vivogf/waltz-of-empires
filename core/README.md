@@ -22,6 +22,7 @@ engine can implement the same contract.
 | `bot/`, `bot/random/` | bot interface, options-path helper and the random bot (our own code, not imported from the bench) |
 | `bot/heuristic/` | heuristic product bot (levels `easy`, `normal`), see "Bots" |
 | `bot/search/` | search product bot (level `hard`) built on the heuristic, see "Bots" |
+| `cmd/botgame/` | plays a bot game and writes chosen seasons as the jvmTest fixture `results/am-bot-game.json` (command line in its `main.go` header) |
 | `cmd/corecli/` | terminal driver of the JSON API |
 | `cmd/graphdump/` | prints `GraphJSON(<variant>)` for mapgen |
 | `cmd/vdipconv/` | vDiplomacy → godip converter; pinned source cache in `cmd/vdipconv/testdata/vdiplomacy/`; see `cmd/vdipconv/README.md` |

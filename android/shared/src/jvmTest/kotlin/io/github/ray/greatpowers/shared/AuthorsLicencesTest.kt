@@ -8,6 +8,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -15,17 +16,26 @@ import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import io.github.ray.greatpowers.shared.resources.Res
 import io.github.ray.greatpowers.shared.testing.fixtureVariants
 import io.github.ray.greatpowers.shared.testing.runAt
+import io.github.ray.greatpowers.shared.ui.AGPL_PATH
 import io.github.ray.greatpowers.shared.ui.AuthorsScreen
+import io.github.ray.greatpowers.shared.ui.CONTACT_EMAIL
 import io.github.ray.greatpowers.shared.ui.EB_GARAMOND_OFL_PATH
+import io.github.ray.greatpowers.shared.ui.GO_LICENSE_PATH
+import io.github.ray.greatpowers.shared.ui.GPL_PATH
+import io.github.ray.greatpowers.shared.ui.PRIVACY_URL
 import io.github.ray.greatpowers.shared.ui.SOURCE_URL
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** Authors & Licenses (VAL-LEGAL-008): app licence, source link, disclaimer and the shipped font licence. */
+/**
+ * Authors & Licenses (VAL-LEGAL-008): app licence, source link, copyright and no-warranty line,
+ * privacy line and link, disclaimer, the shipped licence texts (GPL, AGPL, Go) and the font licence.
+ */
 @OptIn(ExperimentalTestApi::class)
 class AuthorsLicencesTest {
     private val variants = fixtureVariants()
@@ -40,6 +50,9 @@ class AuthorsLicencesTest {
     private fun ComposeUiTest.text(tag: String): String =
         onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().config
             .getOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text }.orEmpty()
+
+    private fun ComposeUiTest.has(tag: String): Boolean =
+        onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
 
     private fun ComposeUiTest.show(handler: UriHandler) {
         setContent {
@@ -89,6 +102,56 @@ class AuthorsLicencesTest {
         assertTrue(text("authors-app").contains("GPL-3.0"))
         val disclaimer = text("authors-disclaimer")
         assertTrue(disclaimer.contains("Diplomacy®") && disclaimer.contains("Hasbro"), disclaimer)
+    }
+
+    @Test
+    fun showsTheCopyrightNoWarrantyAndPrivacyLinesWithAWorkingPrivacyLink() {
+        for ((locale, warranty) in listOf("en" to "NO WARRANTY", "ru" to "БЕЗ КАКИХ-ЛИБО ГАРАНТИЙ")) runAt(locale = locale) {
+            val handler = RecordingUriHandler()
+            show(handler)
+            val line = text("authors-warranty")
+            assertTrue(line.contains("©") && line.contains("Waltz of Empires") && line.contains(warranty), line)
+            assertTrue(text("authors-privacy").isNotBlank(), locale)
+            assertEquals(PRIVACY_URL, text("authors-privacy-link"))
+            onNodeWithTag("authors-privacy-link").performScrollTo().performClick()
+            waitForIdle()
+            assertEquals(listOf(PRIVACY_URL), handler.opened)
+        }
+        assertTrue(File("../../PRIVACY.md").isFile, "the privacy link leads to PRIVACY.md in the repository")
+    }
+
+    @Test
+    fun showsTheContactAddressWithAMailLink() {
+        for (locale in listOf("en", "ru")) runAt(locale = locale) {
+            val handler = RecordingUriHandler()
+            show(handler)
+            assertTrue(text("authors-contact").isNotBlank(), locale)
+            assertEquals(CONTACT_EMAIL, text("authors-contact-link"))
+            onNodeWithTag("authors-contact-link").performScrollTo().performClick()
+            waitForIdle()
+            assertEquals(listOf("mailto:$CONTACT_EMAIL"), handler.opened)
+        }
+    }
+
+    @Test
+    fun everyLicenceTextOpensOnTapAndClosesAgain() = runAt {
+        show(RecordingUriHandler())
+        for ((id, mark) in listOf("gpl" to "GNU GENERAL PUBLIC LICENSE", "agpl" to "GNU AFFERO GENERAL PUBLIC LICENSE", "go" to "Copyright 2009 The Go Authors")) {
+            assertFalse(has("licence-text:$id"), "$id is closed at first")
+            onNodeWithTag("licence:$id").performScrollTo().performClick()
+            waitUntil(timeoutMillis = 10_000) { has("licence-text:$id") && text("licence-text:$id").contains(mark) }
+            onNodeWithTag("licence:$id").performScrollTo().performClick()
+            waitForIdle()
+            assertFalse(has("licence-text:$id"), "$id closes on a second tap")
+        }
+    }
+
+    @Test
+    fun bundledLicenceTextsAreTheRepositoryFiles() {
+        assertContentEquals(File("../../LICENSE").readBytes(), runBlocking { Res.readBytes(GPL_PATH) })
+        assertContentEquals(File("../../LICENSES/AGPL-3.0-or-later.txt").readBytes(), runBlocking { Res.readBytes(AGPL_PATH) })
+        val go = runBlocking { Res.readBytes(GO_LICENSE_PATH) }.decodeToString()
+        assertTrue(go.startsWith("Copyright 2009 The Go Authors.") && go.contains("Redistribution and use in source and binary forms"), go.take(200))
     }
 
     @Test

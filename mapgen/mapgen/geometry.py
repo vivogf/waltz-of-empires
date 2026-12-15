@@ -60,19 +60,19 @@ def load_atoms(zip_path: Path, frame: Frame) -> list[Atom]:
     clip = box(lon0, lat0, lon1, lat1)
     rect = frame.rect()
     out = []
-    reader = shapefile.Reader(str(zip_path))
-    for sr in reader.iterShapeRecords():
-        bx0, by0, bx1, by1 = sr.shape.bbox
-        if bx1 < lon0 or bx0 > lon1 or by1 < lat0 or by0 > lat1:
-            continue
-        g = shapely.make_valid(shape(sr.shape.__geo_interface__)).intersection(clip)
-        if g.is_empty:
-            continue
-        g = polygonal(shapely.make_valid(frame.project(g)).intersection(rect))
-        if g.is_empty:
-            continue
-        r = sr.record.as_dict()
-        out.append(Atom(r["adm1_code"], r["name"], r["admin"], g))
+    with shapefile.Reader(str(zip_path)) as reader:
+        for sr in reader.iterShapeRecords():
+            bx0, by0, bx1, by1 = sr.shape.bbox
+            if bx1 < lon0 or bx0 > lon1 or by1 < lat0 or by0 > lat1:
+                continue
+            g = shapely.make_valid(shape(sr.shape.__geo_interface__)).intersection(clip)
+            if g.is_empty:
+                continue
+            g = polygonal(shapely.make_valid(frame.project(g)).intersection(rect))
+            if g.is_empty:
+                continue
+            r = sr.record.as_dict()
+            out.append(Atom(r["adm1_code"], r["name"], r["admin"], g))
     out.sort(key=lambda a: a.code)
     return out
 
@@ -227,13 +227,13 @@ def natural_earth_rivers(frame: Frame, names: list[str]):
     lon0, lat0, lon1, lat1 = frame.lonlat_bbox()
     clip = box(lon0, lat0, lon1, lat1)
     out = []
-    reader = shapefile.Reader(str(fetch.ensure("ne_10m_rivers_lake_centerlines.zip")))
-    for sr in reader.iterShapeRecords():
-        if sr.record.as_dict()["name"] not in names:
-            continue
-        g = shape(sr.shape.__geo_interface__).intersection(clip)
-        if not g.is_empty:
-            out.append(frame.project(g.segmentize(0.05)))
+    with shapefile.Reader(str(fetch.ensure("ne_10m_rivers_lake_centerlines.zip"))) as reader:
+        for sr in reader.iterShapeRecords():
+            if sr.record.as_dict()["name"] not in names:
+                continue
+            g = shape(sr.shape.__geo_interface__).intersection(clip)
+            if not g.is_empty:
+                out.append(frame.project(g.segmentize(0.05)))
     return shapely.line_merge(shapely.union_all(out)) if out else shapely.LineString()
 
 
@@ -302,12 +302,12 @@ def partition(spec: Spec, frame: Frame, graph: Graph, atoms: list[Atom]) -> Part
 
         wanted = set(spec.lakes)
         found, lakes = set(), []
-        reader = shapefile.Reader(str(fetch.ensure("ne_10m_lakes.zip")))
-        for sr in reader.iterShapeRecords():
-            name = sr.record.as_dict()["name"]
-            if name in wanted and sr.record.as_dict()["featurecla"] != "Reservoir":
-                found.add(name)
-                lakes.append(frame.project(shapely.make_valid(shape(sr.shape.__geo_interface__))).intersection(rect))
+        with shapefile.Reader(str(fetch.ensure("ne_10m_lakes.zip"))) as reader:
+            for sr in reader.iterShapeRecords():
+                name = sr.record.as_dict()["name"]
+                if name in wanted and sr.record.as_dict()["featurecla"] != "Reservoir":
+                    found.add(name)
+                    lakes.append(frame.project(shapely.make_valid(shape(sr.shape.__geo_interface__))).intersection(rect))
         if wanted - found:
             raise ValueError(f"spec.lakes: unknown Natural Earth lakes: {sorted(wanted - found)}")
         lake_water = polygonal(shapely.union_all(lakes))

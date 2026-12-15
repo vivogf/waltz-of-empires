@@ -76,7 +76,7 @@ APK=android/androidApp/build/outputs/apk/release/androidApp-release.apk
 $BT/apksigner verify --print-certs -v $APK     # v2 signature, key certificate
 bash scripts/check-16k.sh $APK                   # 16 KB pages, only arm64-v8a and x86_64
 $BT/aapt2 dump permissions $APK                  # permissions
-bash scripts/check-apk-legal.sh $APK             # name, art, fonts, no DumbBot and no trackers
+bash scripts/check-apk-legal.sh $APK             # name, art, fonts, licence texts, no DumbBot and no trackers (art check needs godip/ at the repo root)
 bash scripts/check-third-party.sh                # THIRD_PARTY.md matches the dependencies
 bash scripts/check-release-repro.sh              # two clean builds give the same APK
 ```

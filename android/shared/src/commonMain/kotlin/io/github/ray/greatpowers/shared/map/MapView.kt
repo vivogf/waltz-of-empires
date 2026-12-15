@@ -158,6 +158,8 @@ fun MapView(
     reach: EnemyReach? = null,
     convoyOnly: Set<String> = emptySet(),
     targetConvoy: Map<String, String> = emptyMap(),
+    resultFocus: ResultFocus? = null,
+    onResultTap: ((Int?) -> Unit)? = null,
 ) {
     val outer = LocalDensity.current
     val labelScale = LocalMapFontScale.current ?: outer.fontScale
@@ -166,7 +168,7 @@ fun MapView(
         MapViewBody(
             model, state, modifier, viewport, tileLoader, selected, onSelect, onSelectDislodged, targets, orders,
             animReports, animAfter, animClockMs, animFrozenMs, onAnimFinished, colorBlind, interactive,
-            targetDots, onTarget, targetsAccessible, results, reach, convoyOnly, targetConvoy,
+            targetDots, onTarget, targetsAccessible, results, reach, convoyOnly, targetConvoy, resultFocus, onResultTap,
         )
     }
 }
@@ -210,6 +212,8 @@ private fun MapViewBody(
     reach: EnemyReach?,
     convoyOnly: Set<String>,
     targetConvoy: Map<String, String>,
+    resultFocus: ResultFocus?,
+    onResultTap: ((Int?) -> Unit)?,
 ) {
     // While the turn results show, the map shows the board their phase left (the centres as they were before it).
     @Suppress("NAME_SHADOWING")
@@ -222,6 +226,11 @@ private fun MapViewBody(
     val pulse = rememberTargetPulse(targets.isNotEmpty() || targetDots.isNotEmpty())
     val currentOnSelectDislodged by rememberUpdatedState(onSelectDislodged)
     val currentDislodged by rememberUpdatedState(state.dislodged)
+    val currentResults by rememberUpdatedState(results)
+    val currentOnResultTap by rememberUpdatedState(onResultTap)
+    val resultReachPx = with(LocalDensity.current) { RESULT_TAP_REACH.toPx() }
+    val resultWidthPx = with(LocalDensity.current) { RESULT_LINE_WIDTH.toPx() }
+    val currentHuman by rememberUpdatedState(state.human)
     val tokenPx = with(LocalDensity.current) { TOKEN_SIZE.toPx() }
     val cache = remember(model) { TileCache(loader = tileLoader) }
     DisposableEffect(cache) { onDispose { cache.clear() } }
@@ -248,6 +257,10 @@ private fun MapViewBody(
     val frozenSample = if (timeline != null && animFrozenMs != null) timeline.sample(animFrozenMs) else null
     // Baked tokens would stay at the start anchors while the live tokens move.
     val shown = if (timeline != null) state.copy(units = emptyList(), dislodged = emptyList()) else state
+    // The turn results ring each centre that changed owner; around a badge the pieces draw the ring under the tokens.
+    val changeRings = remember(model, results, state.human) { results?.let { changeRings(model, it, state.human) }.orEmpty() }
+    // Under a pick, the provinces whose change rings keep full strength.
+    val ringsNamed = remember(results, resultFocus) { if (results != null && resultFocus != null) linkedProvinces(results.marks, resultFocus.linked) else null }
     val patterns = if (colorBlind) model.powerPatterns else emptyMap()
     val overlay = rememberOverlayTiles(model, shown, animAfter, viewport, patterns)
     val borderTiles = rememberBorderTiles(overlay.borders, viewport)
@@ -296,6 +309,16 @@ private fun MapViewBody(
                                 val view = downView
                                 val contentPoint = (at - Offset(view.offsetX, view.offsetY)) / view.zoom
                                 val token = tokenContentPx(tokenPx, view.zoom)
+                                // The turn results: a tap picks the order of the line or token under the finger.
+                                val shownResults = currentResults
+                                val resultTap = currentOnResultTap
+                                if (shownResults != null && resultTap != null) {
+                                    val fit = view.fitScale
+                                    val shapes = plannedResults(model, shownResults, fit, view.zoom, tokenPx, resultWidthPx, currentHuman)
+                                    val destroyed = plannedDestroyed(model, shownResults, fit, view.zoom, tokenPx, resultWidthPx, currentHuman)
+                                    resultTap(pickResult(model, shownResults, shapes, destroyed, contentPoint, fit, token, resultReachPx / view.zoom))
+                                    return@detectMapGestures
+                                }
                                 // The painted disc of a dislodged unit owns its touches, even over a target.
                                 val hit = currentDislodged.lastOrNull { unit ->
                                     dislodgedCenter(model, unit.province, view.fitScale, token)?.let { center ->
@@ -325,6 +348,7 @@ private fun MapViewBody(
                         mapReach = reach?.provinces.orEmpty()
                         mapOrders = orders
                         if (results != null) mapResults = results.marks.map { it.order + it.result }
+                        if (resultFocus != null) mapResultFocus = listOf(resultFocus.selected) + (resultFocus.linked - resultFocus.selected).sorted()
                         // A sample that changes every frame would flood accessibility with tree updates
                         // (and stall UI tools until the motion ends), so it is published only when frozen.
                         animSample = frozenSample
@@ -380,7 +404,15 @@ private fun MapViewBody(
                     MapContentLayer.Overlay -> OverlayLayer(overlay, viewport, contentW, contentH, fit, Modifier.fillMaxSize())
                     MapContentLayer.Borders -> BorderLayer(borderTiles, viewport, Modifier.fillMaxSize())
                     // While a turn plays, its frames draw the centres with the moving tokens.
-                    MapContentLayer.Pieces -> MapPieces(model, shown, names.content, viewport, patterns, showCentres = timeline == null, Modifier.fillMaxSize())
+                    MapContentLayer.Pieces -> MapPieces(
+                        model, shown, names.content, viewport, patterns, showCentres = timeline == null, Modifier.fillMaxSize(),
+                        // The turn results show a dislodged unit as variant Б does: on a magenta disc.
+                        dislodgedDisc = if (results != null) ResultColors.Retreat else DislodgedColor,
+                        changeRings = changeRings,
+                        ringsNamed = ringsNamed,
+                        // While a turn plays the names keep the board it starts from, and switch once when it ends.
+                        namesBoard = state,
+                    )
                     MapContentLayer.TurnPieces -> TurnPieces(model, timeline, { animFrozenMs ?: animClockMs() }, viewport, Modifier.fillMaxSize(), patterns, state.supplyCenters, state.human)
                     MapContentLayer.Targets -> {
                         TargetHighlight(model, targets, viewport, Modifier.fillMaxSize()) { pulse.value }
@@ -388,8 +420,8 @@ private fun MapViewBody(
                         if (reach != null) ReachHighlight(model, reach.provinces, model.powerColors[reach.nation] ?: Color.Gray, viewport, Modifier.fillMaxSize())
                     }
                     MapContentLayer.Selection -> SelectionHighlight(model, selected, viewport, Modifier.fillMaxSize())
-                    MapContentLayer.Results -> if (results != null) ResultMarks(model, results, viewport, Modifier.fillMaxSize())
-                    MapContentLayer.Orders -> OrderMarks(model, orders, viewport, Modifier.fillMaxSize(), retreatFrom, state.units, state.dislodged, convoyOnly)
+                    MapContentLayer.Results -> if (results != null) ResultMarks(model, results, viewport, Modifier.fillMaxSize(), state.human, patterns, resultFocus)
+                    MapContentLayer.Orders -> OrderMarks(model, orders, viewport, Modifier.fillMaxSize(), retreatFrom, state.units, state.dislodged, convoyOnly, state.supplyCenters, state.human, patterns)
                 }
                 if (interactive) ProvinceNodes(model, fit, labels, selected, currentOnSelect)
                 if (timeline == null && interactive) {
@@ -397,6 +429,7 @@ private fun MapViewBody(
                     DislodgedNodes(model, state.dislodged, fit, viewport, labels, patterns, currentOnSelectDislodged)
                 }
             }
+            if (resultFocus != null) ResultEndNames(model, resultFocus, state.units, labels, viewport, tokenPx, results, state.human)
             if (interactive && targetDots.isNotEmpty()) {
                 TargetDots(model, targetDots, viewport, pulse, targetsAccessible, targetConvoy) { currentOnTarget(it, null) }
             }
@@ -801,13 +834,18 @@ private fun OverlayLayer(tiles: OverlayTileBoard, viewport: MapViewport, content
 }
 
 /** A unit token to draw: its unit, anchor (map pixels) and power colour. */
-private class PieceUnit(val unit: UnitDto, val at: Offset, val colour: Color)
+private class PieceUnit(val unit: UnitDto, val at: Offset, val colour: Color) {
+    /** The unit's province without its coast. */
+    val base = unit.province.substringBefore('/')
+}
 
 /**
  * Names, supply-centre markers and unit tokens, drawn live at the view's zoom in the map content
- * box ([overlayLayers]). The names are sprites ([MapNames]): a frame only moves, scales and fades
+ * box ([overlayLayers]), with the turn results' [changeRings] around badges over the pieces (under a
+ * pick, those of provinces not in [ringsNamed] faded). The names are sprites ([MapNames]): a frame only moves, scales and fades
  * bitmaps, so a pinch shows each name at its fixed map size with its own fade, without a bake.
- * Its own layer keeps the zoom redraws off the static layers below.
+ * Its own layer keeps the zoom redraws off the static layers below. The names stand where the
+ * units and dislodged units of [namesBoard] put them ([ProvinceLabelLayout.atRest]).
  */
 @Composable
 private fun MapPieces(
@@ -818,26 +856,42 @@ private fun MapPieces(
     patterns: Map<String, String>,
     showCentres: Boolean,
     modifier: Modifier,
+    dislodgedDisc: Color = DislodgedColor,
+    changeRings: List<ChangeRing> = emptyList(),
+    ringsNamed: Set<String>? = null,
+    namesBoard: StateDto = state,
 ) {
+    val ringFade = remember { Paint().apply { alpha = DIMMED_ALPHA } }
     val density = LocalDensity.current
     val tokenPx = with(density) { TOKEN_SIZE.toPx() }
     val markerPx = with(density) { SC_RADIUS.toPx() }
     val units = remember(model, state.units) {
         state.units.mapNotNull { u -> model.unitAnchor(u.province)?.let { PieceUnit(u, it, model.powerColors[u.nation] ?: Color.Gray) } }
     }
-    val unitAt = remember(units) { units.associate { it.unit.province.substringBefore('/') to it.at } }
     val unitAts = remember(units) { units.map { it.at } }
     val centres = remember(model, state.units, state.supplyCenters, state.human, showCentres) {
         if (showCentres) centrePieces(model, state) else emptyList()
     }
     val dislodged = state.dislodged
     val fitDp = viewport.fitScale / density.density
-    // A name a piece of this board stands over steps aside, or stays under it with no clear spot near.
-    val placements = remember(names, model, state.units, dislodged, fitDp) {
+    // Names sit on their unit's or empty centre's axis, step aside from the pieces, or stay under them.
+    // No pan input: names never jump. [namesBoard], not the pieces drawn here: a turn draws its own.
+    val placements = remember(names, model, namesBoard.units, namesBoard.dislodged, fitDp) {
         names?.let { n ->
-            val pieces = boardPieces(model, state.units.map { it.province }, dislodged.map { it.province })
-            ProvinceLabelLayout.atRest(n.placements, pieces, unitAt, model.width.toFloat(), model.height.toFloat(), fitDp)
+            val pieces = boardPieces(model, namesBoard.units.map { it.province }, namesBoard.dislodged.map { it.province })
+            ProvinceLabelLayout.atRest(n.placements, pieces, model.width.toFloat(), model.height.toFloat(), fitDp)
         }
+    }
+    // The tokens that a badge of another unit may reach, drawn again after the badges with their own
+    // badges (restackOrder). Found once per board at the farthest zoom, where the pieces reach most.
+    val fit0 = viewport.fitScale
+    val minZoom = viewport.minZoom
+    val restack = remember(units, centres, fit0, minZoom, tokenPx, markerPx) {
+        val grow = minZoom.pow(PieceSizes.GROWTH) / minZoom / fit0.coerceAtLeast(1e-6f)
+        val badgeOf = centres.filter { it.badge }.associateBy { it.province }
+        val badges = units.map { badgeOf[it.base] }
+        val radius = FloatArray(units.size) { i -> badges[i]?.let { scBadgeRadius(markerPx * grow, it.own) } ?: 0f }
+        restackOrder(units.map { it.at }, radius, tokenPx * grow).map { units[it] to badges[it] }
     }
     // Baked off the main thread (about 10–40 ms on a phone): until it is ready, and while colour-blind
     // marks are baked in, the pieces are drawn as vector paths.
@@ -856,30 +910,39 @@ private fun MapPieces(
         val token = tokenPx * grow
         val markerRadius = markerPx * grow * k
         val visible = viewport.visibleMapRect()
-        // A mark that a token or ring would cover is drawn above the tokens, so all centres stay
+        // A dot that a token or badge would cover is drawn above them, so all centres stay
         // visible. Positions stay in map pixels: the sizes are divided by the fit instead.
         val markers = layerCentres(centres, unitAts, markerRadius / fit, token * k / fit)
+        fun drawToken(u: PieceUnit) {
+            val mark = patterns[u.unit.nation]
+            if (stamps?.draw(this, StampKey(StampKind.Token, u.colour, u.unit.type == "Fleet", mark), u.at * fit, token * k / 2f) != true) {
+                drawUnitToken(u.unit.type, u.at * fit, token * k, u.colour, mark)
+            }
+        }
+        fun drawBadge(c: CentrePiece) {
+            val fill = model.centreColour(c.owner)
+            val at = scBadgeCentre(c.at * fit, token * k)
+            if (stamps?.draw(this, StampKey(StampKind.Badge, fill, own = c.own), at, markerRadius) != true) drawScBadge(at, markerRadius, fill, c.own)
+        }
         for (layer in overlayLayers()) {
             when (layer) {
                 OverlayLayer.MarkersUnder -> markers.under.forEach { drawCentreMark(model, stamps, it, fit, markerRadius) }
-                OverlayLayer.ProvinceLabels -> if (names != null && placements != null) drawProvinceNames(names, placements, unitAt, fit, zoom, visible, namesFade.value)
-                OverlayLayer.Rings -> markers.rings.forEach { c ->
-                    val fill = model.centreColour(c.owner)
-                    if (stamps?.draw(this, StampKey(StampKind.Ring, fill, gold = c.gold), c.at * fit, token * k / 2f) != true) {
-                        drawCentreRing(c.at * fit, token * k, fill, c.gold)
-                    }
-                }
-                OverlayLayer.Tokens -> units.forEach { u ->
-                    val mark = patterns[u.unit.nation]
-                    if (stamps?.draw(this, StampKey(StampKind.Token, u.colour, u.unit.type == "Fleet", mark), u.at * fit, token * k / 2f) != true) {
-                        drawUnitToken(u.unit.type, u.at * fit, token * k, u.colour, mark)
+                OverlayLayer.ProvinceLabels -> if (names != null && placements != null) drawProvinceNames(names, placements, fit, zoom, visible, namesFade.value)
+                OverlayLayer.ChangeRings -> drawBadgeRings(changeRings, fit, token * k, markerRadius, zoom, ringsNamed, ringFade)
+                OverlayLayer.Tokens -> units.forEach { drawToken(it) }
+                OverlayLayer.Badges -> {
+                    markers.badges.forEach { drawBadge(it) }
+                    // A badge stays under the token of any other unit: such tokens come again, with their badges.
+                    restack.forEach { (u, c) ->
+                        drawToken(u)
+                        if (c != null) drawBadge(c)
                     }
                 }
                 OverlayLayer.MarkersOver -> markers.over.forEach { drawCentreMark(model, stamps, it, fit, markerRadius) }
                 // Dislodged units (Retreat phase): beside the unit that took their place, on a red disc.
                 OverlayLayer.Dislodged -> dislodged.forEach { d ->
                     val at = dislodgedCenter(model, d.province, fit, token * k) ?: return@forEach
-                    drawDislodgedToken(d.type, at, token * k, model.powerColors[d.nation] ?: Color.Gray, patterns[d.nation])
+                    drawDislodgedToken(d.type, at, token * k, model.powerColors[d.nation] ?: Color.Gray, patterns[d.nation], dislodgedDisc)
                 }
             }
         }
@@ -889,47 +952,46 @@ private fun MapPieces(
 /** The fill of a centre owned by [owner] (null or a power without a colour: neutral). */
 internal fun MapModel.centreColour(owner: String?): Color? = owner?.let { powerColors[it] }
 
-/** Draws the empty-centre mark [c] ([c.at][CentrePiece.at] in map pixels) from its stamp, or as vector paths. */
+/** Draws the empty-centre dot [c] ([c.at][CentrePiece.at] in map pixels) from its stamp, or as vector paths. */
 private fun DrawScope.drawCentreMark(model: MapModel, stamps: MapStamps?, c: CentrePiece, fit: Float, radius: Float) {
     val fill = model.centreColour(c.owner)
-    if (stamps?.draw(this, StampKey(StampKind.Mark, fill, gold = c.gold), c.at * fit, radius) != true) drawScMark(c.at * fit, radius, fill, c.gold)
+    if (stamps?.draw(this, StampKey(StampKind.Mark, fill, own = c.own), c.at * fit, radius) != true) drawScMark(c.at * fit, radius, fill, c.own)
 }
 
 /**
  * The stamps of [model]: both unit kinds in every power colour (and gray), with the colour-blind
- * marks of [patterns]; the empty-centre mark and the centre ring in every power colour, with and
- * without gold, and neutral.
+ * marks of [patterns]; the empty-centre dot and the centre badge in every power colour, with and
+ * without the own ring, and neutral.
  */
 internal fun stampKeys(model: MapModel, patterns: Map<String, String>): List<StampKey> {
     val tokens = (model.powerColors.entries.map { (n, c) -> c to patterns[n] } + (Color.Gray to null))
         .flatMap { (c, mark) -> listOf(StampKey(StampKind.Token, c, false, mark), StampKey(StampKind.Token, c, true, mark)) }
     val owners = listOf<Pair<Color?, Boolean>>(null to false) + model.powerColors.values.distinct().flatMap { c -> listOf(c to false, c to true) }
-    val centres = owners.flatMap { (c, gold) -> listOf(StampKey(StampKind.Mark, c, gold = gold), StampKey(StampKind.Ring, c, gold = gold)) }
+    val centres = owners.flatMap { (c, own) -> listOf(StampKey(StampKind.Mark, c, own = own), StampKey(StampKind.Badge, c, own = own)) }
     return tokens + centres
 }
 
 /**
  * Draws every province name in [visible] (map pixels) with the names' alpha at [zoom], at its
- * [placements] for this board ([ProvinceLabelLayout.atRest], in the order of [MapNames.placements]).
- * A name whose own unit ([unitAt]) covers it stands just below that unit's piece, level ([ProvinceLabelLayout.shownAt]).
+ * [placements] for this board ([ProvinceLabelLayout.atRest], in the order of [MapNames.placements]):
+ * in the form and at the size each placement gives, from the sprite baked for that form at the
+ * layout's size. Every name is drawn: one with no clear place stands under the pieces ([NamePlace.Covered]).
  */
-private fun DrawScope.drawProvinceNames(names: MapNames, placements: List<LabelPlacement>, unitAt: Map<String, Offset>, fit: Float, zoom: Float, visible: Rect, fade: Float) {
+private fun DrawScope.drawProvinceNames(names: MapNames, placements: List<LabelPlacement>, fit: Float, zoom: Float, visible: Rect, fade: Float) {
     // One alpha for every name ([ProvinceLabelLayout.alpha]): none below its fade band.
     val alpha = ProvinceLabelLayout.alpha(zoom) * fade
     if (alpha <= MIN_ALPHA) return
     val level = NAME_ZOOMS.indexOfFirst { it >= zoom - 0.001f }.let { if (it < 0) NAME_ZOOMS.lastIndex else it }
     val pages = names.levels[level]
     val scale = 1f / names.rasterZooms[level]
-    // The names were laid out for this fit in dp ([planMapNames]).
-    val fitDp = fit / density
     placements.forEachIndexed { i, p ->
-        val below = ProvinceLabelLayout.shownAt(p, unitAt[p.id], zoom, fitDp)
-        val at = below ?: p.center
-        val angle = if (below != null) 0f else p.angleDeg
+        val at = p.center
         val h = LINE_EM * p.size
         val reach = names.widths[i] / 2f + h
         if (at.x + reach < visible.left || at.x - reach > visible.right || at.y + reach < visible.top || at.y - reach > visible.bottom) return@forEachIndexed
-        drawSprite(pages, pages.sprites[i] ?: return@forEachIndexed, at * fit, angle, scale, alpha)
+        val sprite = pages.sprites.getOrNull(names.spriteOf(i, p.form)) ?: return@forEachIndexed
+        // A seated name may take its smallest size ([LabelPlacement.floor]): its sprite is drawn smaller.
+        drawSprite(pages, sprite, at * fit, p.angleDeg, scale * p.size / names.bakedSize(i, p.form), alpha)
     }
 }
 
@@ -951,9 +1013,12 @@ private fun DrawScope.drawSprite(pages: SpritePages, sprite: LabelSprite, at: Of
 /** Red of the disc under a dislodged unit (and of its ring); it reads as "must leave". */
 val DislodgedColor = Color(0xFFD7262B)
 
-/** A dislodged unit's token [size] px wide at [center] on a red disc with an ink edge. */
-fun DrawScope.drawDislodgedToken(type: String, center: Offset, size: Float, fill: Color, mark: String? = null) {
-    drawCircle(DislodgedColor, size * PieceSizes.DISLODGED_RADIUS, center)
+/**
+ * A dislodged unit's token [size] px wide at [center] on a [disc] (red; magenta, the retreat
+ * colour, in the turn results) with an ink edge.
+ */
+fun DrawScope.drawDislodgedToken(type: String, center: Offset, size: Float, fill: Color, mark: String? = null, disc: Color = DislodgedColor) {
+    drawCircle(disc, size * PieceSizes.DISLODGED_RADIUS, center)
     drawCircle(MapInk, size * PieceSizes.DISLODGED_RADIUS, center, style = Stroke(width = size * PieceSizes.DISLODGED_STROKE))
     drawUnitToken(type, center, size * 0.76f, fill, mark)
 }

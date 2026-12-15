@@ -4,6 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -26,6 +29,7 @@ import io.github.ray.greatpowers.shared.model.UnitDto
 import io.github.ray.greatpowers.shared.testing.Scenarios
 import io.github.ray.greatpowers.shared.testing.TestScreen
 import io.github.ray.greatpowers.shared.testing.runAt
+import io.github.ray.greatpowers.shared.ui.ResultMark
 import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.math.roundToInt
@@ -35,18 +39,18 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 /**
- * VAL-BUILD-001/002 on the rendered map. The order marks (a build silhouette, a hold ring, a move
- * arrow) keep their screen size relative to the unit tokens while a pinch runs, and do not snap
- * on finger-up: they read the live zoom, not the settled one. A pending build is the army/fleet
- * silhouette in one build green with a paper halo, on the build anchor (the chosen coast for a
- * fleet); the old ring-with-cross is gone. Disband keeps its cross.
+ * VAL-BUILD-001/002 on the rendered map. The order marks (a build silhouette, a move arrow) keep
+ * their screen size relative to the unit tokens while a pinch runs, and do not snap on finger-up:
+ * they read the live zoom, not the settled one. A pending build is the army/fleet silhouette in
+ * one build green with a paper halo, on the build anchor (the chosen coast for a fleet); the old
+ * ring-with-cross is gone. Disband keeps its cross. A hold draws nothing.
  */
 @OptIn(ExperimentalTestApi::class)
 class OrderMarksRenderTest {
     private val blankTiles: suspend (TileKey) -> ImageBitmap = { ImageBitmap(512, 512) }
     private val model = ShippedMap.model
 
-    /** England's colour: the hold ring and the move arrow below are England's orders. */
+    /** England's colour: the move arrow below is England's order. */
     private val england = model.powerColors.getValue("England")
 
     /** The support green of the old ring-with-cross build mark, which must not come back. */
@@ -160,41 +164,40 @@ class OrderMarksRenderTest {
     }
 
     /**
-     * VAL-BUILD-001 (hold ring): the ring around a held unit keeps its screen size mid-pinch and
-     * does not snap on finger-up. Measured as the outer ink extent of the move-mark colour along
-     * a horizontal profile through the unit anchor (the ring is centred on it).
+     * The hold order («Стоять») draws no ring, in order entry and in the turn results: the map
+     * with a hold looks the same as the map without it. The order list still names the hold.
      */
     @Test
-    fun theHoldRingKeepsItsScreenSizeMidPinch() = runAt(TestScreen.PHONE) {
+    fun aHoldOrderDrawsNothing() = runAt(TestScreen.PHONE) {
         val vp = MapViewport(model.width, model.height)
         val board = ShippedMap.start.copy(units = listOf(UnitDto("swe", "England", "Army")))
-        val orders = listOf(listOf("swe", "Hold"))
-        val swe = model.unitAnchor("swe")!!
-        setContent { MapView(model, board, Modifier.fillMaxSize(), viewport = vp, tileLoader = blankTiles, orders = orders) }
+        val hold = listOf("swe", "Hold")
+        fun results(marks: List<ResultMark>) = ResultsLayer(board.units, emptyList(), board.supplyCenters, marks, emptyList())
+        var orders by mutableStateOf(emptyList<List<String>>())
+        var layer by mutableStateOf<ResultsLayer?>(null)
+        setContent { MapView(model, board, Modifier.fillMaxSize(), viewport = vp, tileLoader = blankTiles, orders = orders, results = layer) }
         waitDrawn()
-        val density = TestScreen.PHONE.density.density
-        val log = StringBuilder()
-        val misses = mutableListOf<String>()
-        var rest = 0f
-        for ((zoom, isRest) in steps) {
-            pinchTo(vp, zoom, isRest, swe)
-            val shot = onRoot().captureToImage().toPixelMap()
-            val tokenScreen = PieceSizes.TOKEN_DP * density * zoom.pow(PieceSizes.GROWTH)
-            val w = inkWidth(shot, anchorOnScreen("swe", vp.current()), england, tokenScreen * 1.6f, inner = tokenScreen * 0.6f)
-            assertTrue(w > 0f, "hold ring not drawn at ${zoom}x")
-            log.append("${zoom}x ${if (isRest) "rest" else "mid-pinch"}: ring ${"%.1f".format(w)} px\n")
-            if (isRest && zoom == 1f) rest = w
-            else if (!isRest && abs(w - rest) > 0.05f * rest + 1f) misses += "mid-pinch ring at ${zoom}x $w vs rest $rest"
-            if (!isRest && zoom == 3f) {
-                pinchTo(vp, 3f, rest = true, swe)
-                val after = onRoot().captureToImage().toPixelMap()
-                val aw = inkWidth(after, anchorOnScreen("swe", vp.current()), england, tokenScreen * 1.6f, inner = tokenScreen * 0.6f)
-                log.append("finger-up ring ${"%.1f".format(w)} -> ${"%.1f".format(aw)} px\n")
-                if (abs(aw - w) > 1f) misses += "ring snapped on finger-up: $w -> $aw"
-            }
+        runOnIdle { vp.gesture(vp.current().mapToView(model.unitAnchor("swe")!!.x, model.unitAnchor("swe")!!.y), Offset.Zero, 3f); vp.settle() }
+        waitDrawn()
+        fun shot() = onRoot().captureToImage().toPixelMap().let { p -> IntArray(p.width * p.height) { i -> p[i % p.width, i / p.width].hashCode() } }
+        val bare = shot()
+        orders = listOf(hold)
+        waitDrawn()
+        assertTrue(bare.contentEquals(shot()), "order entry: a hold changed the map")
+        orders = emptyList()
+        layer = results(emptyList())
+        waitDrawn()
+        val resultsBare = shot()
+        for (result in listOf("success", "dislodged")) {
+            layer = results(listOf(ResultMark(hold, "England", result, own = true)))
+            waitDrawn()
+            assertTrue(resultsBare.contentEquals(shot()), "results ($result): a hold changed the map")
         }
-        println(log)
-        assertTrue(misses.isEmpty(), "hold ring sizes off: $misses")
+        // A support to hold keeps its ring: only «Стоять» lost it.
+        orders = listOf(listOf("swe", "Support", "swe", "swe"))
+        layer = null
+        waitDrawn()
+        assertTrue(!bare.contentEquals(shot()), "a support to hold draws its mark")
     }
 
     /**
@@ -320,26 +323,6 @@ class OrderMarksRenderTest {
     }
 
     /**
-     * The ink extent of [colour] along a horizontal profile through [c]: the sum of each pixel's
-     * coverage (1 at the colour, fading to 0 at the background) over the profile, in px. Reads
-     * the background just outside [reach] on each side, so a fill under the mark does not count.
-     * Pixels nearer than [inner] to [c] do not count either (a token in the same colour).
-     */
-    private fun inkWidth(shot: PixelMap, c: Offset, colour: Color, reach: Float, inner: Float = 0f): Float {
-        val y = c.y.roundToInt().coerceIn(0, shot.height - 1)
-        fun cov(x: Int): Float {
-            val p = shot[x.coerceIn(0, shot.width - 1), y]
-            val d = abs(p.red - colour.red) + abs(p.green - colour.green) + abs(p.blue - colour.blue)
-            return (1f - d / 0.6f).coerceIn(0f, 1f)
-        }
-        val x0 = (c.x - reach).toInt()
-        val x1 = (c.x + reach).toInt()
-        var sum = 0f
-        for (x in x0..x1) if (abs(x - c.x) >= inner) sum += cov(x)
-        return sum
-    }
-
-    /**
      * The stroke width of England's move arrow [a]->[b]: the ink extent of England's colour across
      * a perpendicular profile at the middle of the shaft, away from the arrow head and the trims.
      */
@@ -461,7 +444,7 @@ class OrderMarksRenderTest {
     /** The build green is visibly different from every power colour of classical and ancientmediterranean. */
     @Test
     fun buildGreenDiffersFromEveryPowerColour() {
-        val ancient = MapModel(MapJsonCodec.decode(java.io.File("src/commonMain/composeResources/files/maps/ancientmediterranean/map.json").readText()))
+        val ancient = ShippedMap.modelOf("ancientmediterranean")
         val colours = (model.powerColors.values + ancient.powerColors.values).distinct()
         for (c in colours) {
             val d = kotlin.math.sqrt(((c.red - BuildColor.red) * (c.red - BuildColor.red) + (c.green - BuildColor.green) * (c.green - BuildColor.green) + (c.blue - BuildColor.blue) * (c.blue - BuildColor.blue)).toDouble())
@@ -477,7 +460,8 @@ class OrderMarksRenderTest {
         val orders = listOf(listOf("stp/sc", "Build", "Fleet"))
         setContent { MapView(model, board, Modifier.fillMaxSize(), viewport = vp, tileLoader = blankTiles, orders = orders) }
         waitDrawn()
-        pinchTo(vp, 3f, rest = true)
+        // Pinched at the coast, so the whole silhouette stays on screen beside its centre's badge.
+        pinchTo(vp, 3f, rest = true, at = model.unitAnchor("stp/sc")!!)
         val shot = onRoot().captureToImage().toPixelMap()
         val view = vp.current()
         val coast = anchorOnScreen("stp/sc", view)

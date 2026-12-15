@@ -17,8 +17,9 @@ well-timed alliances win.
 ## Features
 
 - Classic map of Europe in 1901, plus two duel modes: France vs Austria and Germany vs Italy.
-- Nine more maps: Cold War, Ancient Mediterranean, Fall of the American Empire: Civil War,
-  World War II, South America, North Sea Wars, 843: Treaty of Verdun, Hundred and Atlantic Colonies.
+- Nine more maps in debug builds (a release build offers the classic map and its two duels):
+  Cold War, Ancient Mediterranean, Fall of the American Empire: Civil War, World War II,
+  South America, North Sea Wars, 843: Treaty of Verdun, Hundred and Atlantic Colonies.
   The rules of each map are in the game.
 - Bots on three levels: easy, normal and hard.
 - A map drawn for the game: terrain up close, a paper map from afar, smooth zoom up to 4x.
@@ -87,6 +88,11 @@ over a network; the app runs offline and offers no network service.
 
 Every component, data set and font, with its version, licence and source, is in
 [THIRD_PARTY.md](THIRD_PARTY.md).
+
+## Contact
+
+Questions, bug reports and feedback: waltz_of_empires@proton.me. You can also open an issue on GitHub.
+Security problems: see [SECURITY.md](SECURITY.md).
 
 ## Trademark
 

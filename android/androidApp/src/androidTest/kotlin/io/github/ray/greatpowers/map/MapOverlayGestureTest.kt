@@ -29,7 +29,7 @@ import kotlin.math.roundToInt
 /**
  * A pinch-out from a settled 4× view, screenshotted while both fingers are still down: the map
  * area the pinch exposes (outside the settled 4× view) must already show the overlay. Every
- * supply centre there (its mark, or the ring around the unit on it) is checked by pixels. Files `overlay-zoomout-midgesture.png` and
+ * supply centre there (its dot, or the badge on the unit on it) is checked by pixels. Files `overlay-zoomout-midgesture.png` and
  * `overlay-zoomout-midgesture.txt` go to the additional test output dir.
  */
 @RunWith(AndroidJUnit4::class)
@@ -97,7 +97,7 @@ class MapOverlayGestureTest {
                 for (id in model.scAnchors().keys.sorted()) {
                     val seen = shot.centreSeen(model, id, game.units, game.supplyCenters, { origin + now.mapToView(it.x, it.y) }, markPx, tokenPx)
                     val a = now.viewToMap(seen.at - origin)
-                    // Exposed by the pinch, and not too close to the screen edge for the ring check.
+                    // Exposed by the pinch, and not too close to the screen edge for the badge check.
                     val margin = (tokenPx * PieceSizes.RING_OUTER / 2f + 4f) / (now.fitScale * now.zoom)
                     if (detail.inflate(margin).contains(a) || !nowView.deflate(margin).contains(a)) continue
                     val reach = Offset(tokenPx * PieceSizes.RING_OUTER / 2f + 4f, tokenPx * PieceSizes.RING_OUTER / 2f + 4f)

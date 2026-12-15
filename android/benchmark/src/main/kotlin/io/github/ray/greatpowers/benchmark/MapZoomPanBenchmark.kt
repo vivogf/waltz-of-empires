@@ -259,7 +259,8 @@ class MapZoomPanBenchmark {
             BenchmarkUi.waitGame(device)
         } else {
             check(!resultsShown) { "results true needs entry fixture" }
-            startActivityAndWait()
+            // wwii is hidden from the New game sheet without the extra.
+            startActivityAndWait { if (variant.id != BenchVariant.CLASSICAL.id) it.putExtra(BenchmarkUi.ALL_MAPS_EXTRA, "true") }
             BenchmarkUi.dismissImmersiveNotice(device)
             BenchmarkUi.waitFor(device, HOME_CARD, "Home card")
             val resume = if (gameOpened) device.findObject(By.res(CONTINUE)) else null

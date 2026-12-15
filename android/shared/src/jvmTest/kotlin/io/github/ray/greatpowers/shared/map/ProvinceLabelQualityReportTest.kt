@@ -62,7 +62,7 @@ class ProvinceLabelQualityReportTest {
             // A unit on every province's main anchor: the names its pieces cover step aside.
             val unitAt = model.json.provinces.mapNotNull { p -> model.unitAnchor(p.id)?.let { p.id to it } }.toMap()
             val board = boardPieces(model, unitAt.keys.toList(), emptyList())
-            val rest = ProvinceLabelLayout.atRest(placed, board, unitAt, w, h, fitDp)
+            val rest = ProvinceLabelLayout.atRest(placed, board, w, h, fitDp)
             val aside = rest.zip(placed).count { (q, p) -> q.center != p.center && share(q) < 0.6f }
             val sizes = placed.map { it.size }
             out.append(
@@ -148,7 +148,7 @@ class ProvinceLabelQualityReportTest {
             g.draw(shape)
             g.color = when (p.place) {
                 NamePlace.NoRoom, NamePlace.NoRoomAside -> Color(170, 30, 30)
-                NamePlace.Moved -> Color(30, 60, 150)
+                NamePlace.Moved, NamePlace.Seated, NamePlace.Covered -> Color(30, 60, 150)
                 NamePlace.Centre -> if (r.sea) Color(40, 70, 90) else Color(50, 40, 30)
             }
             g.fill(shape)

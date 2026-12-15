@@ -20,10 +20,10 @@ class MapStampsTest {
     private val keys = listOf(
         StampKey(StampKind.Mark),
         StampKey(StampKind.Mark, red),
-        StampKey(StampKind.Mark, red, gold = true),
-        StampKey(StampKind.Ring),
-        StampKey(StampKind.Ring, red),
-        StampKey(StampKind.Ring, red, gold = true),
+        StampKey(StampKind.Mark, red, own = true),
+        StampKey(StampKind.Badge),
+        StampKey(StampKind.Badge, red),
+        StampKey(StampKind.Badge, red, own = true),
         StampKey(StampKind.Token, red),
         StampKey(StampKind.Token, red, fleet = true),
         StampKey(StampKind.Token, red, mark = "cross"),
@@ -43,8 +43,8 @@ class MapStampsTest {
         val c = Offset(60f, 60f)
         when (k.kind) {
             StampKind.Token -> drawUnitToken(if (k.fleet) "Fleet" else "Army", c, 2f * unit, k.fill!!, k.mark)
-            StampKind.Mark -> drawScMark(c, unit, k.fill, k.gold)
-            StampKind.Ring -> drawCentreRing(c, 2f * unit, k.fill, k.gold)
+            StampKind.Mark -> drawScMark(c, unit, k.fill, k.own)
+            StampKind.Badge -> drawScBadge(c, unit, k.fill, k.own)
         }
     }
 
@@ -72,10 +72,10 @@ class MapStampsTest {
     }
 
     @Test
-    fun theGoldRingFitsInItsStampCell() {
-        // Drawn at the baked size: a gold ring cut by its cell would lose its outer edge.
+    fun theOwnRingFitsInItsStampCell() {
+        // Drawn at the baked size: an own centre's ring (the widest piece, on a badge) cut by its cell would lose its outer edge.
         val stamps = MapStamps.bake(keys, 30f)
-        for (k in keys.filter { it.gold }) assertLooksLikeVector(stamps, k, 30f)
+        for (k in keys.filter { it.own }) assertLooksLikeVector(stamps, k, 30f)
     }
 
     @Test
@@ -88,14 +88,14 @@ class MapStampsTest {
     }
 
     @Test
-    fun aMapBakesAMarkAndARingForEveryOwnerWithAndWithoutGold() {
+    fun aMapBakesADotAndABadgeForEveryOwnerWithAndWithoutTheOwnRing() {
         val all = stampKeys(ShippedMap.model, emptyMap()).toSet()
-        for (c in ShippedMap.model.powerColors.values) for (gold in listOf(false, true)) {
-            assertTrue(StampKey(StampKind.Mark, c, gold = gold) in all)
-            assertTrue(StampKey(StampKind.Ring, c, gold = gold) in all)
+        for (c in ShippedMap.model.powerColors.values) for (own in listOf(false, true)) {
+            assertTrue(StampKey(StampKind.Mark, c, own = own) in all)
+            assertTrue(StampKey(StampKind.Badge, c, own = own) in all)
         }
         assertTrue(StampKey(StampKind.Mark) in all)
-        assertTrue(StampKey(StampKind.Ring) in all)
+        assertTrue(StampKey(StampKind.Badge) in all)
     }
 
     @Test

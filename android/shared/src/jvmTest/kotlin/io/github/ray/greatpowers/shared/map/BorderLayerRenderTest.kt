@@ -39,7 +39,9 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class BorderLayerRenderTest {
     private val blankTiles: suspend (TileKey) -> ImageBitmap = { ImageBitmap(512, 512) }
-    private val model = ShippedMap.model
+    // No centre dots: since the dots grew and moved to the province centres (2026-12-14), Kiel's
+    // or Berlin's lay on the kie|ber samples. The borders do not depend on the centres.
+    private val model = ShippedMap.json.let { MapModel(it.copy(anchors = it.anchors.copy(sc = emptyMap())), "classical") }
 
     // No units: tokens and rings would cover some sample points.
     private val board = ShippedMap.start.copy(units = emptyList())

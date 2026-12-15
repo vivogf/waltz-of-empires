@@ -73,15 +73,28 @@ internal fun targetDotCenter(model: MapModel, node: String, view: MapViewState):
     return view.mapToView(a.x, a.y)
 }
 
+/** Places a target's layer (its dot or its label) centred on the dot of [node]; it follows the map transform in the placement step only. */
+private fun Modifier.atTargetDot(model: MapModel, node: String, viewport: MapViewport): Modifier =
+    layout { measurable, constraints ->
+        val p = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+        layout(p.width, p.height) {
+            val c = targetDotCenter(model, node, viewport.current()) ?: return@layout
+            p.place((c.x - p.width / 2f).roundToInt(), (c.y - p.height / 2f).roundToInt())
+        }
+    }
+
 /**
  * A pulsing gold dot with a name label on every target of the current pick (architecture §13).
  * Each dot is the accessible node `target:<node>` when [accessible] (the orders sheet's list is
  * closed); its click picks the target. The node's bounds are the dot itself, so its centre is
- * the dot's centre; the label above it is part of the node's text. Touches go through to the
- * map, which hit-tests the dots ([TARGET_DOT_HIT]). Positions follow the map transform in the
- * placement step only. A target in [convoy] (node to its spoken description, e.g. "Norway, via
- * convoy") is reached only by convoy: a dashed ring with a ship instead of the dot's centre, and
- * the description as the node's content description next to its text.
+ * the dot's centre; the label above it is the node's text. Touches go through to the map, which
+ * hit-tests the dots ([TARGET_DOT_HIT]). A target in [convoy] (node to its spoken description,
+ * e.g. "Norway, via convoy") is reached only by convoy: a dashed ring with a ship instead of the
+ * dot's centre, and the description as the node's content description next to its text.
+ *
+ * Every dot is drawn first and every label (`target-label:<node>`, silent for TalkBack) after
+ * them, so a target's dot never covers another target's label (seen on the store screenshot of
+ * London's Move targets: Yorkshire's ring over "Wales").
  */
 @Composable
 internal fun TargetDots(
@@ -98,13 +111,7 @@ internal fun TargetDots(
             val viaConvoy = convoy[node]
             Box(
                 Modifier
-                    .layout { measurable, constraints ->
-                        val p = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
-                        layout(p.width, p.height) {
-                            val c = targetDotCenter(model, node, viewport.current()) ?: return@layout
-                            p.place((c.x - p.width / 2f).roundToInt(), (c.y - p.height / 2f).roundToInt())
-                        }
-                    }
+                    .atTargetDot(model, node, viewport)
                     .then(
                         if (accessible) {
                             Modifier.semantics {
@@ -135,11 +142,18 @@ internal fun TargetDots(
                     },
             ) {
                 if (viaConvoy != null) AppIconView(AppIcon.Ship, Color.White, Modifier.align(Alignment.Center).size(14.dp))
+            }
+        }
+    }
+    dots.forEach { (node, label) ->
+        key(node) {
+            Box(Modifier.atTargetDot(model, node, viewport).size(TARGET_DOT)) {
                 Text(
                     label,
                     style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFF4EBD8)),
                     maxLines = 1,
                     modifier = Modifier
+                        .testTag("target-label:$node")
                         .clearAndSetSemantics {}
                         // Above the dot, centred on it, outside the dot's own bounds.
                         .layout { measurable, _ ->

@@ -32,7 +32,7 @@ class NoPowerNamesOnTheMapTest {
     private val maps = File(dir, "files/maps").listFiles()!!.filter { File(it, "map.json").exists() }.map { it.name }.sorted()
     private val blankTiles: suspend (TileKey) -> ImageBitmap = { ImageBitmap(512, 512) }
 
-    private fun model(mapId: String) = MapModel(MapJsonCodec.decode(File(dir, "files/maps/$mapId/map.json").readText()), mapId)
+    private fun model(mapId: String) = ShippedMap.modelOf(mapId)
 
     /** The opening board: every power controls its home provinces and has an army on each home centre. */
     private fun opening(model: MapModel): StateDto {
@@ -55,7 +55,7 @@ class NoPowerNamesOnTheMapTest {
     /** The map's pixels in [locale] at each of [ZOOMS], first with no results, then with the turn results. */
     private fun shots(model: MapModel, state: StateDto, locale: String): List<IntArray> {
         val out = mutableListOf<IntArray>()
-        val results = ResultsLayer(state.units, emptyList(), state.supplyCenters, emptyList(), emptySet(), emptyList())
+        val results = ResultsLayer(state.units, emptyList(), state.supplyCenters, emptyList(), emptyList())
         for (withResults in listOf(false, true)) runAt(TestScreen.PHONE, locale) {
             val vp = MapViewport(model.width, model.height)
             setContent { MapView(model, state, Modifier.fillMaxSize(), viewport = vp, tileLoader = blankTiles, results = results.takeIf { withResults }) }

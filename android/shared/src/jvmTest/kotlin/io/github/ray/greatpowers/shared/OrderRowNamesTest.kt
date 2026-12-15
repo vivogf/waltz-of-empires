@@ -12,7 +12,6 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import io.github.ray.greatpowers.shared.map.MAP_TAG
-import io.github.ray.greatpowers.shared.map.MapJsonCodec
 import io.github.ray.greatpowers.shared.map.PROVINCE_NAMES_MAPS
 import io.github.ray.greatpowers.shared.map.ShippedMap
 import io.github.ray.greatpowers.shared.model.StateDto
@@ -24,7 +23,6 @@ import io.github.ray.greatpowers.shared.ui.GameUiState
 import io.github.ray.greatpowers.shared.ui.OrderPanelActions
 import io.github.ray.greatpowers.shared.ui.OrdersSheet
 import io.github.ray.greatpowers.shared.ui.OrderLine
-import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -110,7 +108,7 @@ class OrderRowNamesTest {
     // The translated classical names are right for a map only when its ids name the same places.
     @Test
     fun mapsWithTranslatedNamesUseTheClassicalIdsAndNames() {
-        fun names(map: String) = MapJsonCodec.decode(File("src/commonMain/composeResources/files/maps/$map/map.json").readText())
+        fun names(map: String) = ShippedMap.decode(map)
             .provinces.associate { it.id to it.name }
         val classical = names("classical")
         PROVINCE_NAMES_MAPS.forEach { map ->

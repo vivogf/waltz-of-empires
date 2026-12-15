@@ -1,0 +1,43 @@
+{
+ "version": 1,
+ "rule": "centre: the supply-centre dot stands at the centre of the largest circle that fits in its province (the part with the largest such circle). It never moves when a unit enters. Unit anchors are unchanged. Made by scripts/sc_placement.py.",
+ "sc": {
+  "ale": [3103.3, 1773.2],
+  "ant": [3407.6, 1209.2],
+  "ath": [2337.5, 1098.1],
+  "bal": [825.3, 943.3],
+  "byz": [2687.7, 852.9],
+  "car": [1303.7, 1309.0],
+  "che": [3612.4, 265.3],
+  "cir": [1026.0, 1765.3],
+  "cre": [2578.2, 1436.2],
+  "cyp": [3212.5, 1366.1],
+  "cyr": [2319.9, 1787.4],
+  "dal": [1880.3, 576.1],
+  "dam": [3612.3, 1220.2],
+  "jer": [3419.4, 1630.5],
+  "lep": [1659.8, 1787.4],
+  "mac": [2432.3, 818.7],
+  "mas": [960.8, 571.0],
+  "mem": [3012.7, 1975.4],
+  "mil": [2812.4, 1149.6],
+  "nea": [1861.9, 952.4],
+  "num": [1428.3, 1734.5],
+  "pet": [3436.0, 1760.3],
+  "rav": [1681.4, 695.4],
+  "rom": [1684.0, 812.8],
+  "sad": [1391.9, 936.7],
+  "sag": [478.8, 1031.9],
+  "sic": [1773.2, 1236.1],
+  "sid": [3507.3, 1522.5],
+  "sip": [3337.2, 803.4],
+  "spa": [2356.2, 1239.8],
+  "tha": [1434.4, 1433.3],
+  "the": [3465.5, 2386.3],
+  "tye": [3423.2, 1519.9],
+  "vin": [1945.8, 330.9]
+ },
+ "names": {
+  "tys": "Tyrrhenian Sea"
+ }
+}

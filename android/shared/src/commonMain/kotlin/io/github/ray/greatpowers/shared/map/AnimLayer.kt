@@ -72,8 +72,8 @@ internal fun rememberTurnTimeline(
 }
 
 /**
- * Tokens, bounce crosses, supply-centre wipes and the centres' marks and rings (owned by
- * [owners] before the turn; gold for [human]) drawn in the map content box (the same
+ * Tokens, bounce crosses, supply-centre wipes and the centres' dots and badges (owned by
+ * [owners] before the turn; the own ring for [human]) drawn in the map content box (the same
  * coordinates as the baked overlay). They replace the baked pieces while [timeline] plays.
  * [timeMs] is read only while drawing, so a clock tick redraws this layer without
  * recomposing the screen.
@@ -96,6 +96,7 @@ internal fun TurnPieces(
     val markerPx = with(LocalDensity.current) { SC_RADIUS.toPx() }
     val scAnchors = remember(model) { model.scAnchors() }
     val settledWipes = remember { SettledWipes() }
+    val restack = remember { RestackScratch() }
     // Isolate clock invalidations: the terrain, baked overlay and order arrows are static.
     // Without a layer, each animation frame re-records their shared parent display list.
     Canvas(modifier.graphicsLayer()) {
@@ -114,24 +115,49 @@ internal fun TurnPieces(
             val screenToMap = 1f / (fit * zoom)
             drawWipes(model, sample.wipes, settledWipes, patterns, patternStep * screenToMap, patternStroke * screenToMap)
         }
-        // The centres as the board shows them, with each ring carried by its moving token.
+        // The centres as the board shows them, with each badge carried by its moving token.
         val standing = sample.tokens.mapNotNull { t -> t.at.takeIf { !t.dislodged && t.alpha > MIN_PIECE_ALPHA } }
         val centres = layerCentres(animCentrePieces(scAnchors, sample, owners, human), standing, markerRadius / fit, size / fit)
-        centres.under.forEach { withAlpha(it.alpha) { drawScMark(it.at * fit, markerRadius, model.centreColour(it.owner), it.gold) } }
-        centres.rings.forEach { c -> withAlpha(c.alpha) { drawCentreRing(c.at * fit, size, model.centreColour(c.owner), c.gold) } }
-        sample.tokens.forEach { t ->
+        centres.under.forEach { withAlpha(it.alpha) { drawScMark(it.at * fit, markerRadius, model.centreColour(it.owner), it.own) } }
+        // The timeline stores a dislodged token at its province anchor and a shift fraction
+        // (1 parked, 0→1 sliding out, 1→0 retreating); apply that fraction of the live-zoom
+        // offset so the disc keeps its screen place mid-pinch and glides instead of teleporting.
+        val drawnAt = sample.tokens.map { t -> (t.at + model.dislodgedDirection(t.province) * (dislodgedShift * t.shift)) * fit }
+        fun drawToken(i: Int) {
+            val t = sample.tokens[i]
             val colour = model.powerColors[t.nation] ?: Color.Gray
-            // The timeline stores a dislodged token at its province anchor and a shift fraction
-            // (1 parked, 0→1 sliding out, 1→0 retreating); apply that fraction of the live-zoom
-            // offset so the disc keeps its screen place mid-pinch and glides instead of teleporting.
-            val at = t.at + model.dislodgedDirection(t.province) * (dislodgedShift * t.shift)
-            val center = at * fit
             withAlpha(t.alpha) {
-                if (t.dislodged) drawDislodgedToken(t.type, center, size, colour, patterns[t.nation])
-                else drawUnitToken(t.type, center, size, colour, patterns[t.nation])
+                if (t.dislodged) drawDislodgedToken(t.type, drawnAt[i], size, colour, patterns[t.nation])
+                else drawUnitToken(t.type, drawnAt[i], size, colour, patterns[t.nation])
             }
         }
-        centres.over.forEach { withAlpha(it.alpha) { drawScMark(it.at * fit, markerRadius, model.centreColour(it.owner), it.gold) } }
+        fun drawBadge(c: CentrePiece) = withAlpha(c.alpha) { drawScBadge(scBadgeCentre(c.at * fit, size), markerRadius, model.centreColour(c.owner), c.own) }
+        sample.tokens.indices.forEach { drawToken(it) }
+        centres.badges.forEach { drawBadge(it) }
+        // A badge stays under the token of any other unit: such tokens come again, with their badges.
+        // The tokens move, so the pairs are found per frame.
+        // The badge's token: the last one that holds its centre, as in animCentrePieces.
+        // Buffers kept between frames (RestackScratch): the restack allocates nothing per frame.
+        val n = sample.tokens.size
+        restack.ensure(n)
+        val badgeOf = restack.badgeOf
+        val radius = restack.radius
+        for (c in centres.badges) {
+            val holder = sample.tokens.indexOfLast { t ->
+                !t.dislodged && !t.sliding && t.alpha > MIN_PIECE_ALPHA && baseIs(t.province, c.province)
+            }
+            if (holder >= 0) {
+                badgeOf[holder] = c
+                radius[holder] = scBadgeRadius(markerRadius, c.own)
+            }
+        }
+        restackOrderInto(drawnAt, radius, size, restack)
+        for (k in 0 until restack.count) {
+            val i = restack.order[k]
+            drawToken(i)
+            badgeOf[i]?.let { drawBadge(it) }
+        }
+        centres.over.forEach { withAlpha(it.alpha) { drawScMark(it.at * fit, markerRadius, model.centreColour(it.owner), it.own) } }
         sample.bumps.forEach { b -> drawBump(model, b.province, b.alpha, fit, size) }
     }
 }
@@ -209,3 +235,7 @@ private fun DrawScope.withAlpha(alpha: Float, block: DrawScope.() -> Unit) {
         drawContext.canvas.restore()
     }
 }
+
+/** Whether [province] (a province or a coast node) lies in province [base], without a substring. */
+private fun baseIs(province: String, base: String): Boolean =
+    province.startsWith(base) && (province.length == base.length || province[base.length] == '/')

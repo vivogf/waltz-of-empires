@@ -75,7 +75,8 @@ import org.jetbrains.compose.resources.stringResource
  * [debugBots] is non-null only in debug builds. A non-null [fixedSeed] (launch extra "seed", test flows) is
  * the seed of every game started from the New game sheet. [mapOpensAtFit] (debug test flows)
  * opens games at zoom 1 instead of the default view. [selectionCamera] false (a debug launch
- * extra for test flows, never a player setting) turns the selection camera off.
+ * extra for test flows, never a player setting) turns the selection camera off. [allMaps] false
+ * (release builds) offers only [RELEASE_MAPS] for a new game; saves on other maps still open.
  */
 @Composable
 fun GreatPowersApp(
@@ -88,6 +89,7 @@ fun GreatPowersApp(
     tutorial: TutorialStateHolder? = null,
     mapOpensAtFit: Boolean = false,
     selectionCamera: Boolean = true,
+    allMaps: Boolean = true,
 ) {
     val resolvedSettings = settings ?: remember { MemoryAppSettings() }
     val state by home.state.collectAsState()
@@ -220,6 +222,7 @@ fun GreatPowersApp(
                         seed = fixedSeed,
                         onRules = navigator::openRules,
                         includeRandom = debugBots != null,
+                        allMaps = allMaps,
                         onStart = { config ->
                             game?.newGame(config)
                             navigator.setMode(AppMode.Game)

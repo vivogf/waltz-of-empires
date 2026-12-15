@@ -159,7 +159,8 @@ internal fun rememberMapLoad(variant: String): MapLoad {
  * itself with [coversMap], so the selection camera frames units in the free map area.
  * [modal] (the Ready confirmation layer, which shows and hides its card itself) lies over the HUD;
  * [coach] (the tutorial's coach mark and spotlight) lies over everything. [results] are the
- * turn results drawn on the map ([io.github.ray.greatpowers.shared.map.ResultMarks]).
+ * turn results drawn on the map ([io.github.ray.greatpowers.shared.map.ResultMarks]); a tap on
+ * them goes to [onResultTap] with the order it hit, and [resultFocus] is the picked one.
  */
 @Composable
 fun GameScreen(
@@ -208,6 +209,8 @@ fun GameScreen(
     modal: (@Composable () -> Unit)? = null,
     coach: (@Composable () -> Unit)? = null,
     results: io.github.ray.greatpowers.shared.map.ResultsLayer? = null,
+    resultFocus: io.github.ray.greatpowers.shared.map.ResultFocus? = null,
+    onResultTap: ((Int?) -> Unit)? = null,
 ) {
     var localMenu by remember { mutableStateOf(false) }
     val menuShown = menuOpen ?: localMenu
@@ -289,6 +292,8 @@ fun GameScreen(
                             onAnimFinished = onAnimFinished,
                             targetDots = targetDots, onTarget = onTarget, targetsAccessible = targetsAccessible,
                             results = results,
+                            resultFocus = resultFocus,
+                            onResultTap = onResultTap,
                             reach = reach,
                             convoyOnly = convoyOnly,
                             targetConvoy = targetConvoy,
@@ -676,12 +681,12 @@ private fun BarCount(text: String, tag: String, modifier: Modifier = Modifier, i
 }
 
 /**
- * The map's mark of one of the human's own supply centres ([powerColor] with the gold ring),
- * drawn by the map's own code, gold ring filling [modifier]'s box.
+ * The map's mark of one of the human's own supply centres ([powerColor] with the own ring, white
+ * in a dark frame), drawn by the map's own code, the ring filling [modifier]'s box.
  */
 @Composable
 internal fun ScMarkIcon(powerColor: Color?, modifier: Modifier) {
-    Canvas(modifier) { drawScMark(center, size.minDimension / 2f / PieceSizes.MARK_GOLD, powerColor, gold = true) }
+    Canvas(modifier) { drawScMark(center, size.minDimension / 2f / PieceSizes.MARK_OWN, powerColor, own = true) }
 }
 
 /**

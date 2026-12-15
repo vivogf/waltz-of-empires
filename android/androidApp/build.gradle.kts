@@ -95,6 +95,11 @@ android {
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
 
+    // BuildConfig.BUILD_TYPE tells the benchmark build from release (allMapsFor in MainActivity).
+    buildFeatures {
+        buildConfig = true
+    }
+
     androidResources {
         localeFilters += listOf("en", "ru")
     }

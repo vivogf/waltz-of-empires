@@ -32,7 +32,7 @@ class MapNamesBudgetTest {
     }
 
     private fun build(mapId: String, density: Float, fontScale: Float): Triple<MapNames, Long, Float> {
-        val model = MapModel(MapJsonCodec.decode(File(dir, "files/maps/$mapId/map.json").readText()), mapId)
+        val model = ShippedMap.modelOf(mapId)
         val d = Density(density, fontScale)
         val resolver = createFontFamilyResolver()
         val measurer = { TextMeasurer(resolver, d, LayoutDirection.Ltr, cacheSize = 0) }
@@ -70,7 +70,7 @@ class MapNamesBudgetTest {
     @Test
     fun layoutTime() {
         for (mapId in listOf("wwii", "civilwar", "wwii", "civilwar")) {
-            val model = MapModel(MapJsonCodec.decode(File(dir, "files/maps/$mapId/map.json").readText()), mapId)
+            val model = ShippedMap.modelOf(mapId)
             val measurer = TextMeasurer(createFontFamilyResolver(), Density(2.75f, 1f), LayoutDirection.Ltr, cacheSize = 0)
             val l = labels(mapId, model)
             val reqs = provinceLabelRequests(model, { l.drawnProvince(it) }, { t, _ -> measurer.widthEm(t, androidx.compose.ui.text.TextStyle(fontFamily = fonts)) }, l::shorterProvince)
@@ -85,7 +85,7 @@ class MapNamesBudgetTest {
 
     @Test
     fun stampBakeTimeOnTheBiggestMap() {
-        val model = MapModel(MapJsonCodec.decode(File(dir, "files/maps/wwii/map.json").readText()), "wwii")
+        val model = ShippedMap.modelOf("wwii")
         val patterns = model.powerColors.keys.withIndex().associate { (i, n) -> n to listOf("stripes", "dots", "cross", "grid")[i % 4] }
         val unit = maxOf(15f * 3.5f / 2f, 4f * 3.5f) * MapViewport.MAX_ZOOM.let { Math.pow(it.toDouble(), 0.35).toFloat() }
         repeat(3) { MapStamps.bake(stampKeys(model, patterns), unit).image }

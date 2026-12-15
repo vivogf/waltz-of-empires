@@ -11,8 +11,18 @@ import kotlin.test.assertTrue
 
 /** Shipped classical map.json and the start state from the Go fixtures. */
 object ShippedMap {
-    val file = File("src/commonMain/composeResources/files/maps/classical/map.json")
-    val json: MapJson by lazy { MapJsonCodec.decode(file.readText()) }
+    /** The shipped maps, one folder per map id. */
+    val dir = File("src/commonMain/composeResources/files/maps")
+    val file = File(dir, "classical/map.json")
+
+    /** Map [mapId] as the app decodes it ([MapAssets.load]): its map.json with its placement.json, if any, applied. */
+    fun decode(mapId: String): MapJson =
+        MapJsonCodec.decode(File(dir, "$mapId/map.json").readText(), File(dir, "$mapId/placement.json").takeIf { it.isFile }?.readText())
+
+    /** [decode] as a [MapModel] of [mapId]. */
+    fun modelOf(mapId: String): MapModel = MapModel(decode(mapId), mapId)
+
+    val json: MapJson by lazy { decode("classical") }
     val model: MapModel by lazy { MapModel(json) }
     val start by lazy { CoreJson.decodeFromString(GameHandleDto.serializer(), Fixtures.read("new_game_classical_england.json")).state }
 }
@@ -71,7 +81,7 @@ class MapGeometryTest {
         assertNotNull(ShippedMap.model.sharedBorderMidpoint("mid", "wes"))
     }
 
-    private val wwii: MapModel by lazy { MapModel(MapJsonCodec.decode(File("src/commonMain/composeResources/files/maps/wwii/map.json").readText())) }
+    private val wwii: MapModel by lazy { ShippedMap.modelOf("wwii") }
 
     /** The wwii board with each power on its home provinces (no start fixture for wwii). */
     private val wwiiControl: Map<String, String> by lazy {

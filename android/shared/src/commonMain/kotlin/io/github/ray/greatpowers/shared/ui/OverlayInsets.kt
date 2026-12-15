@@ -106,9 +106,58 @@ fun Modifier.coversMap(): Modifier = composed {
  * and of every rect in [covers], each grown by [pad]. A cover cuts a band off the edge of [view]
  * where that band takes the smallest share of its axis, so a top bar takes a top band, a side
  * panel (even a tall one) a side band and a corner button the band of its nearer edge. When the bands would leave
- * less than [minShare] of the view on an axis, that axis keeps only the safe rect.
+ * less than [minShare] of the view on an axis, that axis keeps only the safe rect. With
+ * [sideways] (the turn results' camera) the width keeps its bands down to [SIDE_SHARE] of the
+ * view, so a narrow phone keeps the band beside the results card (about a third of the width);
+ * and when the top and bottom bands leave too little height, a cover that can instead takes its
+ * nearer side band (the one that leaves the largest bands first, until the height is enough),
+ * as long as the width left stays at least [SIDE_SHARE]: the bottom-left results card then cuts
+ * the left, not the whole free height.
  */
-fun freeMapArea(view: Rect, safe: Rect, covers: Collection<Rect>, pad: Float, minShare: Float = 0.4f): Rect {
+fun freeMapArea(view: Rect, safe: Rect, covers: Collection<Rect>, pad: Float, minShare: Float = 0.4f, sideways: Boolean = false): Rect {
+    val across = if (sideways) SIDE_SHARE else minShare
+    val plain = freeArea(view, safe, covers, pad, minShare, emptySet(), across)
+    if (!sideways || plain.second.height >= minShare * view.height) return plain.first
+    // While the bands leave too little height, turn to its side edge the cover that leaves the
+    // largest bands, as long as that gains height and the width stays at least [SIDE_SHARE].
+    val sides = HashSet<Rect>()
+    var bands = plain.second
+    while (bands.height < minShare * view.height) {
+        var best: Rect? = null
+        var bestBands = bands
+        for (c in covers) {
+            if (c in sides || !c.overlaps(view)) continue
+            val tried = freeArea(view, safe, covers, pad, minShare, sides + c, across).second
+            if (tried.width < across * view.width || tried.height <= bands.height) continue
+            if (best == null || tried.width * tried.height > bestBands.width * bestBands.height) {
+                best = c
+                bestBands = tried
+            }
+        }
+        sides += best ?: break
+        bands = bestBands
+    }
+    return freeArea(view, safe, covers, pad, minShare, sides, across).first
+}
+
+/**
+ * The free map area with every cover cutting the nearer of its top and bottom bands, however
+ * little height that leaves: the wide strip above a bottom-left results card. The turn results'
+ * camera frames a pick in it when the pick's ends do not fit beside the card ([freeMapArea]
+ * sideways). Null when nothing is left.
+ */
+fun freeMapAcross(view: Rect, safe: Rect, covers: Collection<Rect>, pad: Float): Rect? =
+    freeArea(view, safe, covers, pad, 0f, emptySet(), 0f, across = true).first.takeIf { it.width > 0f && it.height > 0f }
+
+/** The least share of the view's width that [freeMapArea] sideways keeps beside the side bands. */
+internal const val SIDE_SHARE = 0.3f
+
+/**
+ * [freeMapArea] with each cover in [sides] cutting its nearer side band (with [across], every
+ * cover its nearer top or bottom band); also the bands themselves, before the [minShare] rule
+ * ([widthShare] across) drops an axis.
+ */
+private fun freeArea(view: Rect, safe: Rect, covers: Collection<Rect>, pad: Float, minShare: Float, sides: Set<Rect>, widthShare: Float = minShare, across: Boolean = false): Pair<Rect, Rect> {
     var l = max(view.left, safe.left)
     var t = max(view.top, safe.top)
     var r = min(view.right, safe.right)
@@ -122,14 +171,20 @@ fun freeMapArea(view: Rect, safe: Rect, covers: Collection<Rect>, pad: Float, mi
         val w = view.width.coerceAtLeast(1f)
         val h = view.height.coerceAtLeast(1f)
         val depths = listOf((c.bottom - view.top) / h, (c.right - view.left) / w, (view.bottom - c.top) / h, (view.right - c.left) / w)
-        when (depths.indices.minBy { depths[it] }) {
+        val edge = when {
+            across -> if (depths[0] <= depths[2]) 0 else 2
+            c in sides -> if (depths[1] <= depths[3]) 1 else 3
+            else -> depths.indices.minBy { depths[it] }
+        }
+        when (edge) {
             0 -> ct = max(ct, c.bottom + pad)
             1 -> cl = max(cl, c.right + pad)
             2 -> cb = min(cb, c.top - pad)
             else -> cr = min(cr, c.left - pad)
         }
     }
-    if (cr - cl >= minShare * view.width) {
+    val bands = Rect(cl, ct, cr, cb)
+    if (cr - cl >= widthShare * view.width) {
         l = cl
         r = cr
     }
@@ -137,5 +192,5 @@ fun freeMapArea(view: Rect, safe: Rect, covers: Collection<Rect>, pad: Float, mi
         t = ct
         b = cb
     }
-    return Rect(l, t, r, b)
+    return Rect(l, t, r, b) to bands
 }

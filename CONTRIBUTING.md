@@ -1,6 +1,7 @@
 # Contributing
 
 Thank you for helping. Bug reports, fixes, maps and translations are welcome.
+Open an issue on GitHub or email waltz_of_empires@proton.me.
 
 ## Licence
 

@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -17,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import io.github.ray.greatpowers.shared.model.DislodgedDto
 import io.github.ray.greatpowers.shared.model.UnitDto
 import kotlin.math.atan2
+import kotlin.math.pow
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -75,10 +77,12 @@ internal fun TargetHighlight(model: MapModel, targets: Set<String>, viewport: Ma
  * The entered orders drawn on the map, each in the colour of its unit's power: a move is an
  * arrow from the unit to its destination (dashed when via convoy), a support a dashed line to the
  * middle of the supported move (or a ring around a unit that is supported to hold), a convoy a
- * dotted line to the middle of the convoyed move, a hold a ring around the unit, a build the
- * army/fleet silhouette in build green, a disband a cross. [units] and [dislodged] give the power
- * of each order's unit; the order of a unit in [dislodgedSources] is the dislodged unit's. The
- * plain Move of a source in [convoyOnly] (the army gets there only by convoy) is dashed too.
+ * dotted line to the middle of the convoyed move, a build the army/fleet silhouette in build
+ * green with the centre's badge (owner in [owners], own ring for [human]) at its bottom-left,
+ * as on a token, a disband a cross. A hold («Стоять») draws nothing: the order list tells it
+ * apart from no order. [units] and [dislodged] give the power of each order's unit; the order
+ * of a unit in [dislodgedSources] is the dislodged unit's. The plain Move of a source in
+ * [convoyOnly] (the army gets there only by convoy) is dashed too.
  */
 @Composable
 internal fun OrderMarks(
@@ -90,10 +94,18 @@ internal fun OrderMarks(
     units: List<UnitDto> = emptyList(),
     dislodged: List<DislodgedDto> = emptyList(),
     convoyOnly: Set<String> = emptySet(),
+    owners: Map<String, String> = emptyMap(),
+    human: String = "",
+    patterns: Map<String, String> = emptyMap(),
 ) {
     if (orders.isEmpty()) return
     val colours = remember(model, orders, units, dislodged, dislodgedSources) {
         orders.map { markColour(model, markNation(it[0], units, dislodged, dislodgedSources)) }
+    }
+    val density = LocalDensity.current
+    val fit0 = viewport.fitScale
+    val restack = remember(model, orders, units, owners, human, fit0, viewport.minZoom, density) {
+        buildRestack(model, orders, units, owners, human, viewport.minZoom, fit0, with(density) { TOKEN_SIZE.toPx() }, with(density) { SC_RADIUS.toPx() })
     }
     Canvas(modifier) {
         val fit = viewport.fitScale
@@ -103,11 +115,115 @@ internal fun OrderMarks(
         // Content pixels per screen pixel; marks keep a screen size that grows slowly with zoom.
         val px = 1f / zoom
         val token = tokenContentPx(TOKEN_SIZE.toPx(), zoom)
+        val dot = tokenContentPx(SC_RADIUS.toPx(), zoom)
         val ring = token * 0.75f
+        fun drawPiece(p: BuildRestackPiece) {
+            // A build: the unit silhouette in the one build green, at the token size, on the build
+            // anchor (the chosen coast for a fleet). The paper halo keeps it apart from the fill under it.
+            if (p.nation == null) drawUnitToken(p.type, p.at * fit, token, BuildColor, halo = MapPaper)
+            else drawUnitToken(p.type, p.at * fit, token, model.powerColors[p.nation] ?: Color.Gray, patterns[p.nation])
+            if (p.sc) drawScBadge(scBadgeCentre(p.at * fit, token), dot, model.centreColour(p.owner), p.own)
+        }
+        // Builds first: the silhouette in build green covers the dot of a centre on the unit place,
+        // so it carries the centre's badge, as a token does. A token that such a badge reaches
+        // comes again over it, with its own badge, before the other marks are drawn over the tokens.
+        restack.builds.forEach { drawPiece(it) }
+        restack.again.forEach { drawPiece(it) }
+        drawTouchedDots(model, restack, fit, token, dot)
         orders.forEachIndexed { i, o ->
+            if (o.getOrNull(1) == "Build") return@forEachIndexed
             // The order of a dislodged unit starts at its token beside the attacker.
             val from = if (o[0] in dislodgedSources) dislodgedCenter(model, o[0], fit, token) else null
             drawOrderMark(model, o, colours[i], fit, px, token, ring, from, dashedMove(o, convoyOnly))
+        }
+    }
+}
+
+/**
+ * A token or a pending build in the build restack ([buildRestack]): its anchor (map pixels), unit
+ * kind, power ([nation] null: a build silhouette), and its centre's badge ([sc], [owner], [own]).
+ */
+internal class BuildRestackPiece(val at: Offset, val type: String, val nation: String?, val sc: Boolean, val owner: String?, val own: Boolean)
+
+/**
+ * The pending builds of a board, and the tokens their badges reach, in drawing order
+ * ([restackOrder]); and the [dots] of empty centres these pieces may touch ([drawTouchedDots]).
+ */
+internal class BuildRestack(val builds: List<BuildRestackPiece>, val again: List<BuildRestackPiece>, val dots: List<BuildRestackDot> = emptyList())
+
+/** The dot of an empty centre at [at] (map px) with its [owner]; [own]: the human's. */
+internal class BuildRestackDot(val at: Offset, val owner: String?, val own: Boolean)
+
+/**
+ * The [BuildRestack] of the Build [orders] on a board of [units] with centre [owners]: pairs
+ * found once at the farthest zoom [minZoom] (fit [fit], token [tokenPx] and dot [dotPx] screen
+ * pixels at zoom 1), where they reach most.
+ */
+internal fun buildRestack(
+    model: MapModel,
+    orders: List<List<String>>,
+    units: List<UnitDto>,
+    owners: Map<String, String>,
+    human: String,
+    minZoom: Float,
+    fit: Float,
+    tokenPx: Float,
+    dotPx: Float,
+): BuildRestack {
+    val scs = model.scAnchors().keys
+    fun piece(node: String, type: String, nation: String?): BuildRestackPiece? {
+        val at = model.unitAnchor(node) ?: return null
+        val base = node.substringBefore('/')
+        val owner = owners[base]?.takeIf { it.isNotEmpty() }
+        return BuildRestackPiece(at, type, nation, base in scs, owner, owner != null && owner == human)
+    }
+    val builds = orders.filter { it.getOrNull(1) == "Build" }.mapNotNull { piece(it[0], it.getOrNull(2) ?: "Army", null) }
+    if (builds.isEmpty() || fit <= 0f) return BuildRestack(builds, emptyList())
+    val pieces = units.mapNotNull { piece(it.province, it.type, it.nation) } + builds
+    val grow = minZoom.pow(PieceSizes.GROWTH) / minZoom / fit
+    val radius = FloatArray(pieces.size) { i -> if (pieces[i].sc) scBadgeRadius(dotPx * grow, pieces[i].own) else 0f }
+    val first = pieces.size - builds.size
+    val order = restackOrder(pieces.map { it.at }, radius, tokenPx * grow, from = (first until pieces.size).toList())
+    val again = order.map { pieces[it] }
+    // The empty centres whose dot a build or a token drawn again may touch: the board draws such a
+    // dot over the tokens, so it comes again over them too.
+    val held = units.mapTo(HashSet()) { it.province.substringBefore('/') }
+    orders.forEach { if (it.getOrNull(1) == "Build") held += it[0].substringBefore('/') }
+    val dots = model.scAnchors().filterKeys { it !in held }.mapNotNull { (id, at) ->
+        val owner = owners[id]?.takeIf { it.isNotEmpty() }
+        val own = owner != null && owner == human
+        BuildRestackDot(at, owner, own).takeIf { dotTouched(builds, at, dotPx * grow, own, 1f, tokenPx * grow, dotPx * grow) || dotTouched(again, at, dotPx * grow, own, 1f, tokenPx * grow, dotPx * grow) }
+    }
+    return BuildRestack(builds, again, dots)
+}
+
+/**
+ * Whether a token of [pieces] (at × [fit]) or its badge touches the dot at [at] of radius [dot]
+ * ([own]: the wider own dot), as [layerCentres] decides it for the board. Token [token] wide,
+ * badge dot [badgeDot]; one coordinate space for all.
+ */
+private fun dotTouched(pieces: List<BuildRestackPiece>, at: Offset, dot: Float, own: Boolean, fit: Float, token: Float, badgeDot: Float): Boolean {
+    val r = if (own) dot * PieceSizes.MARK_OWN else dot
+    for (i in pieces.indices) {
+        val p = pieces[i]
+        val c = p.at * fit
+        if (tokenTouchesMarker(c, token, at, r)) return true
+        if (p.sc && tokenTouchesMarker(scBadgeCentre(c, token), 2f * scBadgeRadius(badgeDot, p.own), at, r)) return true
+    }
+    return false
+}
+
+/**
+ * Draws again the dots of [BuildRestack.dots] that a build or a token drawn again touches at
+ * this zoom (token [token], dot [dot], content px), over those pieces, as the board does.
+ */
+internal fun DrawScope.drawTouchedDots(model: MapModel, restack: BuildRestack, fit: Float, token: Float, dot: Float) {
+    val dots = restack.dots
+    for (i in dots.indices) {
+        val d = dots[i]
+        val at = d.at * fit
+        if (dotTouched(restack.builds, at, dot, d.own, fit, token, dot) || dotTouched(restack.again, at, dot, d.own, fit, token, dot)) {
+            drawScMark(at, dot, model.centreColour(d.owner), d.own)
         }
     }
 }
@@ -164,13 +280,8 @@ private fun DrawScope.drawOrderMark(model: MapModel, o: List<String>, colour: Co
             markLine(src, mid, ring, w * 2f, colour, w, halo, PathEffect.dashPathEffect(floatArrayOf(w, w * 1.5f)))
             markDot(mid, w * 2f, colour, halo)
         }
-        "Hold" -> markRing(src, ring * 0.95f, colour, w, halo)
-        "Build" -> {
-            // The unit silhouette in the one build green, at the token size, on the build anchor
-            // (the chosen coast for a fleet). The paper halo keeps it apart from the fill under it.
-            val type = o.getOrNull(2) ?: "Army"
-            drawUnitToken(type, src, token, BuildColor, halo = MapPaper)
-        }
+        // A hold draws nothing: the order list names it.
+        // A build is drawn first, with its centre's badge ([OrderMarks], [buildRestack]).
         "Disband" -> {
             val d = ring * 0.9f
             markLine(src - Offset(d, d), src + Offset(d, d), 0f, 0f, colour, w, halo, null)

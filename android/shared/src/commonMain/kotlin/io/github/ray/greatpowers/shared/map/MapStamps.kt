@@ -13,29 +13,29 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import kotlin.math.ceil
 
-/** The pieces [MapStamps] bakes: a unit token, an empty-centre mark ([drawScMark]) or a centre ring ([drawCentreRing]). */
-internal enum class StampKind { Token, Mark, Ring }
+/** The pieces [MapStamps] bakes: a unit token, an empty-centre dot ([drawScMark]) or a centre badge ([drawScBadge]). */
+internal enum class StampKind { Token, Mark, Badge }
 
 /**
  * A stamp of [MapStamps]. [fill]: the token's power colour, or the centre owner's colour (null: a
- * neutral centre). [fleet] and the power [mark] are for tokens, [gold] for marks and rings.
+ * neutral centre). [fleet] and the power [mark] are for tokens, [own] (the human's centre) for dots and badges.
  */
 internal data class StampKey(
     val kind: StampKind,
     val fill: Color? = null,
     val fleet: Boolean = false,
     val mark: String? = null,
-    val gold: Boolean = false,
+    val own: Boolean = false,
 )
 
 /**
- * Unit tokens, supply-centre marks and rings baked once into one bitmap grid. A frame then draws
+ * Unit tokens, supply-centre dots and badges baked once into one bitmap grid. A frame then draws
  * a bitmap per piece: the token paths, drawn live, made the GPU tessellate them again at every new
  * zoom scale, which cost more than all the map names together.
  *
- * A stamp is baked [unitPx] pixels per unit radius (the token's half width for tokens and rings,
- * the mark's radius for marks) with [EXTENT] units of room each way for the gold ring, the token
- * outline and the power mark. [COLUMNS] cells per row keep the bitmap within texture limits.
+ * A stamp is baked [unitPx] pixels per unit radius (the token's half width for tokens, the
+ * mark's radius for dots and badges) with [EXTENT] units of room each way for the own ring on a
+ * badge, the token outline and the power mark. [COLUMNS] cells per row keep the bitmap within texture limits.
  */
 internal class MapStamps(val image: ImageBitmap, private val cell: Int, private val unitPx: Float, private val index: Map<StampKey, Int>) {
     fun has(key: StampKey): Boolean = key in index
@@ -55,7 +55,7 @@ internal class MapStamps(val image: ImageBitmap, private val cell: Int, private 
     }
 
     companion object {
-        /** Room each way in unit radii: the gold ring around a token reaches [PieceSizes.RING_OUTER]. */
+        /** Room each way in unit radii: the paper edge of an own centre's badge reaches about 1.68 ([scBadgeRadius]). */
         const val EXTENT = 1.7f
         const val COLUMNS = 16
 
@@ -71,8 +71,8 @@ internal class MapStamps(val image: ImageBitmap, private val cell: Int, private 
                     val c = Offset(i % COLUMNS * cell + cell / 2f, i / COLUMNS * cell + cell / 2f)
                     when (k.kind) {
                         StampKind.Token -> drawUnitToken(if (k.fleet) "Fleet" else "Army", c, 2f * unitPx, k.fill ?: Color.Gray, k.mark)
-                        StampKind.Mark -> drawScMark(c, unitPx, k.fill, k.gold)
-                        StampKind.Ring -> drawCentreRing(c, 2f * unitPx, k.fill, k.gold)
+                        StampKind.Mark -> drawScMark(c, unitPx, k.fill, k.own)
+                        StampKind.Badge -> drawScBadge(c, unitPx, k.fill, k.own)
                     }
                 }
             }

@@ -1,12 +1,15 @@
 package io.github.ray.greatpowers.shared.map
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
 
 /** Dark brown ink of borders, markers and labels. */
@@ -72,6 +75,32 @@ private object TokenShapes {
         lineTo(0.48f, 0.04f)
         close()
     }
+
+    /** The fleet's round outline. */
+    val fleetDisc = Path().apply { addOval(Rect(-1f, -1f, 1f, 1f)) }
+}
+
+/** A token's outline grown by its ink edge (half the 0.18 stroke) and an anti-alias rim. */
+private const val TOKEN_OUTSIDE = 1.1f
+
+/**
+ * Draws [block] everywhere but on the unit token [size] pixels wide at [center], its ink edge
+ * included: a fleet's disc or an army's shield, as [drawUnitToken] draws them.
+ */
+internal fun DrawScope.drawOutsideToken(fleet: Boolean, center: Offset, size: Float, block: DrawScope.() -> Unit) {
+    val r = size / 2f * TOKEN_OUTSIDE
+    if (r <= 0f) return block()
+    withTransform({
+        translate(center.x, center.y)
+        scale(r, r, Offset.Zero)
+    }) {
+        clipPath(if (fleet) TokenShapes.fleetDisc else TokenShapes.armyShield, ClipOp.Difference) {
+            withTransform({
+                scale(1f / r, 1f / r, Offset.Zero)
+                translate(-center.x, -center.y)
+            }) { block() }
+        }
+    }
 }
 
 /**
@@ -101,57 +130,42 @@ fun DrawScope.drawUnitToken(type: String, center: Offset, size: Float, fill: Col
             drawPath(TokenShapes.armyBlades, Color.White, style = Stroke(width = 0.22f, cap = StrokeCap.Round))
             drawPath(TokenShapes.armyGuards, Color.White, style = Stroke(width = 0.176f, cap = StrokeCap.Round))
         }
-        if (mark != null) drawPowerMark(mark, Offset(0.8f, -0.8f), 0.6f)
+        // In half token widths here: the mark's place and size are the name layout's too (PieceReach).
+        if (mark != null) drawPowerMark(mark, Offset(2f * PieceSizes.POWER_MARK_AT, -2f * PieceSizes.POWER_MARK_AT), 2f * PieceSizes.POWER_MARK_RADIUS)
     }
 }
 
-/** Fill of a neutral supply centre's mark and ring. */
+/** Fill of a neutral supply centre's mark. */
 val NeutralCentre = Color(0xFFFFFCF0)
 
-/** Gold of the outer ring that marks the human's own supply centres. */
-val CentreGold = Color(0xFFD9B868)
-
-// Radii of a ring around a token, in token radii (outside in): gold edge, ink edge, owner
-// colour, paper; the token sits on the paper, which keeps a dark owner colour apart from the
-// token's ink outline. Gold reaches PieceSizes.RING_OUTER.
-private const val RING_INK = 1.44f
-private const val RING_FILL = 1.35f
-private const val RING_PAPER = 1.15f
-private const val RING_GOLD_EDGE = 0.07f
-
-// Radii of an empty-centre mark, in mark radii: owner colour and centre dot inside the ink edge.
+// Radii of a supply-centre mark, in mark radii: owner colour and centre dot inside the ink edge;
+// the human's own centre adds a white ring up to OWN_WHITE in a dark frame up to PieceSizes.MARK_OWN.
 private const val MARK_FILL = 0.76f
 private const val MARK_DOT = 0.26f
-private const val MARK_GOLD_EDGE = 0.12f
-
-/** A gold disc of [radius] with an ink edge [edge] wide inside it. */
-private fun DrawScope.drawGold(center: Offset, radius: Float, edge: Float) {
-    drawCircle(CentreGold, radius, center)
-    drawCircle(MapInk, radius - edge / 2f, center, style = Stroke(width = edge))
-}
+private const val OWN_WHITE = 1.2f
 
 /**
- * An empty supply centre (K3): an ink edge of [radius] pixels, the owner's colour [fill] (null:
- * a neutral centre, paper) and a centre dot (white on a colour, ink on paper). [gold] (the
- * human's centre) adds a gold outer ring up to [PieceSizes.MARK_GOLD] radii.
+ * A supply-centre mark: an ink edge of [radius] pixels, the owner's colour [fill] (null: a neutral
+ * centre, paper) and a centre dot (white on a colour, ink on paper). [own] (the human's centre)
+ * adds a white ring in a dark frame up to [PieceSizes.MARK_OWN] radii (not gold: gold and
+ * Turkey's yellow are too close).
  */
-fun DrawScope.drawScMark(center: Offset, radius: Float, fill: Color?, gold: Boolean = false) {
-    if (gold) drawGold(center, radius * PieceSizes.MARK_GOLD, radius * MARK_GOLD_EDGE)
+fun DrawScope.drawScMark(center: Offset, radius: Float, fill: Color?, own: Boolean = false) {
+    if (own) {
+        drawCircle(MapInk, radius * PieceSizes.MARK_OWN, center)
+        drawCircle(Color.White, radius * OWN_WHITE, center)
+    }
     drawCircle(MapInk, radius, center)
     drawCircle(fill ?: NeutralCentre, radius * MARK_FILL, center)
     drawCircle(if (fill == null) MapInk else Color.White, radius * MARK_DOT, center)
 }
 
 /**
- * The ring around a unit token [tokenSize] pixels wide standing on a supply centre (K3): an ink
- * edge, a band in the centre owner's colour [fill] (null: neutral, paper) and a white disc under
- * the token. [gold] (the human's centre) adds a gold outer ring up to [PieceSizes.RING_OUTER].
- * Draw the token over it.
+ * The badge of a supply centre a unit stands on, centred on [center] ([scBadgeCentre]): the
+ * centre's mark ([drawScMark]) at [PieceSizes.BADGE_MARK] × [radius] (the empty-centre mark's
+ * radius) on a paper disc that reaches [scBadgeRadius]. Draw it over the token.
  */
-fun DrawScope.drawCentreRing(center: Offset, tokenSize: Float, fill: Color?, gold: Boolean = false) {
-    val r = tokenSize / 2f
-    if (gold) drawGold(center, r * PieceSizes.RING_OUTER, r * RING_GOLD_EDGE)
-    drawCircle(MapInk, r * RING_INK, center)
-    drawCircle(fill ?: NeutralCentre, r * RING_FILL, center)
-    drawCircle(Color.White, r * RING_PAPER, center)
+fun DrawScope.drawScBadge(center: Offset, radius: Float, fill: Color?, own: Boolean = false) {
+    drawCircle(MapPaper, scBadgeRadius(radius, own), center)
+    drawScMark(center, radius * PieceSizes.BADGE_MARK, fill, own)
 }

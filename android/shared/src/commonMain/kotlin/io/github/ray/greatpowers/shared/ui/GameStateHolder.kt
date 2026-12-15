@@ -2,6 +2,7 @@ package io.github.ray.greatpowers.shared.ui
 import io.github.ray.greatpowers.shared.data.GameRepository
 import io.github.ray.greatpowers.shared.data.SaveStore
 import io.github.ray.greatpowers.shared.engine.CoreException
+import io.github.ray.greatpowers.shared.map.resultOrderAt
 import io.github.ray.greatpowers.shared.model.AdvanceDto
 import io.github.ray.greatpowers.shared.model.GameHandleDto
 import io.github.ray.greatpowers.shared.model.GraphDto
@@ -174,16 +175,68 @@ class GameStateHolder(
      */
     val resultsFocus: StateFlow<List<String>?> = _resultsFocus.asStateFlow()
 
+    private val _resultsPicks = MutableStateFlow(0)
+
+    /**
+     * Counts the orders picked in the results: a pick of the same order after a drop has the same
+     * [resultsFocus], and the camera frames it again by this number ([CameraRequest.pick]).
+     */
+    val resultsPicks: StateFlow<Int> = _resultsPicks.asStateFlow()
+
     /** Shows the resolved phase of part [part] of the results. */
     fun chooseResultsPart(part: Int) = changeResults { it.withPart(part) }
 
-    /** Shows the orders [filter] keeps; «Спорные» starts at the first conflict. */
-    fun chooseResultsFilter(filter: ResultsFilter) = changeResults { it.copy(filter = filter, conflict = 0) }
+    /**
+     * Shows the orders [filter] keeps; «Спорные» starts at the first conflict. A picked order the
+     * filter still shows stays picked ([ResultsView.withFilter]).
+     */
+    fun chooseResultsFilter(filter: ResultsFilter) = changeResults { it.withFilter(filter) }
 
     /** Under «Спорные», the next ([step] 1) or previous (-1) conflict, wrapping around. */
     fun stepConflict(step: Int) = changeResults { v ->
         val n = v.conflicts.size
-        if (n == 0) v else v.copy(conflict = ((v.conflict + step) % n + n) % n)
+        if (n == 0) v else v.copy(conflict = ((v.conflict + step) % n + n) % n, selected = null, before = false)
+    }
+
+    /**
+     * A tap on the results map that hit order [index] of the drawn marks (null: nothing): picks
+     * it, or drops the pick when it was picked already or nothing was hit ([ResultsView.tap]).
+     * Ignored under «До хода», whose map draws no orders. A new pick frames its order.
+     */
+    fun tapResult(index: Int?) {
+        if (_resultsView.value?.before == true) return
+        changeSelection { it.tap(index) }
+    }
+
+    /** A province of the results map chosen by its accessible node: the order of the unit shown there. */
+    fun tapResultProvince(province: String?) {
+        val v = _resultsView.value ?: return
+        tapResult(province?.let { resultOrderAt(v.marks, it) })
+    }
+
+    /** ‹ ([step] -1) / › (1) on the results panel: the previous or next order, framed ([ResultsView.stepOrder]). */
+    fun stepResultOrder(step: Int) = changeSelection { it.stepOrder(step) }
+
+    /**
+     * «До хода» on the results panel: the map shows the board before the part and back. The camera
+     * stays and so does the picked order, shown again with the results.
+     */
+    fun toggleResultsBefore() {
+        if (historyJob?.isActive == true) return
+        val v = _resultsView.value ?: return
+        _resultsView.value = v.copy(before = !v.before)
+    }
+
+    /** Changes the picked order; the camera frames a new pick and stays where it is when the pick is dropped. */
+    private fun changeSelection(change: (ResultsView) -> ResultsView) {
+        if (historyJob?.isActive == true) return
+        val v = _resultsView.value ?: return
+        val next = change(v)
+        _resultsView.value = next
+        if (next.selected != null && next.selected != v.selected) {
+            _resultsPicks.value++
+            _resultsFocus.value = next.selectedFocus.ifEmpty { null }
+        }
     }
 
     private fun changeResults(change: (ResultsView) -> ResultsView) {
@@ -192,7 +245,8 @@ class GameStateHolder(
         val v = _resultsView.value ?: return
         val next = change(v)
         _resultsView.value = next
-        _resultsFocus.value = next.focus.ifEmpty { null }
+        // A pick kept through the change stays framed.
+        _resultsFocus.value = (if (next.selected != null) next.selectedFocus else next.focus).ifEmpty { null }
     }
 
     /** When «Дальше» was tapped last: the second tap of a double tap must not reach the map under it. */

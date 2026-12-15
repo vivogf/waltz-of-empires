@@ -75,8 +75,11 @@ object SelectionCameraLog {
     var trace: MutableList<Pair<Long, MapViewState>>? = null
 }
 
-/** What the camera frames: the selected [source] and the provinces of its framing set. */
-data class CameraRequest(val source: String, val provinces: List<String>)
+/**
+ * What the camera frames: the selected [source] and the provinces of its framing set. [pick]
+ * tells two picks of the same set apart, so the second is framed again (the turn results).
+ */
+data class CameraRequest(val source: String, val provinces: List<String>, val pick: Int = 0)
 
 /**
  * What [SelectionCamera] decided for its request: [still] is the request it left the view as it
@@ -105,7 +108,15 @@ class SelectionCameraState {
  * scale 0 jumps. A finger on the map stops the move where it is. While a unit is selected the
  * map may pan past its edges as far as the plan needs ([MapViewport.slack]); a null request
  * (deselection) glides it back inside the map's bounds, if it is past them, and ends that.
- * [status] gets the request when the camera decides not to move.
+ * [status] gets the request when the camera decides not to move. With [freeTable] (the turn
+ * results) the plan may pan the map onto its table as far as it needs, past what the player
+ * pulled into view, and a low free band above the results card gives way to the band beside it
+ * ([freeMapArea] sideways), so a picked order's ends clear the results panels; a pick whose ends
+ * lie too far apart for that band goes to the strip above the card ([freeMapAcross]). There is
+ * no order fan, so a pick's start goes to the free area's centre. The zoom stays at or above the
+ * default view's, which shows no table, and the camera does not zoom in past what a pick wants. When [freeTable] ends (the results close),
+ * the map glides back to a view with no table: the default view's zoom, or the player's last
+ * pinch if closer, around the same centre.
  */
 @Composable
 fun SelectionCamera(
@@ -115,6 +126,7 @@ fun SelectionCamera(
     request: CameraRequest?,
     instant: Boolean,
     status: SelectionCameraState? = null,
+    freeTable: Boolean = false,
 ) {
     val hud = LocalHudRects.current
     val covers = LocalMapCovers.current
@@ -133,13 +145,17 @@ fun SelectionCamera(
     // The unit the camera last set [MapViewport.selectionSlack] for; requests can change faster than they
     // plan, so this is not always the previous request's source.
     val roomOwner = remember { arrayOfNulls<String>(1) }
+    // Whether the last request came with [freeTable]: the first one without it leaves the table.
+    val wasFree = remember { booleanArrayOf(false) }
     val jump by rememberUpdatedState(instant)
     val state by rememberUpdatedState(game)
     Spacer(Modifier.fillMaxSize().onGloballyPositioned { val p = it.positionInRoot(); origin[0] = p.x; origin[1] = p.y })
-    LaunchedEffect(request, viewport) {
+    LaunchedEffect(request, viewport, freeTable) {
         status?.still = null
         status?.moved = null
         status?.target = null
+        val leaving = wasFree[0] && !freeTable
+        wasFree[0] = freeTable
         val prior = previous[0]
         previous[0] = request?.source
         val cut = aim[0]
@@ -147,9 +163,9 @@ fun SelectionCamera(
             aim[0] = null
             roomOwner[0] = null
             viewport.selectionSlack = PanSlack.None
-            if (viewport.slack != PanSlack.None) {
+            if (viewport.slack != PanSlack.None || leaving) {
                 val at = viewport.current()
-                val back = viewport.clamped(at)
+                val back = if (leaving) noTable(viewport, at) else viewport.clamped(at)
                 aim[0] = back
                 // A finger may stop the way back; then each settle shrinks the slack to what the
                 // view uses, so it is gone once the player pans back inside the map.
@@ -204,14 +220,23 @@ fun SelectionCamera(
         )
         val shift = Offset(origin[0], origin[1])
         val panels = covers.rects + FRAMING_HUD.mapNotNull { hud?.rects?.get(it) }
-        val free = freeMapArea(Rect(0f, 0f, w, h), safe, panels.map { it.translate(-shift) }, m)
-        val plan = SelectionFraming.plan(
+        val covering = panels.map { it.translate(-shift) }
+        fun planIn(free: Rect) = SelectionFraming.plan(
             now, w, h, viewport.mapWidth, viewport.mapHeight, source, targets, unit, free,
             with(density) { FRAMED_MIN_SIDE.toPx() }, viewport.userZoom, sameUnit = prior == req.source,
-            arc = with(density) { ArcRoom(arcRoom.side, arcRoom.depth.toPx(), arcRoom.halfSpan.toPx()) },
+            // The turn results draw no order fan: a pick's start goes to the free area's centre.
+            arc = if (freeTable) ArcRoom.None else with(density) { ArcRoom(arcRoom.side, arcRoom.depth.toPx(), arcRoom.halfSpan.toPx()) },
             overscroll = true,
-            tableRoom = if (viewport.table) tableShown(now, w, h, viewport.mapWidth, viewport.mapHeight) else null,
+            // The results and the first request after them keep the default view's zoom floor.
+            tableRoom = if (!viewport.table) null else if (freeTable || leaving) PanSlack.None else tableShown(now, w, h, viewport.mapWidth, viewport.mapHeight),
+            freePan = freeTable,
         )
+        val free = freeMapArea(Rect(0f, 0f, w, h), safe, covering, m, sideways = freeTable)
+        val beside = planIn(free)
+        // A pick whose ends lie too far apart for the band beside the results card (a long move
+        // across a wide province) at the zoom floor: the strip above the card, when they fit there.
+        val across = if (freeTable && beside != null && !SelectionFraming.holds(beside.target ?: now, unit, targets, free)) freeMapAcross(Rect(0f, 0f, w, h), safe, covering, m) else null
+        val plan = across?.let { a -> planIn(a)?.takeIf { SelectionFraming.holds(it.target ?: now, unit, targets, a) } } ?: beside
         // The move may start past the map's edge and end inside it, or the other way round: the
         // frames on the way keep the room of both ends, the end keeps the plan's.
         // Without a plan another unit gets only the room the view uses now, never the last unit's.
@@ -242,6 +267,28 @@ fun SelectionCamera(
             status?.target = null
         }
     }
+}
+
+/**
+ * [at] with no table in view: zoomed in to the default view's zoom (the map covers the view)
+ * or the player's last pinch, whichever is closer, around the view's centre, then inside the
+ * map's bounds without the table margin.
+ */
+private fun noTable(viewport: MapViewport, at: MapViewState): MapViewState {
+    val w = viewport.viewWidth
+    val h = viewport.viewHeight
+    val fit = at.fitScale
+    if (!(fit > 0f) || w <= 0f || h <= 0f) return at
+    val cover = maxOf(MapViewport.MIN_ZOOM, w / (viewport.mapWidth * fit), h / (viewport.mapHeight * fit))
+    val z = max(cover, viewport.userZoom).coerceAtMost(MapViewport.MAX_ZOOM)
+    val centre = at.viewToMap(Offset(w / 2f, h / 2f))
+    val s = fit * z
+    return MapViewState(
+        z,
+        MapViewport.clampOffset(w / 2f - centre.x * s, viewport.mapWidth * s, w),
+        MapViewport.clampOffset(h / 2f - centre.y * s, viewport.mapHeight * s, h),
+        fit,
+    )
 }
 
 /** The strip past each edge of a [mapW] × [mapH] map that [v] shows in a [w] × [h] view, in view pixels from the view's edge. */

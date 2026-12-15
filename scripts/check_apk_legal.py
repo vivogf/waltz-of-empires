@@ -1,4 +1,4 @@
-"""Legal checks of a built APK (VAL-LEGAL-005, 009, 011, 012, 013, 014). Run via scripts/check-apk-legal.sh."""
+"""Legal checks of a built APK (VAL-LEGAL-005, 009, 011, 012, 013, 014) and its licence texts. Run via scripts/check-apk-legal.sh."""
 from __future__ import annotations
 
 import fnmatch
@@ -17,6 +17,9 @@ TRACKING = ("com/google/android/gms/", "com/google/firebase/", "com/google/andro
 IMAGE = re.compile(r"\.(webp|png|jpe?g|gif|svg)$", re.I)
 TILE = re.compile(r"^assets/composeResources/[^/]+/files/maps/[a-z0-9]+/tiles/[AB]/\d+/\d+_\d+\.webp$")
 OFL_ENTRY = "files/licenses/ebgaramond-OFL.txt"
+LICENCE_ENTRIES = (("files/licenses/gpl-3.0.txt", "LICENSE", "GPL-3.0"),
+                   ("files/licenses/agpl-3.0.txt", "LICENSES/AGPL-3.0-or-later.txt", "AGPL-3.0"))
+GO_ENTRY = "files/licenses/go-LICENSE.txt"
 
 failures: list[str] = []
 
@@ -90,6 +93,16 @@ def main(apk: Path, bt: Path) -> int:
     ofl = [n for n in names if n.endswith(OFL_ENTRY)]
     upstream = (ROOT / "third_party/fonts/ebgaramond/OFL.txt").read_bytes()
     check(len(ofl) == 1 and z.read(ofl[0]) == upstream, "APK ships the unmodified EB Garamond OFL.txt", ofl[0] if ofl else "missing")
+
+    # GPLv3 'Appropriate Legal Notices': the licence texts of the code inside the APK.
+    for entry, source, name in LICENCE_ENTRIES:
+        found = [n for n in names if n.endswith(entry)]
+        check(len(found) == 1 and z.read(found[0]) == (ROOT / source).read_bytes(),
+              f"APK ships the unmodified {name} text ({source})", found[0] if found else "missing")
+    go = [n for n in names if n.endswith(GO_ENTRY)]
+    go_text = z.read(go[0]).decode() if len(go) == 1 else ""
+    check(go_text.startswith("Copyright 2009 The Go Authors.") and "Redistribution and use in source and binary forms" in go_text,
+          "APK ships the Go licence (BSD-3-Clause, Go runtime and x/mobile)", go[0] if go else "missing")
 
     print(f"\n{len(failures)} failed" if failures else "\nall checks passed")
     return 1 if failures else 0

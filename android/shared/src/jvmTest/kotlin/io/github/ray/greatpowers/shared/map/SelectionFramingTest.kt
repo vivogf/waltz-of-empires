@@ -244,8 +244,30 @@ class SelectionFramingTest {
      * shows the province and every target anchor when the zoom is the wanted one.
      */
     @Test
-    fun classicalUnitsOneAfterAnotherStayCentredAndCalm() {
-        val model = ShippedMap.model
+    fun classicalUnitsOneAfterAnotherStayCentredAndCalm() = unitsOneAfterAnotherStayCentredAndCalm(
+        ShippedMap.model,
+        listOf(
+            "lon" to listOf("wal", "yor", "nth", "eng"),
+            "edi" to listOf("cly", "nth", "nrg", "yor"),
+            "lvp" to listOf("cly", "edi", "yor", "wal"),
+            "bel" to listOf("hol", "ruh", "bur", "pic", "eng", "nth"),
+            "hol" to listOf("bel", "ruh", "kie", "nth", "hel"),
+            "kie" to listOf("den", "hel", "hol", "ruh", "mun", "ber", "bal"),
+            "nth" to listOf("edi", "yor", "lon", "eng", "bel", "hol", "hel", "den", "ska", "nwy", "nrg"),
+            "ven" to listOf("tyr", "pie", "tus", "rom", "apu", "tri"),
+        ),
+    )
+
+    /** The same on the Ancient Mediterranean map: its 15 starting units, each with every province it borders. */
+    @Test
+    fun ancientMediterraneanUnitsOneAfterAnotherStayCentredAndCalm() {
+        val model = AmBotGame.model
+        val ids = model.json.provinces.map { it.id }
+        val sets = AmBotGame.start.units.map { it.province }.map { src -> src to ids.filter { it != src && model.geometry.sharedBorder(src, it).isNotEmpty() } }
+        unitsOneAfterAnotherStayCentredAndCalm(model, sets)
+    }
+
+    private fun unitsOneAfterAnotherStayCentredAndCalm(model: MapModel, sets: List<Pair<String, List<String>>>) {
         val dp = 2f
         val w = 1612f
         val h = 720f
@@ -260,16 +282,6 @@ class SelectionFramingTest {
         val area = freeMapArea(Rect(0f, 0f, w, h), safe, hud, 8f * dp)
         val arc = ArcRoom(ArcSide.Right, 140f * dp, 60f * dp)
         val home = arc.home(area)
-        val sets = listOf(
-            "lon" to listOf("wal", "yor", "nth", "eng"),
-            "edi" to listOf("cly", "nth", "nrg", "yor"),
-            "lvp" to listOf("cly", "edi", "yor", "wal"),
-            "bel" to listOf("hol", "ruh", "bur", "pic", "eng", "nth"),
-            "hol" to listOf("bel", "ruh", "kie", "nth", "hel"),
-            "kie" to listOf("den", "hel", "hol", "ruh", "mun", "ber", "bal"),
-            "nth" to listOf("edi", "yor", "lon", "eng", "bel", "hol", "hel", "den", "ska", "nwy", "nrg"),
-            "ven" to listOf("tyr", "pie", "tus", "rom", "apu", "tri"),
-        )
         var now = MapViewState(1f, (w - model.width * fit) / 2f, 0f, fit)
         val zooms = mutableListOf<Float>()
         for ((src, targets) in sets) {
@@ -286,10 +298,13 @@ class SelectionFramingTest {
             val clampedY = t.offsetY >= -0.5f || t.offsetY <= h - model.height * s + 0.5f
             if (p.target != null) {
                 // Off the centre only as far as it takes to bring the whole set into the free area
-                // (rule 3), and still in the home.
-                val shifted = home.contains(u) && SelectionFraming.shows(t, source, anchors, area, 24f * dp)
-                assertTrue(clampedX || shifted || abs(u.x - home.center.x) <= 1f, "$src: unit x ${u.x}, centre ${home.center.x}")
-                assertTrue(clampedY || shifted || abs(u.y - home.center.y) <= 1f, "$src: unit y ${u.y}, centre ${home.center.y}")
+                // (rule 3), and still in the home on that axis: a unit the map edge holds out of its
+                // home on one axis may still shift on the other.
+                val shows = SelectionFraming.shows(t, source, anchors, area, 24f * dp)
+                val shiftedX = shows && u.x in home.left..home.right
+                val shiftedY = shows && u.y in home.top..home.bottom
+                assertTrue(clampedX || shiftedX || abs(u.x - home.center.x) <= 1f, "$src: unit x ${u.x}, centre ${home.center.x}")
+                assertTrue(clampedY || shiftedY || abs(u.y - home.center.y) <= 1f, "$src: unit y ${u.y}, centre ${home.center.y}")
             } else {
                 assertTrue(abs(u.x - home.center.x) <= home.width * 0.3f && abs(u.y - home.center.y) <= home.height * 0.3f, "$src: stayed with the unit at $u")
             }
@@ -313,8 +328,24 @@ class SelectionFramingTest {
      * again. Without overscroll the pan bounds cut the fan room of units at the map edge.
      */
     @Test
-    fun classicalEdgeUnitsGetTheWholeFanRoom() {
-        val model = ShippedMap.model
+    fun classicalEdgeUnitsGetTheWholeFanRoom() = edgeUnitsGetTheWholeFanRoom(
+        ShippedMap.model,
+        "England",
+        // The 22 starting units, then more units at the map's edges.
+        listOf(
+            "lon", "edi", "lvp", "bre", "par", "mar", "kie", "ber", "mun", "ven", "rom", "nap", "vie", "bud", "tri", "con", "ank", "smy", "mos", "stp", "sev", "war",
+            "arm", "syr", "nwy", "por", "spa", "naf", "tun", "cly", "bel", "den", "bul",
+        ),
+    )
+
+    /** The same on the Ancient Mediterranean map: its 15 starting units, then every other supply centre. */
+    @Test
+    fun ancientMediterraneanEdgeUnitsGetTheWholeFanRoom() {
+        val starts = AmBotGame.start.units.map { it.province }
+        edgeUnitsGetTheWholeFanRoom(AmBotGame.model, AmBotGame.PLAYER, starts + (AmBotGame.model.scAnchors().keys.sorted() - starts.toSet()))
+    }
+
+    private fun edgeUnitsGetTheWholeFanRoom(model: MapModel, player: String, units: List<String>) {
         val dp = 2f
         val w = 1612f
         val h = 720f
@@ -327,14 +358,9 @@ class SelectionFramingTest {
             Rect(8f * dp, h - 40f * dp, 400f * dp, h - 8f * dp),
         )
         val area = freeMapArea(Rect(0f, 0f, w, h), safe, hud, 8f * dp)
-        val opening = MapViewport(model.width, model.height, model.defaultFocus("England")).apply { resize(w, h) }
+        val opening = MapViewport(model.width, model.height, model.defaultFocus(player)).apply { resize(w, h) }
         assertEquals(1f, opening.userZoom)
         val starts = listOf("1x" to MapViewState(1f, (w - model.width * fit) / 2f, 0f, fit), "open" to opening.current())
-        // The 22 starting units, then more units at the map's edges.
-        val units = listOf(
-            "lon", "edi", "lvp", "bre", "par", "mar", "kie", "ber", "mun", "ven", "rom", "nap", "vie", "bud", "tri", "con", "ank", "smy", "mos", "stp", "sev", "war",
-            "arm", "syr", "nwy", "por", "spa", "naf", "tun", "cly", "bel", "den", "bul",
-        )
         var cutWithout = 0
         var cases = 0
         for (depth in listOf(fanDepth(true, 1f), fanDepth(true, 1.3f), fanDepth(true, 2f), fanDepth(false)).map { it.value }) for (side in listOf(ArcSide.Right, ArcSide.Left)) for ((name, start) in starts) for (src in units) {

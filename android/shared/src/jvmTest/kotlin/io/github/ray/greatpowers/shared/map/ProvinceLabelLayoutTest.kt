@@ -48,7 +48,7 @@ class ProvinceLabelLayoutTest {
     fun everyMapPlacesItsNamesAtTheVisualCentreLevelFirst() {
         val report = StringBuilder("map screen lang: at centre / moved / no free place, tilted, size dp at 3x min..max\n")
         for (mapId in maps) {
-            val model = MapModel(MapJsonCodec.decode(File("src/commonMain/composeResources/files/maps/$mapId/map.json").readText()), mapId)
+            val model = ShippedMap.modelOf(mapId)
             for ((lang, strings) in listOf("en" to en, "ru" to ru)) {
                 val reqs = provinceLabelRequests(model, { text(mapId, it, strings) }, ::widthEm)
                 val req = reqs.associateBy { it.id }
@@ -70,6 +70,8 @@ class ProvinceLabelLayoutTest {
                             }
                             NamePlace.NoRoomAside -> assertEquals(floor, p.size, floor * 1e-4f, "$where: no-room name not at the smallest size")
                             NamePlace.Moved -> Unit
+                            // Only the board at rest seats a name or leaves it under the pieces (atRest).
+                            NamePlace.Seated, NamePlace.Covered -> error("$where: ${p.place} in the static layout")
                         }
                         // Level first: a name that fits level at its visual centre at the smallest size is level.
                         val c = r.centre
@@ -202,9 +204,10 @@ class ProvinceLabelLayoutTest {
     }
 
     @Test
-    fun namesKeepClearOfThePiecesAtTheirSizeAtTwoPointTwoTimes() {
+    fun namesKeepClearOfThePiecesAtTheirSizeWhereTheyStartToShow() {
         // The places of all names depend on this zoom: moving it moves names on every map.
-        assertEquals(2.2f, ProvinceLabelLayout.CLEAR_ZOOM)
+        // Was 2.2×, below the old fade; queue 8 keeps names clear where they show, from 3.4×.
+        assertEquals(ProvinceLabelLayout.FADE_FROM, ProvinceLabelLayout.CLEAR_ZOOM)
         // Pieces shrink in map pixels as the zoom grows (screen size grows slower than the zoom):
         // clear here means clear wherever a name shows.
         assertTrue(PieceSizes.GROWTH < 1f)
