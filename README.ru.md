@@ -1,3 +1,5 @@
+![Waltz of Empires](fastlane/metadata/android/ru/images/featureGraphic.png)
+
 # Waltz of Empires
 
 [English version](README.md)
@@ -8,20 +10,30 @@ Waltz of Empires — пошаговая стратегия для Android о с�
 постройка или роспуск. Потом все приказы выполняются разом. Случая нет: побеждают точный план
 и вовремя заключённый союз.
 
-![Весна 1901 года: классическая карта Европы в начале партии](fastlane/metadata/android/ru/images/phoneScreenshots/1.png)
+## В игре
 
-![Нажмите на отряд: дуга кнопок предлагает только его законные приказы](fastlane/metadata/android/ru/images/phoneScreenshots/2.png)
+| ![Главный экран](fastlane/metadata/android/ru/images/phoneScreenshots/5.png)<br>Главный экран | ![Новая партия](fastlane/metadata/android/ru/images/phoneScreenshots/6.png)<br>Новая партия |
+| :---: | :---: |
+| ![Выбор приказа](fastlane/metadata/android/ru/images/phoneScreenshots/2.png)<br>Выбор приказа | ![Список приказов](fastlane/metadata/android/ru/images/phoneScreenshots/4.png)<br>Список приказов |
 
-![Приказы видны стрелками на карте и в списке приказов](fastlane/metadata/android/ru/images/phoneScreenshots/4.png)
+## Карты и стартовые позиции
+
+В релизе доступны классическая Европа и две дуэли. Нажмите на карту, чтобы увеличить её.
+
+| [![Классика](docs/gallery/classical.webp)](docs/gallery/classical.webp)<br>Классика | [![Франция против Австрии](docs/gallery/classical-fva.webp)](docs/gallery/classical-fva.webp)<br>Франция против Австрии | [![Германия против Италии](docs/gallery/classical-gvi.webp)](docs/gallery/classical-gvi.webp)<br>Германия против Италии |
+| :---: | :---: | :---: |
+
+### Ещё девять карт только в отладочной сборке
+
+| [![Холодная война](docs/gallery/coldwar.webp)](docs/gallery/coldwar.webp)<br>Холодная война | [![Древнее Средиземноморье](docs/gallery/ancientmediterranean.webp)](docs/gallery/ancientmediterranean.webp)<br>Древнее Средиземноморье | [![Падение Американской империи · Гражданская война](docs/gallery/civilwar.webp)](docs/gallery/civilwar.webp)<br>Гражданская война в США |
+| :---: | :---: | :---: |
+| [![Вторая мировая война](docs/gallery/wwii.webp)](docs/gallery/wwii.webp)<br>Вторая мировая война | [![Южная Америка (4 игрока)](docs/gallery/southamerica4.webp)](docs/gallery/southamerica4.webp)<br>Южная Америка (4 игрока) | [![Войны Северного моря](docs/gallery/northseawars.webp)](docs/gallery/northseawars.webp)<br>Войны Северного моря |
+| [![843: Верденский договор](docs/gallery/treatyofverdun.webp)](docs/gallery/treatyofverdun.webp)<br>843: Верденский договор | [![Столетняя война](docs/gallery/hundred.webp)](docs/gallery/hundred.webp)<br>Столетняя война | [![Атлантические колонии](docs/gallery/atlanticcolonies.webp)](docs/gallery/atlanticcolonies.webp)<br>Атлантические колонии |
+
+В «Гражданской войне» игроки размещают первые отряды в начале партии, на этапе постройки.
 
 ## Что есть в игре
 
-- Классическая карта Европы 1901 года и два режима на двоих: Франция против Австрии
-  и Германия против Италии.
-- Ещё девять карт в отладочной сборке (сборка для магазина предлагает классическую карту
-  и два режима на двоих): Холодная война, Древнее Средиземноморье, Падение Американской империи:
-  Гражданская война, Вторая мировая война, Южная Америка, Войны Северного моря,
-  843: Верденский договор, Столетняя война и Атлантические колонии. Правила каждой карты есть в игре.
 - Боты трёх уровней: лёгкий, обычный и сложный.
 - Карта нарисована для игры: вблизи рельеф, издалека бумажная карта, плавный зум до 4×.
 - Карта на весь экран, меню и приказы — стеклянные карточки поверх неё.

@@ -1,3 +1,5 @@
+![Waltz of Empires](fastlane/metadata/android/en-US/images/featureGraphic.png)
+
 # Waltz of Empires
 
 [Русская версия](README.ru.md)
@@ -8,19 +10,30 @@ Every turn all players write their orders at the same time: move, hold, support,
 build or disband. Then all orders resolve together. There is no luck: only good plans and
 well-timed alliances win.
 
-![Spring 1901: the classical map of Europe at the start of a game](fastlane/metadata/android/en-US/images/phoneScreenshots/1.png)
+## In the game
 
-![Tap a unit: an arc of buttons offers only its legal orders](fastlane/metadata/android/en-US/images/phoneScreenshots/2.png)
+| ![Home](fastlane/metadata/android/en-US/images/phoneScreenshots/5.png)<br>Home | ![New game](fastlane/metadata/android/en-US/images/phoneScreenshots/6.png)<br>New game |
+| :---: | :---: |
+| ![Choose an order](fastlane/metadata/android/en-US/images/phoneScreenshots/2.png)<br>Choose an order | ![Review orders](fastlane/metadata/android/en-US/images/phoneScreenshots/4.png)<br>Review orders |
 
-![Orders appear as arrows on the map and in the order list](fastlane/metadata/android/en-US/images/phoneScreenshots/4.png)
+## Maps and starting positions
+
+The release includes classic Europe and two duels. Select a map to enlarge it.
+
+| [![Classical](docs/gallery/classical.webp)](docs/gallery/classical.webp)<br>Classical | [![France vs Austria](docs/gallery/classical-fva.webp)](docs/gallery/classical-fva.webp)<br>France vs Austria | [![Germany vs Italy](docs/gallery/classical-gvi.webp)](docs/gallery/classical-gvi.webp)<br>Germany vs Italy |
+| :---: | :---: | :---: |
+
+### Nine more maps in debug builds only
+
+| [![Cold War](docs/gallery/coldwar.webp)](docs/gallery/coldwar.webp)<br>Cold War | [![Ancient Mediterranean](docs/gallery/ancientmediterranean.webp)](docs/gallery/ancientmediterranean.webp)<br>Ancient Mediterranean | [![Fall of the American Empire · Civil War](docs/gallery/civilwar.webp)](docs/gallery/civilwar.webp)<br>American Civil War |
+| :---: | :---: | :---: |
+| [![World War II](docs/gallery/wwii.webp)](docs/gallery/wwii.webp)<br>World War II | [![South America (4 players)](docs/gallery/southamerica4.webp)](docs/gallery/southamerica4.webp)<br>South America (4 players) | [![North Sea Wars](docs/gallery/northseawars.webp)](docs/gallery/northseawars.webp)<br>North Sea Wars |
+| [![843: Treaty of Verdun](docs/gallery/treatyofverdun.webp)](docs/gallery/treatyofverdun.webp)<br>843: Treaty of Verdun | [![Hundred](docs/gallery/hundred.webp)](docs/gallery/hundred.webp)<br>Hundred | [![Atlantic Colonies](docs/gallery/atlanticcolonies.webp)](docs/gallery/atlanticcolonies.webp)<br>Atlantic Colonies |
+
+In Civil War, players place their first units in the opening build phase.
 
 ## Features
 
-- Classic map of Europe in 1901, plus two duel modes: France vs Austria and Germany vs Italy.
-- Nine more maps in debug builds (a release build offers the classic map and its two duels):
-  Cold War, Ancient Mediterranean, Fall of the American Empire: Civil War, World War II,
-  South America, North Sea Wars, 843: Treaty of Verdun, Hundred and Atlantic Colonies.
-  The rules of each map are in the game.
 - Bots on three levels: easy, normal and hard.
 - A map drawn for the game: terrain up close, a paper map from afar, smooth zoom up to 4x.
 - The map fills the whole screen; menus and orders are glass cards over it.
