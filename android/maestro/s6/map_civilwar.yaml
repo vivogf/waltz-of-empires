@@ -23,6 +23,8 @@ appId: com.waltzofempires
 - tapOn:
     id: "power:Confederacy"
 - tapOn:
+    id: "btn:power-continue"
+- tapOn:
     id: "level:easy"
 - tapOn:
     id: "btn:start"

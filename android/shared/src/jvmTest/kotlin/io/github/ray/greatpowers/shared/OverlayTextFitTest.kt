@@ -27,7 +27,7 @@ import io.github.ray.greatpowers.shared.testing.FakeCoreEngine
 import io.github.ray.greatpowers.shared.testing.ScenarioFakeEngine
 import io.github.ray.greatpowers.shared.testing.Scenarios
 import io.github.ray.greatpowers.shared.testing.TestScreen
-import io.github.ray.greatpowers.shared.testing.TutorialFakeEngine
+import io.github.ray.greatpowers.shared.testing.ClassicalTutorialFakeEngine
 import io.github.ray.greatpowers.shared.testing.runAt
 import io.github.ray.greatpowers.shared.testing.tapMapNode
 import io.github.ray.greatpowers.shared.ui.AppMode
@@ -273,7 +273,7 @@ class OverlayTextFitTest {
         runAt(sweep.screen, sweep.locale, sweep.fontScale) {
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
             try {
-                val repo = GameRepository(TutorialFakeEngine())
+                val repo = GameRepository(ClassicalTutorialFakeEngine())
                 val home = HomeStateHolder(repo, scope)
                 val settings = MemoryAppSettings(false).apply { setTextSize(sweep.size) }
                 val tutorial = TutorialStateHolder(repo, scope, settings).apply { game.pickGuardMs = 0 }

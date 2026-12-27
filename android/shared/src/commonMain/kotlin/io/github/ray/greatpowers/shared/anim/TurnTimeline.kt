@@ -12,7 +12,7 @@ import kotlin.math.sin
  * One drawn unit during a turn animation. [at] is in map pixels. [origin] is the province
  * the token had when the animation started (or `build:<province>` for a new build), so a
  * test can follow one piece across segments. [sliding] is true while the dislodge step moves
- * the token from its province to its red disc: it still has [province] but has lost it, and
+ * the token from its province to its pink disc: it still has [province] but has lost it, and
  * [dislodged] turns true only when it arrives.
  *
  * [shift] is the fraction of the screen-sized dislodged offset the draw layer adds along the

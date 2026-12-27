@@ -1,8 +1,10 @@
 package io.github.ray.greatpowers
 
 import android.content.pm.ActivityInfo
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.Rect
+import android.os.Build
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -43,6 +45,9 @@ class LandscapeLayoutTest {
     @Suppress("DEPRECATION")
     fun everyActivityIsLandscapeOnly() {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            assertEquals("game category for tablets", ApplicationInfo.CATEGORY_GAME, ctx.applicationInfo.category)
+        }
         val activities = ctx.packageManager.getPackageInfo(ctx.packageName, PackageManager.GET_ACTIVITIES).activities.orEmpty()
         assertTrue("no activities found", activities.isNotEmpty())
         for (a in activities) {

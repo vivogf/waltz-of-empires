@@ -40,7 +40,14 @@ class LabelRequest(
     val shorter: FloatArray = FloatArray(0),
     /** The supply-centre dot of this province ([MapModel.scAnchors]), null for a province with no centre. */
     val dot: Offset? = null,
+    /** On Japan the name belongs inside the visible province, even when a token covers its centre. */
+    internal val interiorOutline: List<IntArray>? = null,
+    internal val hasDescenders: Boolean = false,
+    internal val labelSites: List<MapLabelJson> = emptyList(),
 ) {
+    internal val stayInside get() = interiorOutline != null
+    internal var interiorSites: List<InteriorLabelSite> = emptyList()
+
     /** Which form of the name this request measures: 0 the full name, k the k-th of [shorter]. */
     var form: Int = 0
         private set
@@ -65,7 +72,7 @@ class LabelRequest(
     /** This request for form [k] of the name, sharing the outline's tables: used by one thread at a time, as this one. */
     internal fun withForm(k: Int): LabelRequest {
         if (k == form) return this
-        val r = LabelRequest(id, anchor, rings, widthOf(k), sea, ownUnits, lineEm, centre, ring, shorter, dot)
+        val r = LabelRequest(id, anchor, rings, widthOf(k), sea, ownUnits, lineEm, centre, ring, shorter, dot, interiorOutline, hasDescenders, labelSites)
         r.form = k
         r.fullWidthEm = fullWidthEm
         r.outline = outline
@@ -87,6 +94,14 @@ class LabelRequest(
         }
     }
 }
+
+/** A name's precomputed position and obstacle box inside its province. */
+internal data class InteriorLabelSite(
+    val center: Offset,
+    val angle: Float,
+    val size: Float,
+    val box: ProvinceLabelLayout.Box,
+)
 
 /** Where a name stands ([LabelPlacement.place]). */
 enum class NamePlace {
@@ -169,6 +184,8 @@ data class LabelPlacement(
     val floor: Float = size,
     /** The places of the name centred on each of its unit anchors and its dot, worked out once per layout for [ProvinceLabelLayout.atRest]. */
     val seats: List<SeatPlaces> = emptyList(),
+    /** Undo just the final enlargement before moving a name away from an order line. */
+    val beforeGrowth: LabelPlacement? = null,
 )
 
 /**
@@ -189,7 +206,7 @@ enum class ObstacleKind {
     Mark,
 
     /**
-     * A dislodged unit's red disc beside a unit anchor, shifted along [LabelObstacle.direction]
+     * A dislodged unit's pink disc beside a unit anchor, shifted along [LabelObstacle.direction]
      * by [PieceSizes.DISLODGED_SHIFT] tokens ([dislodgedCenter]).
      */
     Dislodged,
@@ -257,6 +274,10 @@ object ProvinceLabelLayout {
     /** The largest name on screen at [FLOOR_ZOOM], times the font scale. */
     const val MAX_DP = 14f
 
+    /** Extra room is assigned only after the base layout has a place for every name. */
+    internal const val FREE_GROWTH = 16f / MAX_DP
+    private val GROWTH_STEPS = floatArrayOf(FREE_GROWTH, 15f / MAX_DP)
+
     /**
      * The steepest a name turns, in degrees either way: a name turned further reads badly. A name
      * that would need more takes a shorter form instead ([LabelRequest.shorter]).
@@ -289,11 +310,11 @@ object ProvinceLabelLayout {
     /** Province names start to fade in close to the closest zoom (owner decision 2026-11-30). */
     const val FADE_FROM = 3.4f
 
-    /** Province names are fully shown only at the closest zoom ([MapViewport.MAX_ZOOM]). */
+    /** Names stay fully visible from this zoom through [MapViewport.MAX_ZOOM]. */
     const val FADE_FULL = 4f
 
     /** Alpha of a fully shown province name, its paper halo included (the halo is in the same sprite). */
-    const val NAME_OPACITY = 0.6f
+    const val NAME_OPACITY = 0.78f
 
     /** Space kept around a name, in em. */
     private const val PAD_EM = 0.05f
@@ -328,10 +349,10 @@ object ProvinceLabelLayout {
     fun maxSize(fitDp: Float, fontScale: Float): Float = MAX_DP * fontScale / (fitDp * FLOOR_ZOOM)
 
     /** Width of a unit token in map pixels at [zoom] ([PieceSizes.TOKEN_DP] grown by zoom ^ [PieceSizes.GROWTH]). */
-    fun tokenMap(zoom: Float, fitDp: Float): Float = PieceSizes.TOKEN_DP * zoom.pow(PieceSizes.GROWTH) / (fitDp * zoom)
+    fun tokenMap(zoom: Float, fitDp: Float): Float = PieceSizes.TOKEN_DP * PieceSizes.screenScale(zoom) / (fitDp * zoom)
 
     /** Radius of an empty supply-centre dot in map pixels at [zoom], as large as the human's own ([PieceSizes.REACH_DOT]). */
-    fun dotMap(zoom: Float, fitDp: Float): Float = PieceSizes.REACH_DOT * PieceSizes.MARK_DP * zoom.pow(PieceSizes.GROWTH) / (fitDp * zoom)
+    fun dotMap(zoom: Float, fitDp: Float): Float = PieceSizes.REACH_DOT * PieceSizes.MARK_DP * PieceSizes.screenScale(zoom) / (fitDp * zoom)
 
     /**
      * The share of the ink of [r]'s name at [size], with its pivot at [at] and turned by [angleDeg],
@@ -408,7 +429,7 @@ object ProvinceLabelLayout {
         val maxS = max(floor, maxSize(fitDp, fontScale))
         // A bad font scale or a tiny fit gives sizes no search can step through.
         if (!(floor > 0f && maxS.isFinite())) return emptyList()
-        val ctx = Ctx(index, mapW, mapH, fitDp, floor, requests)
+        val ctx = Ctx(index, mapW, mapH, fitDp, floor, fontScale, requests)
         // What each province needs whatever the others do, on several threads at once.
         val prep = inParts(requests.indices.toList()) { part -> part.map { prepareForms(requests[it], it, maxS, ctx) } }.toMutableList()
         // Big provinces first: they have the room for big names.
@@ -497,8 +518,257 @@ object ProvinceLabelLayout {
         }
     }
 
-    /** What [search] needs of [place]'s arguments. */
-    private class Ctx(val obstacles: Obstacles, val mapW: Float, val mapH: Float, val fitDp: Float, val floor: Float, requests: List<LabelRequest>) {
+    internal const val JAPAN_INSIDE_SHARE = 0.9f
+    private const val JAPAN_TYPE_DP = 8.5f
+    // Japanese names grow with the map until their screen size reaches this limit.
+    internal const val JAPAN_DETAIL_GROWTH = 1.4f
+    private const val TYPE_LIMIT = MAX_LABEL_ZOOM * JAPAN_DETAIL_GROWTH
+
+    internal fun labelScale(zoom: Float): Float = TYPE_LIMIT / zoom.coerceAtLeast(TYPE_LIMIT)
+
+    private val japanAngles = listOf(-15f, 15f, -MAX_TILT, MAX_TILT)
+    private val japanLastAngles = listOf(-45f, 45f)
+
+    private fun belongsInside(r: LabelRequest, at: Offset, size: Float, angle: Float): Boolean =
+        r.along(angle).chord(at) > 0f &&
+            bodyShareIn(r, r.widthEm, at, size, angle) >= JAPAN_INSIDE_SHARE
+
+    internal fun japanBox(r: LabelRequest, at: Offset, angle: Float, size: Float): Box {
+        // The capitals sit at the pivot. Leave room for the halo, ascenders and
+        // any descender, but don't count the entire blank line box as printed ink.
+        // The maxima for these 81 English names in EB Garamond, before the halo.
+        val top = 0.42f
+        val below = if (r.hasDescenders) 0.65f else 0.39f
+        val drop = (below - top) * size / 2f
+        val a = angle * DEG
+        val center = Offset(at.x - sin(a) * drop, at.y + cos(a) * drop)
+        return Box(center, (r.widthEm / 2f + HALO_EM / 2f + 0.02f) * size,
+            ((top + below) / 2f + HALO_EM / 2f) * size, angle)
+    }
+
+    /** Prefer ink with room for a painted border and turn only when it leaves more room. */
+    private fun interiorScore(r: LabelRequest, site: InteriorLabelSite): Float {
+        val box = site.box
+        val gap = 0.13f * site.size
+        val share = rowsInside(r.along(site.angle), box.hw + gap, -box.hh - gap, box.hh + gap, box.c, site.angle, 0f)
+        // The visual centre belongs to the visible outline, not the current viewport.
+        // Prefer a small displacement to a letter set against a coastline.
+        val distance = (site.center - (r.centre ?: r.anchor)).getDistance() / site.size
+        return share - 0.045f * distance - abs(site.angle) / 45f * 0.06f
+    }
+
+    private fun interiorSite(r: LabelRequest, at: Offset, angle: Float, size: Float, mapW: Float, mapH: Float): InteriorLabelSite? {
+        val box = japanBox(r, at, angle, size)
+        if (!box.inside(mapW, mapH) || !belongsInside(r, at, size, angle)) return null
+        return InteriorLabelSite(at, angle, size, box)
+    }
+
+    // Keep the regular, font-scaled layout for rasterisation. The display pass
+    // can fit a full name to the visible shore and the actual pieces on the board.
+    private fun prepareInteriorNames(placed: List<LabelPlacement>, ctx: Ctx): List<LabelPlacement> {
+        // One type size for the entire board, including fallback positions. The scale
+        // is bounded by the smallest readable label and the narrowest inhabited shore.
+        val typeDp = (JAPAN_TYPE_DP * ctx.fontScale).coerceIn(7f, 9f)
+        // Leave room for the fleet on Izu and a level name in narrow coastal
+        // provinces at close zoom. Preserve the legibility floor on small phones.
+        val dpToMap = 1f / (FLOOR_ZOOM * ctx.fitDp)
+        val typeSize = max(7f * dpToMap, min(typeDp * dpToMap, ctx.mapW / 153f))
+        return inParts(placed) { part ->
+            part.map { p ->
+                val base = requireNotNull(p.request)
+                val shore = requireNotNull(base.interiorOutline)
+                val r = if (shore === base.rings) base else LabelRequest(
+                    base.id, base.anchor, shore, base.widthEm, base.sea, base.ownUnits,
+                    ring = base.ring, dot = base.dot, interiorOutline = shore, hasDescenders = base.hasDescenders, labelSites = base.labelSites,
+                )
+                val center = r.centre ?: r.anchor
+                // Try the centre first, then look for a level name near it or beside a piece.
+                val near = spots(center, 0f, r.along(0f).chord(center), chord(r.rings, center, 90f))
+                fun sites(reach: Reach, size: Float): List<InteriorLabelSite> {
+                    val rows = buildList {
+                        add(center)
+                        fun eitherSide(at: Offset, radius: Float) {
+                            for (space in listOf(0.74f, 0.95f)) {
+                                val gap = radius + size * space
+                                add(Offset(at.x, at.y + gap))
+                                add(Offset(at.x, at.y - gap))
+                                add(Offset(at.x + gap + r.widthEm * size / 2f, at.y))
+                                add(Offset(at.x - gap - r.widthEm * size / 2f, at.y))
+                            }
+                        }
+                        r.dot?.let { eitherSide(it, reach.mark) }
+                        val piece = PieceReach.of(r.ring)
+                        for (unit in r.ownUnits) {
+                            // The emblem projects above the token, and its supply badge below it.
+                            val gap = size * 0.64f + reach.gap
+                            add(Offset(unit.x, unit.y - piece.up * reach.big - gap))
+                            add(Offset(unit.x, unit.y + piece.down * reach.big + gap))
+                            eitherSide(unit, reach.big / 2f)
+                        }
+                    }
+                    val wide = wideSpots(r, center, 0f, size, 0f, 0f)
+                    return (rows.asSequence() + near.asSequence() + wide.asSequence()).distinct()
+                        .mapNotNull { interiorSite(r, it, 0f, size, ctx.mapW, ctx.mapH) }.take(64)
+                        .map { it to interiorScore(r, it) }.sortedByDescending { it.second }.map { it.first }.toList()
+                }
+                r.interiorSites = sites(ctx.obstacles.reach, typeSize)
+                p.copy(request = r, floor = typeSize)
+            }
+        }
+    }
+
+    private fun arrangeInteriorNames(
+        placements: List<LabelPlacement>,
+        pieces: List<LabelObstacle>,
+        mapW: Float,
+        mapH: Float,
+        fitDp: Float,
+    ): List<LabelPlacement> {
+        val grid = Grid(mapW, mapH, CELL_DP / fitDp)
+        val reach = Reach(fitDp, FADE_FROM, MapViewport.MAX_MANUAL_ZOOM)
+        val board = JapanObstacles(pieces, reach)
+        val names = Placed(grid, placements.size)
+        val candidates = placements.map { requireNotNull(it.request).interiorSites }
+        val clear = candidates.map { sites -> sites.filter { board.clear(it.box) } }
+        val out = placements.toMutableList()
+        val blocked = ArrayList<Int>()
+        fun take(i: Int, site: InteriorLabelSite, covered: Boolean) {
+            out[i] = placements[i].copy(
+                center = site.center, size = site.size, angleDeg = site.angle,
+                place = if (covered) NamePlace.Covered else NamePlace.Moved,
+            )
+            names[i] = listOf(site.box)
+        }
+        // Put every clear name in place before any that has to share space with a symbol.
+        for (i in placements.indices.sortedBy { clear[it].size }) {
+            val site = clear[i].firstOrNull { !names.hits(i, it.box) }
+                ?: interiorGap(placements[i], mapW, mapH) { board.clear(it.box) && !names.hits(i, it.box) }
+            if (site == null) blocked += i else take(i, site, covered = false)
+        }
+        for (i in blocked) {
+            val sites = candidates[i]
+            val site = sites.firstOrNull { !names.hits(i, it.box) && !board.touchesDot(it.box) }
+                ?: sites.firstOrNull { !names.hits(i, it.box) }
+                ?: interiorGap(placements[i], mapW, mapH) { !names.hits(i, it.box) }
+                ?: sites.lastOrNull()
+            if (site != null) take(i, site, covered = true)
+            else {
+                val p = placements[i]
+                val r = p.request!!
+                // An exceptionally tight board can leave no complete gap at all.
+                // Keep its full name readable at the centre of its own province.
+                val center = r.centre ?: r.anchor
+                take(i, InteriorLabelSite(center, 0f, p.floor, japanBox(r, center, 0f, p.floor)), covered = true)
+            }
+        }
+        return out
+    }
+
+    internal fun interiorGuide(
+        p: LabelPlacement, mapW: Float, mapH: Float, angleAllowed: (Float) -> Boolean,
+        free: (InteriorLabelSite) -> Boolean,
+    ): InteriorLabelSite? {
+        val r = p.request ?: return null
+        if (r.labelSites.isEmpty()) return null
+        // Small offsets accommodate different device font metrics without moving to another seat.
+        val d = p.floor * 0.1f
+        for (shift in listOf(Offset.Zero, Offset(d, 0f), Offset(-d, 0f), Offset(0f, d), Offset(0f, -d))) {
+            for (guide in r.labelSites) {
+                if (!angleAllowed(guide.angle)) continue
+                val at = Offset(guide.x, guide.y) + shift
+                val site = interiorSite(r, at, guide.angle, p.floor, mapW, mapH) ?: continue
+                if (free(site)) return site
+            }
+        }
+        return null
+    }
+
+    /** Search small spaces missed by the coarse sites, including the angled tip of a province. */
+    internal fun interiorGap(
+        p: LabelPlacement, mapW: Float, mapH: Float, borderGapEm: Float = 0f,
+        guideAngle: (Float) -> Boolean = { true }, free: (InteriorLabelSite) -> Boolean,
+    ): InteriorLabelSite? {
+        val r = p.request ?: return null
+        val center = r.centre ?: return null
+        val size = p.floor
+        fun fits(site: InteriorLabelSite): Boolean {
+            val box = site.box
+            if (!free(site)) return false
+            if (borderGapEm == 0f) return true
+            val pad = size * borderGapEm
+            val hh = box.hh + pad
+            return rowsInside(r.along(site.angle), box.hw + pad, -hh, hh, box.c, site.angle, 0.9999f) >= 0.9999f
+        }
+        interiorGuide(p, mapW, mapH, guideAngle, ::fits)?.let { return it }
+        val vertices = r.rings.flatMap { ring -> (0 until ring.size / 2).map { Offset(ring[2 * it].toFloat(), ring[2 * it + 1].toFloat()) } }
+        if (vertices.isEmpty()) return null
+        val x0 = vertices.minOf { it.x }
+        val x1 = vertices.maxOf { it.x }
+        val y0 = vertices.minOf { it.y }
+        val y1 = vertices.maxOf { it.y }
+        val step = max(p.floor * 0.05f, kotlin.math.sqrt((x1 - x0) * (y1 - y0) / 6000f))
+        val points = buildList {
+            for (y in 0..((y1 - y0) / step).toInt()) for (x in 0..((x1 - x0) / step).toInt()) {
+                add(Offset(x0 + x * step, y0 + y * step))
+            }
+        }.sortedBy { (it - center).getDistanceSquared() }
+        for (angles in listOf(listOf(0f), japanAngles, japanLastAngles)) {
+            var best: InteriorLabelSite? = null
+            var bestScore = Float.NEGATIVE_INFINITY
+            for (angle in angles) {
+                var considered = 0
+                for (at in points) {
+                    val site = interiorSite(r, at, angle, size, mapW, mapH) ?: continue
+                    if (!fits(site)) continue
+                    val score = interiorScore(r, site)
+                    if (score > bestScore + 1e-4f) {
+                        if (score >= 0.9999f) return site
+                        best = site
+                        bestScore = score
+                    }
+                    if (++considered == 12) break
+                }
+            }
+            if (best != null) return best
+        }
+        return null
+    }
+
+    internal class JapanObstacles(pieces: List<LabelObstacle>, reach: Reach) {
+        private val tokens = pieces.filter { it.kind == ObstacleKind.Token || it.kind == ObstacleKind.Ring }
+        private val token = reach.big
+        private val dots = pieces.filter { it.kind == ObstacleKind.Mark }.map { it.at }
+        private val dotRadius = reach.mark
+        private class MovingDisc(val from: Offset, val to: Offset, val radius: Float, val smaller: Float) {
+            fun touches(box: Box): Boolean = box.touchesMovingDisc(from, to, radius, smaller)
+        }
+
+        private val shrink = reach.small / token
+        private val discs = pieces.filter { it.kind == ObstacleKind.Dislodged }.map { piece ->
+            MovingDisc(piece.at + piece.direction * reach.discFar, piece.at + piece.direction * reach.discNear,
+                reach.disc, reach.disc * shrink)
+        }
+        private val marks = tokens.map {
+            val shift = Offset(PieceSizes.POWER_MARK_AT * token, -PieceSizes.POWER_MARK_AT * token)
+            val radius = PieceSizes.POWER_MARK_RADIUS * 1.08f * token + reach.gap
+            MovingDisc(it.at + shift, it.at + shift * shrink, radius, radius * shrink)
+        }
+        private val badges = tokens.filter { it.kind == ObstacleKind.Ring }.map {
+            val radius = scBadgeRadius(dotRadius / PieceSizes.MARK_OWN, own = true)
+            MovingDisc(scBadgeCentre(it.at, token), scBadgeCentre(it.at, reach.small), radius, radius * shrink)
+        }
+
+        fun touchesDot(box: Box): Boolean = dots.any { box.touchesDisc(it, dotRadius) }
+
+        fun clear(box: Box): Boolean =
+            tokens.none { box.overlapsSquare(it.at, token / 2f) } &&
+                marks.none { it.touches(box) } &&
+                badges.none { it.touches(box) } &&
+                discs.none { it.touches(box) } &&
+                !touchesDot(box)
+    }
+
+    private class Ctx(val obstacles: Obstacles, val mapW: Float, val mapH: Float, val fitDp: Float, val floor: Float, val fontScale: Float, requests: List<LabelRequest>) {
         val reach get() = obstacles.reach
 
         /** The land provinces, read only once the names are placed ([withSpares]). */
@@ -810,9 +1080,10 @@ object ProvinceLabelLayout {
      * dot, level ([NamePlace.Seated]): the badge at the token's corner does not move the axis. The
      * places it may take, best first ([seatPlaces]): those with at least [ASIDE_SHARE] of the name
      * inside its province, in its own form at its size, then its own form at the smallest size
-     * ([LabelPlacement.floor]), then its short form ([LabelPlacement.spare]); below the token
-     * (with its badge and mark, or the dot, [SEAT_GAP_DP] off) before above at the same form and
-     * size. Then the places over the sea the land rule allows, most inside first.
+     * ([LabelPlacement.floor]), then its short form ([LabelPlacement.spare]). At the same form and
+     * size, a place with the entire name inside comes first. Either way, prefer below the token
+     * (with its badge and mark, or the dot, [SEAT_GAP_DP] off) when both places fit equally well by
+     * that rule. Then the places over the sea the land rule allows, most inside first.
      * The names with the fewest places clear of the pieces go first; each takes its first place
      * clear of the pieces and the names seated before it. A name with none left takes the
      * nearest clear place within [NEAR_DP] of its token or dot ([NamePlace.Moved]); in large
@@ -827,14 +1098,18 @@ object ProvinceLabelLayout {
      * [smaller] sizes. With none it goes under the pieces after the seated names (the last resort).
      *
      * The last resort, under the pieces and on no name: near its token, dot or place, else in its
-     * province, in its forms and sizes, then smaller ones, under the land rule. Only where no such
-     * spot is left (the crowded debug maps `wwii`, `civilwar`, `atlanticcolonies`; never on
+     * province, in its forms and sizes, then smaller ones, under the land rule. Free names in this
+     * pass reserve a place with some of their own province before any takes space on a neighbour.
+     * Only where no such spot is left (the crowded debug maps `wwii`, `civilwar`, `atlanticcolonies`; never on
      * `classical` in the tests) does it give up the land rule, and then looks up to 4 × [NEAR_DP]
      * away: a name on a name is worse than a name over a neighbour.
      * [mapW], [mapH] and [fitDp] are those of the layout.
      */
     fun atRest(placed: List<LabelPlacement>, pieces: List<LabelObstacle>, mapW: Float, mapH: Float, fitDp: Float): List<LabelPlacement> {
         if (!(fitDp > 0f && fitDp.isFinite())) return placed
+        if (placed.isNotEmpty() && placed.all { it.request?.stayInside == true }) {
+            return arrangeInteriorNames(placed, pieces, mapW, mapH, fitDp)
+        }
         val idOf = HashMap<String, Int>(2 * placed.size)
         placed.forEachIndexed { i, p -> idOf[p.id] = i }
         val reach = Reach(fitDp)
@@ -886,16 +1161,27 @@ object ProvinceLabelLayout {
         val near = NEAR_DP / (fitDp * MAX_LABEL_ZOOM)
         // The smallest size at text 100 %: a name in large text may go down to it before it goes under the pieces.
         val base = floorSize(fitDp, 1f)
+        fun clearDotInk(b: Box, size: Float): Boolean {
+            val drop = seatDrop(size)
+            val at = Offset(b.cx - b.uy * drop, b.cy + b.ux * drop)
+            return !board.touchesMark(Box(at, b.hw, seatHalfH(size), b.ux, b.uy))
+        }
         // The last resort of a name with no place clear of the pieces: under them, but on no other
         // name. The first of [spots] (centres and angles) that no placed name overlaps in any of
         // its forms and sizes and, if [onLand], that keeps the land rule ([Land]).
-        fun underPieces(i: Int, p: LabelPlacement, forms: List<Pair<LabelRequest, Float>>, onLand: Boolean, spots: (rf: LabelRequest, size: Float, hw: Float, hh: Float) -> Sequence<Pair<Offset, Float>>): Pair<LabelPlacement, Box>? {
+        fun underPieces(i: Int, p: LabelPlacement, forms: List<Pair<LabelRequest, Float>>, onLand: Boolean, keepDotsClear: Boolean = true, minOwnShare: Float = 0f, minInside: Boolean = false, spots: (rf: LabelRequest, size: Float, hw: Float, hh: Float) -> Sequence<Pair<Offset, Float>>): Pair<LabelPlacement, Box>? {
             for ((rf, size) in forms) {
                 val hw = halfW(rf, size)
                 val hh = halfH(rf, size)
                 for ((at, angle) in spots(rf, size, hw, hh)) {
                     val b = Box(at, hw, hh, angle)
-                    if (b.inside(mapW, mapH) && !names.hits(i, b) && (!onLand || land.value.ok(rf, at, size, angle, onAxis = false))) {
+                    if (b.inside(mapW, mapH) && !names.hits(i, b)) {
+                        // The name-to-name box is symmetric. A dot only has to clear the
+                        // actual vertical ink band and its halo, as at a seated name.
+                        if (keepDotsClear && !clearDotInk(b, size)) continue
+                        if (minInside && insideShare(rf, at, size, angle) < ASIDE_MIN_SHARE) continue
+                        if (onLand && !land.value.ok(rf, at, size, angle, onAxis = false)) continue
+                        if (minOwnShare > 0f && bodyShareIn(rf, rf.widthEm, at, size, angle) < minOwnShare) continue
                         val same = at == p.center && angle == p.angleDeg && rf.form == p.form && size == p.size
                         val noRoom = p.place == NamePlace.NoRoom
                         val q = if (same) p.copy(place = NamePlace.Covered)
@@ -911,31 +1197,68 @@ object ProvinceLabelLayout {
             asideSpots(p.request!!, p.center, p.angleDeg, p.floor, reach, mapW, mapH).asSequence().map { it to p.angleDeg }
         // The centres, on a grid of a quarter of the name's height, of a name box [hw] by [hh] at
         // each of [angles] that comes within [within] of [anchor], nearest first.
-        fun around(anchor: Offset, angles: List<Float>, hw: Float, hh: Float, within: Float): Sequence<Pair<Offset, Float>> {
+        val neighbourhoods = LinkedHashMap<Pair<Float, Int>, List<Offset>>()
+        fun around(anchor: Offset, angles: List<Float>, hw: Float, hh: Float, within: Float, distanceFirst: Boolean = false): Sequence<Pair<Offset, Float>> {
             val step = hh / 2f
             val n = ((hw + within) / step).toInt() + 1
-            val grid = ArrayList<Offset>()
-            for (j in -n..n) for (k in -n..n) grid += Offset(j * step, k * step)
-            grid.sortBy { it.getDistanceSquared() }
-            return angles.asSequence().flatMap { angle ->
-                grid.asSequence().map { anchor + it to angle }.filter { (at, a) -> Box(at, hw, hh, a).touchesDisc(anchor, within) }
+            val grid = neighbourhoods.getOrPut(step to n) {
+                if (neighbourhoods.size == 12) neighbourhoods.remove(neighbourhoods.keys.first())
+                val shifts = ArrayList<Offset>()
+                for (j in -n..n) for (k in -n..n) shifts += Offset(j * step, k * step)
+                shifts.apply { sortBy { it.getDistanceSquared() } }
+            }
+            val turns = angles.map { a -> Triple(a, cos(a * DEG), sin(a * DEG)) }
+            fun place(shift: Offset, turn: Triple<Float, Float, Float>): Pair<Offset, Float>? {
+                val at = anchor + shift
+                return if (Box(at, hw, hh, turn.second, turn.third).touchesDisc(anchor, within)) at to turn.first else null
+            }
+            return if (distanceFirst) grid.asSequence().flatMap { shift ->
+                turns.asSequence().mapNotNull { place(shift, it) }
+            } else turns.asSequence().flatMap { turn ->
+                grid.asSequence().mapNotNull { place(it, turn) }
             }
         }
-        // The same grid as far as [asideSpots] looks, where at least [ASIDE_MIN_SHARE] of the name is inside its province.
-        fun inProvinceFine(p: LabelPlacement, angles: List<Float>, rf: LabelRequest, size: Float, hw: Float, hh: Float): Sequence<Pair<Offset, Float>> =
-            around(p.center, angles, hw, hh, ASIDE_PIECES * 2f * reach.ring).filter { (at, a) -> insideShare(rf, at, size, a) >= ASIDE_MIN_SHARE }
         // Under the pieces, on no name and under the land rule: near [anchor], else in its
         // province; in its forms and sizes, then smaller ones. Where none is left (crowded debug
         // maps only), the same without the land rule, then up to 4 × [near] from [anchor].
-        fun lastResort(i: Int, p: LabelPlacement, anchor: Offset, angles: List<Float>): Pair<LabelPlacement, Box>? {
+        fun lastResort(i: Int, p: LabelPlacement, anchor: Offset, angles: List<Float>, localOnly: Boolean = false, localExhausted: Boolean = false): Pair<LabelPlacement, Box>? {
             val all = listOf(variants(p, p.request!!), smaller(p, p.request, base))
-            return listOf(true, false).firstNotNullOfOrNull { onLand ->
+            // An empty centre sits below the text. Try every nearby alternative before covering its dot.
+            fun nearPlace(onLand: Boolean, keepDotsClear: Boolean) = run {
+                // A smaller or shorter name can fit by its piece even when
+                // the original size can only fit farther away in the province.
                 all.firstNotNullOfOrNull { forms ->
-                    underPieces(i, p, forms, onLand) { _, _, hw, hh -> around(anchor, angles, hw, hh, near) }
-                        ?: underPieces(i, p, forms, onLand) { _, _, _, _ -> inProvince(p) }
-                        ?: underPieces(i, p, forms, onLand) { rf, size, hw, hh -> inProvinceFine(p, angles, rf, size, hw, hh) }
+                    underPieces(i, p, forms, onLand, keepDotsClear) { _, _, hw, hh -> around(anchor, angles, hw, hh, near) }
+                } ?: all.firstNotNullOfOrNull { forms ->
+                    underPieces(i, p, forms, onLand, keepDotsClear) { _, _, _, _ -> inProvince(p) }
+                        ?: underPieces(i, p, forms, onLand, keepDotsClear, minInside = true) { _, _, hw, hh ->
+                            around(p.center, angles, hw, hh, ASIDE_PIECES * 2f * reach.ring)
+                        }
                 }
-            } ?: all.firstNotNullOfOrNull { forms -> underPieces(i, p, forms, onLand = false) { _, _, hw, hh -> around(anchor, angles, hw, hh, 4f * near) } }
+            }
+            fun distantPlace(keepDotsClear: Boolean) = all.firstNotNullOfOrNull { forms ->
+                underPieces(i, p, forms, onLand = false, keepDotsClear) { _, _, hw, hh ->
+                    around(anchor, angles, hw, hh, 4f * near)
+                }
+            }
+            // A long name can fill a diagonal gap between nearby labels. Pick
+            // the nearest usable form before moving it away from its province.
+            fun tiltedPlace(onLand: Boolean, minOwnShare: Float = 0f): Pair<LabelPlacement, Box>? {
+                val extra = listOf(-10f, 10f, -20f, 20f, -MAX_TILT, MAX_TILT)
+                val tilted = (angles + extra).distinct()
+                return all.flatten().mapNotNull { form ->
+                    underPieces(i, p, listOf(form), onLand, minOwnShare = minOwnShare) { _, _, hw, hh ->
+                        around(anchor, tilted, hw, hh, 4f * near, distanceFirst = true)
+                    }
+                }.minByOrNull { (q, _) -> (q.center - anchor).getDistanceSquared() }
+            }
+            val nearOwn = if (localExhausted) null else nearPlace(onLand = true, keepDotsClear = true)
+            if (localOnly) return nearOwn ?: tiltedPlace(onLand = true)
+                ?: tiltedPlace(onLand = false, minOwnShare = ASIDE_MIN_SHARE)
+            return nearOwn ?: nearPlace(onLand = false, keepDotsClear = true)
+                ?: (if (localExhausted) null else tiltedPlace(onLand = true)) ?: tiltedPlace(onLand = false)
+                ?: nearPlace(onLand = true, keepDotsClear = false) ?: nearPlace(onLand = false, keepDotsClear = false)
+                ?: distantPlace(keepDotsClear = false)
         }
         fun levelThenTurned(p: LabelPlacement) = if (p.angleDeg == 0f) listOf(0f) else listOf(0f, p.angleDeg)
         for (i in placed.indices) {
@@ -989,12 +1312,40 @@ object ProvinceLabelLayout {
             }
             // Its forms and sizes near the seat; then, in large text, smaller ones on the axis and near it.
             val small = smaller(p, p.request!!, base)
+            // A round supply dot has room for a tangent label even if the horizontal slots are full.
+            // Try each side with a bounded offset. Keep the normal province and ink clearance rules.
+            fun besideDot(): Pair<LabelPlacement, Box>? {
+                if (s.seat.kind != ObstacleKind.Mark) return null
+                for ((rf, size) in variants(p, p.request!!)) {
+                    val hw = halfW(rf, size)
+                    val hh = seatHalfH(size)
+                    for (angle in floatArrayOf(0f, -15f, 15f, -MAX_TILT, MAX_TILT)) {
+                        val c = cos(angle * DEG)
+                        val t = sin(angle * DEG)
+                        for (side in listOf(1f, -1f)) {
+                            val dy = side * (reach.mark + reach.gap + hh)
+                            for (step in intArrayOf(0, 1, -1, 2, -2, 3, -3)) {
+                                val dx = hw * step / 3f
+                                val center = s.seat.at + Offset(dx * c - dy * t, dx * t + dy * c)
+                                val box = Box(center, hw, hh, c, t)
+                                if (!box.touchesDisc(s.seat.at, near) || !clearOfPieces(box) || names.hits(s.i, box)) continue
+                                val at = center + Offset(t * seatDrop(size), -c * seatDrop(size))
+                                if (!land.value.ok(rf, at, size, angle, onAxis = false)) continue
+                                if (insideShare(rf, at, size, angle) < ASIDE_MIN_SHARE) continue
+                                return p.copy(center = at, angleDeg = angle, size = size, place = NamePlace.Moved, request = rf, form = rf.form) to box
+                            }
+                        }
+                    }
+                }
+                return null
+            }
             val pick = nearIn(variants(p, p.request))
                 ?: seatPlaces(p, small, s.seat, reach, land, mapW, mapH).firstOrNull { (_, b) -> clearOfPieces(b) && !names.hits(s.i, b) }
                 ?: nearIn(small)
+                ?: besideDot()
             // Under the pieces, on no name: a seat place, a place near the seat, a place in the province.
             val under = pick
-                ?: s.places.firstOrNull { !names.hits(s.i, it.second) }?.let { (q, b) -> q.copy(place = NamePlace.Covered) to b }
+                ?: s.places.firstOrNull { !names.hits(s.i, it.second) && !board.touchesMark(it.second) }?.let { (q, b) -> q.copy(place = NamePlace.Covered) to b }
                 ?: lastResort(s.i, p, s.seat.at, angles)
             when {
                 under != null -> take(s.i, under.first, under.second)
@@ -1002,13 +1353,238 @@ object ProvinceLabelLayout {
                 else -> take(s.i, p.copy(place = NamePlace.Covered), boxOf(p, p.center)!!)
             }
         }
-        // Free names under the pieces, on no name, at their place or as near it as there is room.
+        // Let the unseated names take nearby places before a name can use its neighbour's space.
+        fun anglesFor(p: LabelPlacement) = listOf(p.angleDeg) + levelThenTurned(p).filter { it != p.angleDeg }
+        val remote = ArrayList<Int>()
         for (i in underLast) {
             val p = placed[i]
-            val pick = lastResort(i, p, p.center, listOf(p.angleDeg) + levelThenTurned(p).filter { it != p.angleDeg })
+            val pick = lastResort(i, p, p.center, anglesFor(p), localOnly = true)
+            if (pick != null) take(i, pick.first, pick.second) else remote += i
+        }
+        for (i in remote) {
+            val p = placed[i]
+            val pick = lastResort(i, p, p.center, anglesFor(p), localExhausted = true)
             if (pick != null) take(i, pick.first, pick.second) else take(i, p.copy(place = NamePlace.Covered), boxOf(p, p.center)!!)
         }
+        // A far fallback can return when one unseated neighbour moves to a
+        // clear position in its own province. Prefer keeping the neighbour's size.
+        data class Repair(val neighbour: Int, val label: LabelPlacement, val box: Box, val target: Box,
+            val angle: Float, val scaleKept: Float)
+        val adjusted = BooleanArray(placed.size)
+        for (i in remote) {
+            if (adjusted[i]) continue
+            val p = out[i]
+            val r = p.request ?: continue
+            val anchor = r.centre ?: r.anchor
+            if ((p.center - anchor).getDistanceSquared() <= 4f * near * near) continue
+            if (bodyShareIn(r, r.widthEm, p.center, p.size, p.angleDeg) >= ASIDE_MIN_SHARE) continue
+            val local = ProvinceHitTester(mapOf(r.id to r.rings))
+            val byNeighbour = HashMap<Int, List<Pair<LabelPlacement, Box>>>()
+            fun available(j: Int, neighbour: LabelPlacement): List<Pair<LabelPlacement, Box>> {
+                val nr = neighbour.request ?: return emptyList()
+                if (bodyShareIn(nr, nr.widthEm, neighbour.center, neighbour.size, neighbour.angleDeg) < ASIDE_SHARE) return emptyList()
+                val radius = near / 2f
+                val localNeighbour = ProvinceHitTester(mapOf(nr.id to nr.rings))
+                val sizes = listOf(neighbour.size) + smaller(neighbour, nr, base)
+                    .filter { (rf, size) ->
+                        rf.form == nr.form && size < neighbour.size && size >= neighbour.size * SIZE_STEP - SHARE_SLACK
+                    }.map { it.second }
+                return sizes.flatMap { size ->
+                    val w = halfW(nr, size)
+                    val h = halfH(nr, size)
+                    around(neighbour.center, listOf(neighbour.angleDeg), w, h, radius, distanceFirst = true)
+                        .takeWhile { (xy, _) -> (xy - neighbour.center).getDistanceSquared() <= radius * radius }
+                        .map { (xy, a) -> Box(xy, w, h, a) }
+                        .filter { b ->
+                            clearOfPieces(b) && !names.hits(j, b) && localNeighbour.hit(b.cx, b.cy) != null &&
+                                bodyShareIn(nr, nr.widthEm, b.c, size, neighbour.angleDeg) >= ASIDE_SHARE
+                        }.map { b -> neighbour.copy(center = b.c, size = size, place = NamePlace.Moved) to b }.toList()
+                }
+            }
+            val hw = halfW(r, p.size)
+            val hh = halfH(r, p.size)
+            val angles = (-6..6).map { it * 5f }
+            var best: Repair? = null
+            for ((at, angle) in around(anchor, angles, hw, hh, near, distanceFirst = true)) {
+                if ((at - anchor).getDistanceSquared() > 4f * near * near) break
+                if (local.hit(at.x, at.y) == null) continue
+                val box = Box(at, hw, hh, angle)
+                if (!box.inside(mapW, mapH) || !clearDotInk(box, p.size)) continue
+                if (bodyShareIn(r, r.widthEm, at, p.size, angle) < ASIDE_MIN_SHARE) continue
+                if (!names.hits(i, box)) {
+                    take(i, p.copy(center = box.c, angleDeg = angle), box)
+                    adjusted[i] = true
+                    best = null
+                    break
+                }
+                val j = names.singleOverlap(i, box) ?: continue
+                if (seated[j] || adjusted[j]) continue
+                val neighbour = out[j]
+                val (label, other) = byNeighbour.getOrPut(j) { available(j, neighbour) }
+                    .firstOrNull { (_, b) -> !b.overlaps(box) } ?: continue
+                val scaleKept = label.size / neighbour.size
+                if (scaleKept > (best?.scaleKept ?: 0f)) {
+                    best = Repair(j, label, other, box, angle, scaleKept)
+                    if (scaleKept == 1f) break
+                }
+            }
+            best?.let { repair ->
+                take(repair.neighbour, repair.label, repair.box)
+                take(i, p.copy(center = repair.target.c, angleDeg = repair.angle), repair.target)
+                adjusted[repair.neighbour] = true
+                adjusted[i] = true
+            }
+        }
+        // A busy board can leave a covered name beside a narrow clear gap.
+        // Check those gaps after every other name has a place, without displacing any of them.
+        if (pieces.any { it.kind == ObstacleKind.Token || it.kind == ObstacleKind.Ring }) {
+            val shifts = listOf(Offset.Zero) + (1..3).flatMap { ring ->
+                val step = near * ring / 6f
+                (-1..1).flatMap { y ->
+                    (-1..1).filter { x -> x != 0 || y != 0 }.map { x -> Offset(x * step, y * step) }
+                }
+            }
+            for (i in out.indices) {
+                val p = out[i]
+                if (p.place != NamePlace.Covered) continue
+                val r = p.request ?: continue
+                val hw = halfW(r, p.size)
+                val hh = halfH(r, p.size)
+                val angles = listOf(p.angleDeg, 0f, -15f, 15f, -MAX_TILT, MAX_TILT).distinct()
+                val origins = listOf(p.center, placed[i].center).distinct()
+                val marker = seatOf[p.id]?.at
+                val free = origins.asSequence().flatMap { at ->
+                    shifts.asSequence().flatMap { shift -> angles.asSequence().map { a -> Box(at + shift, hw, hh, a) to a } }
+                }.firstOrNull { (b, a) ->
+                    (marker == null || b.touchesDisc(marker, near)) &&
+                        clearOfPieces(b) && !names.hits(i, b) &&
+                        insideShare(r, b.c, p.size, a) >= ASIDE_MIN_SHARE &&
+                        land.value.ok(r, b.c, p.size, a, onAxis = false)
+                }
+                if (free != null) {
+                    val (b, angle) = free
+                    take(i, p.copy(center = b.c, angleDeg = angle, place = NamePlace.Moved), b)
+                }
+            }
+        }
+        // Allocate spare space last. Growing during the first pass can displace
+        // a neighbour or force it to use a shorter form. Keep the chosen side of
+        // a token or dot, and the original gap to that piece.
+        for ((i, p) in out.withIndex()) {
+            val original = placed[i]
+            if (p.form != original.form || p.size != original.size) continue
+            val r = p.request ?: continue
+            val seat = when (p.place) {
+                NamePlace.Seated -> seatOf[p.id]?.takeIf { s ->
+                    original.seats.any { it.at == s.at && it.kind == s.kind }
+                } ?: continue
+                NamePlace.Centre, NamePlace.Moved -> if (p.center == original.center) null else continue
+                else -> continue
+            }
+            for (factor in GROWTH_STEPS) {
+                val size = p.size * factor
+                val at = if (seat == null) p.center else {
+                    val (top, bottom) = seatSpan(seat, reach)
+                    seatPivot(seat.at, top, bottom, reach.gap, size, below = p.center.y > seat.at.y)
+                }
+                val box = if (seat != null) seatBox(r, at, size) else nameBox(r, at, p.angleDeg, size)
+                if (!clearOfPieces(box) || names.hits(i, box)) continue
+                if (insideShare(r, at, size, p.angleDeg, 0.98f) < 0.98f) continue
+                take(i, p.copy(center = at, size = size, beforeGrowth = p), box)
+                break
+            }
+        }
         return out
+    }
+
+    /** Moves only names crossed by a stroke or sign. Take the first nearby gap that keeps all the clearances. */
+    internal fun clearResultNames(
+        placed: List<LabelPlacement>,
+        pieces: List<LabelObstacle>,
+        model: MapModel,
+        fitDp: Float,
+        lines: List<ResultNameLine>,
+        signs: List<ResultNameLine>,
+    ): List<LabelPlacement> {
+        if (lines.isEmpty() && signs.isEmpty()) return placed
+        val w = model.width.toFloat()
+        val h = model.height.toFloat()
+        val grid = Grid(w, h, CELL_DP / fitDp)
+        val board = Obstacles(pieces, grid, Reach(fitDp)) { -1 }
+        val names = Placed(grid, placed.size)
+        val land = lazy(LazyThreadSafetyMode.NONE) { Land(placed.mapNotNull { it.request }) }
+        val seats = pieces.filter { it.kind != ObstacleKind.Dislodged }.associateBy { it.province }
+        val near = NEAR_DP / (fitDp * MAX_LABEL_ZOOM)
+        val directions = (-1..1).flatMap { y -> (-1..1).map { x -> Offset(x.toFloat(), y.toFloat()) } }
+            .filter { it != Offset.Zero }.map { it / it.getDistance() }
+        val shifts = listOf(0.5f, 1.25f, 2f).flatMap { distance -> directions.map { it * distance } }
+        // Only try side positions here. The two seats on the vertical axis have fixed gaps.
+        val sides by lazy(LazyThreadSafetyMode.NONE) {
+            (0 until 16).filter { it % 8 != 4 }.map {
+                val angle = it * 22.5f * DEG
+                Offset(cos(angle), sin(angle))
+            }
+        }
+        fun ink(b: Box, size: Float): Box {
+            val drop = seatDrop(size)
+            return Box(Offset(b.cx - b.uy * drop, b.cy + b.ux * drop), b.hw, seatHalfH(size), b.ux, b.uy)
+        }
+        // Reserve the base sizes first. A larger neighbour must not block
+        // the only escape route for a name that an order crosses.
+        val base = placed.map { it.beforeGrowth ?: it }
+        for ((i, p) in base.withIndex()) {
+            p.request?.let { names[i] = listOf(if (it.stayInside) japanBox(it, p.center, p.angleDeg, p.size) else nameBox(it, p.center, p.angleDeg, p.size)) }
+        }
+        fun clear(b: Box) = lines.none { it.touches(b) } && signs.none { it.touches(b) }
+        val adjusted = base.mapIndexed { i, p ->
+            val r = p.request ?: return@mapIndexed p
+            val box = if (r.stayInside) japanBox(r, p.center, p.angleDeg, p.size) else nameBox(r, p.center, p.angleDeg, p.size)
+            val initial = if (r.stayInside) box else ink(box, p.size)
+            if (clear(initial)) return@mapIndexed p
+            val seat = seats[p.id]
+            val candidates = sequence {
+                for (shift in shifts) yield(p.center + shift * (initial.hh * 2f))
+                // The other standard seat keeps the name on its own piece's axis.
+                if (seat != null && p.place == NamePlace.Seated) {
+                    val (top, bottom) = seatSpan(seat, board.reach)
+                    val below = p.center.y > seat.at.y
+                    val current = seatPivot(seat.at, top, bottom, board.reach.gap, p.size, below)
+                    if (p.center == current) yield(seatPivot(seat.at, top, bottom, board.reach.gap, p.size, !below))
+                }
+                // Keep looking around the same piece when both standard seats are blocked.
+                val origin = seat?.at ?: p.center
+                val radius = max((p.center - origin).getDistance(), initial.hh * 3f)
+                for (dir in sides) for (step in 4..8) yield(origin + dir * (radius * (step * 0.25f)))
+                // A narrow gap can fall between the standard distances.
+                for (distance in listOf(0.875f, 1.625f)) for (dir in directions) {
+                    yield(p.center + dir * (distance * initial.hh * 2f))
+                }
+            }
+            for (at in candidates) {
+                val b = Box(at + (box.c - p.center), box.hw, box.hh, box.ux, box.uy)
+                if (!b.inside(w, h) || (seat != null && !b.touchesDisc(seat.at, near))) continue
+                if (names.hits(i, b) || model.provinceAt(at) != p.id) continue
+                val text = if (r.stayInside) b else ink(b, p.size)
+                if (board.hitsAnyPiece(text) || board.touchesMark(text)) continue
+                if (!clear(text)) continue
+                val own = if (r.stayInside) belongsInside(r, at, p.size, p.angleDeg)
+                    else insideShare(r, at, p.size, p.angleDeg) >= ASIDE_MIN_SHARE &&
+                        land.value.ok(r, at, p.size, p.angleDeg, onAxis = false)
+                if (!own) continue
+                names[i] = listOf(b)
+                return@mapIndexed p.copy(center = at)
+            }
+            p
+        }
+        // A name that stayed put can keep its larger size if it still fits.
+        return adjusted.mapIndexed { i, p ->
+            val large = placed[i]
+            if (large.beforeGrowth !== p) return@mapIndexed p
+            val box = nameBox(requireNotNull(large.request), large.center, large.angleDeg, large.size)
+            if (!clear(ink(box, large.size)) || names.hits(i, box)) return@mapIndexed p
+            names[i] = listOf(box)
+            large
+        }
     }
 
     /**
@@ -1147,9 +1723,9 @@ object ProvinceLabelLayout {
                 if (share >= ASIDE_SHARE) inside += place else if (land.value.ok(rf, at, s, 0f, onAxis = true)) coast += place
             }
         }
-        // The own form at its size first, then at the smallest size, then the short form; below
-        // first in each, wherever half the name is inside. Then the places over the sea, most inside first.
-        inside.sortWith(compareBy<Place>({ it.k }, { !it.below }))
+        // Keep the form and size order. Within each, prefer a fully contained name to a hanging
+        // one, then prefer below. Over the sea, put the most inside first.
+        inside.sortWith(compareBy<Place>({ it.k }, { it.share < 1f }, { !it.below }))
         coast.sortWith(compareBy<Place>({ -it.share }, { !it.below }, { it.k }))
         return (inside + coast).map { it.placement to it.box }
     }
@@ -1161,6 +1737,7 @@ object ProvinceLabelLayout {
      * ([mayBeCrowded]): its sprite costs pixels.
      */
     private fun withSpares(placed: List<LabelPlacement>, ctx: Ctx): List<LabelPlacement> {
+        if (placed.isNotEmpty() && placed.all { it.request?.stayInside == true }) return prepareInteriorNames(placed, ctx)
         val all = placed.map { p ->
             val r = p.request
             val spare = if (r != null && r.form < r.shorter.size) r.shorter.size else -1
@@ -1399,6 +1976,21 @@ object ProvinceLabelLayout {
             byId[id] = mine
         }
 
+        /** The only name in [b]'s way. Null if none or if moving one name cannot free the box. */
+        fun singleOverlap(self: Int, b: Box): Int? {
+            var only: Int? = null
+            for (j in grid.row(b.cy - b.ey)..grid.row(b.cy + b.ey)) {
+                for (i in grid.col(b.cx - b.ex)..grid.col(b.cx + b.ex)) {
+                    val list = cells[j * grid.cols + i] ?: continue
+                    for (e in list) if (e.live && e.id != self && e.box.overlaps(b)) {
+                        if (only != null && only != e.id) return null
+                        only = e.id
+                    }
+                }
+            }
+            return only
+        }
+
         /** Whether [b] overlaps a box of a placed name other than [self] and not one of [skip]. */
         fun hits(self: Int, b: Box, skip: BooleanArray? = null): Boolean {
             for (j in grid.row(b.cy - b.ey)..grid.row(b.cy + b.ey)) {
@@ -1430,10 +2022,10 @@ object ProvinceLabelLayout {
      * show from [FADE_FROM], inside this band), from [PieceSizes]: the largest, at [CLEAR_ZOOM],
      * except where a dislodged disc moves, which [Obstacles] covers whole.
      */
-    internal class Reach(fitDp: Float) {
+    internal class Reach(fitDp: Float, fromZoom: Float = CLEAR_ZOOM, toZoom: Float = MAX_LABEL_ZOOM) {
         /** A token's width at [CLEAR_ZOOM]; [PieceReach] scales by it. */
-        val big = tokenMap(CLEAR_ZOOM, fitDp)
-        private val small = tokenMap(MAX_LABEL_ZOOM, fitDp)
+        val big = tokenMap(fromZoom, fitDp)
+        val small = tokenMap(toZoom, fitDp)
 
         /** The farthest a unit's piece with its badge reaches from its anchor ([PieceReach.OnCentre]). */
         val ring = PieceReach.OnCentre.let { maxOf(it.left, it.right, it.up, it.down) } * big
@@ -1444,10 +2036,10 @@ object ProvinceLabelLayout {
 
         /** The disc's radius with the outer half of its ink edge. */
         val disc = (PieceSizes.DISLODGED_RADIUS + PieceSizes.DISLODGED_STROKE / 2f) * big
-        val mark = dotMap(CLEAR_ZOOM, fitDp)
+        val mark = dotMap(fromZoom, fitDp)
 
         /** The gap between a seated name and its token or dot ([SEAT_GAP_DP]). */
-        val gap = SEAT_GAP_DP / (fitDp * CLEAR_ZOOM)
+        val gap = SEAT_GAP_DP / (fitDp * fromZoom)
     }
 
     /** The unit pieces and supply-centre markers bucketed by the cell of their anchor. */
@@ -1887,6 +2479,36 @@ object ProvinceLabelLayout {
             return (px - qx) * (px - qx) + (py - qy) * (py - qy) < r * r
         }
 
+        /** Both the centre and radius interpolate as the piece shrinks in map coordinates. */
+        fun touchesMovingDisc(from: Offset, to: Offset, radius: Float, smaller: Float): Boolean {
+            val shift = to - from
+            val travel = shift.getDistance()
+            if (!touchesDisc((from + to) / 2f, radius + travel / 2f)) return false
+            if (touchesDisc(from, radius) || touchesDisc(to, smaller)) return true
+            // Distance from a moving point to this box minus its radius is convex.
+            val x = from.x - cx
+            val y = from.y - cy
+            val u = x * ux + y * uy
+            val v = -x * uy + y * ux
+            val du = shift.x * ux + shift.y * uy
+            val dv = -shift.x * uy + shift.y * ux
+            val dr = smaller - radius
+            fun gap(t: Float): Float {
+                val onU = max(0f, abs(u + du * t) - hw)
+                val onV = max(0f, abs(v + dv * t) - hh)
+                return hypot(onU, onV) - (radius + dr * t)
+            }
+            var low = 0f
+            var high = 1f
+            repeat(12) {
+                val a = (low * 2f + high) / 3f
+                val b = (low + high * 2f) / 3f
+                if (gap(a) < gap(b)) high = b else low = a
+            }
+            val uncertainty = (travel + abs(dr)) * (high - low) / 2f
+            return gap((low + high) / 2f) <= uncertainty
+        }
+
         fun inside(w: Float, h: Float): Boolean {
             return cx - ex >= 0f && cy - ey >= 0f && cx + ex <= w && cy + ey <= h
         }
@@ -1905,14 +2527,22 @@ fun provinceLabelRequests(
     widthEm: (String, Boolean) -> Float,
     shorter: (MapProvinceJson) -> List<String> = { emptyList() },
 ): List<LabelRequest> {
-    val units = model.json.anchors.unit.entries.groupBy({ it.key.substringBefore('/') }, { Offset(it.value[0], it.value[1]) })
+    val units = model.unitAnchors.entries.groupBy({ it.key.substringBefore('/') }, { it.value })
     return model.json.provinces.map { p ->
         val sea = p.kind == "sea"
+        val japan = model.mapId == "sengoku8"
+        val paint = if (japan && !sea) model.paintOutline(p.id) else null
+        val rings = model.geometry.provinceRings[p.id].orEmpty()
+        val name = text(p)
         LabelRequest(
-            p.id, Offset(p.label.x, p.label.y), model.geometry.provinceRings[p.id].orEmpty(), widthEm(text(p), sea), sea, units[p.id].orEmpty(),
-            centre = model.geometry.visualCentres[p.id], ring = p.id in model.json.anchors.sc,
-            shorter = shorter(p).map { widthEm(it, sea) }.toFloatArray(),
+            p.id, Offset(p.label.x, p.label.y), rings, widthEm(name, sea), sea, units[p.id].orEmpty(),
+            centre = model.geometry.visualCentres[p.id],
+            ring = p.id in model.json.anchors.sc,
+            shorter = if (japan) FloatArray(0) else shorter(p).map { widthEm(it, sea) }.toFloatArray(),
             dot = model.json.anchors.sc[p.id]?.let { Offset(it[0], it[1]) },
+            interiorOutline = if (japan) paint ?: rings else null,
+            hasDescenders = japan && name.any { it in "fgjpqy" },
+            labelSites = p.labelSites,
         )
     }
 }
@@ -1924,8 +2554,7 @@ fun provinceLabelRequests(
  */
 fun provinceLabelObstacles(model: MapModel): List<LabelObstacle> {
     val centres = model.json.anchors.sc.keys
-    return model.json.anchors.unit.map { (n, v) ->
-        val at = Offset(v[0], v[1])
+    return model.unitAnchors.map { (n, at) ->
         val base = n.substringBefore('/')
         LabelObstacle(at, base, if (base in centres) ObstacleKind.Ring else ObstacleKind.Token)
     } + model.json.anchors.sc.map { (n, v) -> LabelObstacle(Offset(v[0], v[1]), n, ObstacleKind.Mark) }
@@ -1933,7 +2562,7 @@ fun provinceLabelObstacles(model: MapModel): List<LabelObstacle> {
 
 /**
  * The pieces on a board of [model] ([ProvinceLabelLayout.atRest]): a token, or a token with a badge on a supply
- * centre, at the node of each of [units], a red disc beside the node of each of [dislodged], and
+ * centre, at the node of each of [units], a pink disc beside the node of each of [dislodged], and
  * the mark of each supply centre no unit stands on.
  */
 fun boardPieces(model: MapModel, units: List<String>, dislodged: List<String>): List<LabelObstacle> {
@@ -1947,6 +2576,8 @@ fun boardPieces(model: MapModel, units: List<String>, dislodged: List<String>): 
 }
 
 /** Letter spacing of province names in em: seas are spaced wider. */
-fun provinceLetterSpacingEm(sea: Boolean): Float = if (sea) 0.06f else 0.02f
-
-
+fun provinceLetterSpacingEm(sea: Boolean, mapId: String = ""): Float = when {
+    mapId == "sengoku8" -> 0f // Same natural spacing on land and at sea.
+    sea -> 0.06f
+    else -> 0.02f
+}

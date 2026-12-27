@@ -50,6 +50,7 @@ import io.github.ray.greatpowers.shared.ui.MemoryAppSettings
 import io.github.ray.greatpowers.shared.ui.GreatPowersApp
 import io.github.ray.greatpowers.shared.ui.HomeStateHolder
 import io.github.ray.greatpowers.shared.ui.READY_PROGRESS_TAG
+import io.github.ray.greatpowers.shared.ui.RESULTS_NEXT_TAG
 import io.github.ray.greatpowers.shared.ui.READY_CONFIRM_BUTTON_TAG
 import io.github.ray.greatpowers.shared.ui.READY_CONFIRM_TAG
 import io.github.ray.greatpowers.shared.ui.newGameConfig
@@ -83,7 +84,6 @@ class OrderPanelUiTest {
         camera: Boolean = true,
     ): Opened {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        // These tests cover order entry, so Ready goes straight to the next phase.
         val game = GameStateHolder(GameRepository(engine), scope, clock, settings = MemoryAppSettings(false))
             .apply { pickGuardMs = guardMs }
         if (scenario == "f-start") game.newGame(newGameConfig("England", "normal", seed = 1)) else game.load(Scenarios.save(scenario))
@@ -157,51 +157,102 @@ class OrderPanelUiTest {
         o.scope.cancel()
     }
 
-    // A unit whose token the screen edge cuts (its centre just past the edge) is still on screen
-    // for the player: its arc stays shown, with every chip inside the screen.
+    private enum class CutEdge { Bottom, Left, Right }
+
     @Test
-    fun theArcOfAUnitCutByTheScreenEdgeStaysInsideTheScreen() = runAt {
-        // The drags below are sized from a still view; the selection camera would pan it first.
-        open(camera = false)
+    fun theArcOfAUnitCutByTheScreenEdgeStaysInsideTheScreen() = checkArcAtScreenEdge(4f, CutEdge.Bottom)
+
+    @Test
+    fun theArcOfAUnitCutByTheScreenEdgeStaysInsideAtMaximumManualZoom() =
+        checkArcAtScreenEdge(MapViewport.MAX_MANUAL_ZOOM, CutEdge.Bottom)
+
+    @Test
+    fun theArcOfAUnitCutByTheLeftEdgeStaysInsideTheScreen() {
+        checkArcAtScreenEdge(4f, CutEdge.Left)
+        checkArcAtScreenEdge(MapViewport.MAX_MANUAL_ZOOM, CutEdge.Left)
+    }
+
+    @Test
+    fun theArcOfAUnitCutByTheRightEdgeStaysInsideTheScreen() {
+        checkArcAtScreenEdge(4f, CutEdge.Right)
+        checkArcAtScreenEdge(MapViewport.MAX_MANUAL_ZOOM, CutEdge.Right)
+    }
+
+    // The selected token's centre is outside the screen but its body still crosses the edge.
+    private fun checkArcAtScreenEdge(zoom: Float, edge: CutEdge) = runAt {
+        // London cannot reach the right edge at 4× within the map's pan bounds.
+        val (scenario, unit) = if (edge == CutEdge.Right) "f-solo" to "ukr" else "f-start" to "lon"
+        val o = open(scenario = scenario, camera = false)
         val root = onRoot().fetchSemanticsNode().boundsInRoot
-        val c = Offset(root.width * 0.5f, root.height * 0.5f)
-        // Zoomed to 4×, so London can be dragged down past the bottom edge.
-        repeat(3) {
-            onNodeWithTag(MAP_TAG).performTouchInput { pinch(c - Offset(40f, 0f), c - Offset(320f, 0f), c + Offset(40f, 0f), c + Offset(320f, 0f), 300) }
+        val map = onNodeWithTag(MAP_TAG)
+        // A node's bounds are clipped; use its actual centre even after it leaves the screen.
+        fun unitCentre() = onNodeWithTag("unit:$unit", useUnmergedTree = true).fetchSemanticsNode().let {
+            it.layoutInfo.coordinates.localToRoot(Offset(it.size.width / 2f, it.size.height / 2f))
+        }
+        fun pinchTo(next: Float, at: Offset) {
+            val start = Offset(40f, 0f)
+            val end = start * (next / mapConfig()[MapViewStateKey].zoom)
+            map.performTouchInput { pinch(at - start, at - end, at + start, at + end, 300) }
             waitForIdle()
         }
-        assertEquals(4f, mapConfig()[MapViewStateKey].zoom, 0.01f)
-        tap("unit:lon")
-        waitUntilExactlyOneExists(hasTestTag("order-arc"), 5_000)
-        // Drag lon's centre just below the bottom edge; the token's top part stays on screen. The
-        // touch slop eats part of each drag, so drag in steps.
-        // The unit nodes sit in the zoomed map layer: their centre maps through that transform.
-        fun lonCentre() = onNodeWithTag("unit:lon", useUnmergedTree = true).fetchSemanticsNode().let { it.layoutInfo.coordinates.localToRoot(Offset(it.size.width / 2f, it.size.height / 2f)) }
-        fun lonCentreY() = lonCentre().y
-        val past = 8f
-        val from = Offset(root.width * 0.5f, root.height * 0.2f)
-        repeat(4) {
-            val dy = root.bottom + past - lonCentreY()
-            if (dy > 0f) {
-                onNodeWithTag(MAP_TAG).performTouchInput { swipe(from, from + Offset(0f, dy), 600) }
+        fun dragUnitTo(target: Offset) {
+            val maxX = root.width * 0.25f
+            val maxY = root.height * 0.20f
+            repeat(8) {
+                val delta = target - unitCentre()
+                // A subpixel correction becomes a tap and can select a different province.
+                if (delta.getDistance() <= 1f) return
+                val step = Offset(delta.x.coerceIn(-maxX, maxX), delta.y.coerceIn(-maxY, maxY))
+                // Start above the fan so its buttons do not consume the map drag.
+                val from = Offset(root.width * 0.70f, root.height * if (step.y < 0f) 0.35f else 0.12f)
+                map.performTouchInput { swipe(from, from + step, 400) }
                 waitForIdle()
             }
         }
-        val moved = onNodeWithTag("unit:lon", useUnmergedTree = true).fetchSemanticsNode()
-        val at = lonCentre()
-        assertTrue(at.y > root.bottom && at.y < root.bottom + 2 * past && at.x > root.left && at.x < root.right, "lon is not cut by the bottom edge: centre $at, bounds ${moved.boundsInRoot}")
-        val chips = tagsWith("order-type:")
-        assertTrue(chips.isNotEmpty(), "the arc lost its chips")
-        // A hidden arc leaves its nodes in the tree but unplaced (with stale or zero bounds).
-        val arcNode = onNodeWithTag("order-arc", useUnmergedTree = true).fetchSemanticsNode()
-        val arc = arcNode.boundsInRoot
-        assertTrue(arcNode.layoutInfo.isPlaced && arc.width > 0f && arc.height > 0f, "the arc is hidden: $arc")
-        for (chip in chips) {
-            val node = onNodeWithTag("order-type:$chip", useUnmergedTree = true).fetchSemanticsNode()
-            assertTrue(node.layoutInfo.isPlaced, "chip $chip is not placed")
-            val b = node.boundsInRoot
-            assertTrue(arc.inflate(0.5f).contains(b.topLeft) && arc.inflate(0.5f).contains(b.bottomRight), "chip $chip at $b is outside the arc $arc")
-            assertTrue(b.width > 0f && b.left >= root.left && b.top >= root.top && b.right <= root.right && b.bottom <= root.bottom, "chip $chip at $b is not inside the screen $root")
+        try {
+            pinchTo(4f, root.center)
+            dragUnitTo(Offset(root.width * 0.45f, root.center.y))
+            if (zoom > 4f) {
+                val at = unitCentre()
+                assertTrue(root.inflate(-80f).contains(at), "no room to pinch at $at")
+                pinchTo(zoom, at)
+            }
+            assertEquals(zoom, mapConfig()[MapViewStateKey].zoom, 0.01f)
+            tap("unit:$unit")
+            waitUntilExactlyOneExists(hasTestTag("order-arc"), 5_000)
+            val chips = tagsWith("order-type:")
+            assertTrue(chips.isNotEmpty(), "$unit has no chips before the drag")
+
+            val before = unitCentre()
+            val past = 8f
+            val target = when (edge) {
+                CutEdge.Bottom -> Offset(before.x, root.bottom + past)
+                CutEdge.Left -> Offset(root.left - past, before.y)
+                CutEdge.Right -> Offset(root.right + past, before.y)
+            }
+            dragUnitTo(target)
+            val at = unitCentre()
+            val cut = when (edge) {
+                CutEdge.Bottom -> at.y > root.bottom && at.y < root.bottom + 2 * past && at.x in root.left..root.right
+                CutEdge.Left -> at.x < root.left && at.x > root.left - 2 * past && at.y in root.top..root.bottom
+                CutEdge.Right -> at.x > root.right && at.x < root.right + 2 * past && at.y in root.top..root.bottom
+            }
+            assertTrue(cut, "$unit is not cut by the $edge edge at ${zoom}×: centre $at")
+            assertEquals(unit, o.game.orders.value.selected, "the drag changed the selection")
+            assertEquals(chips, tagsWith("order-type:"), "the arc lost chips")
+            // A hidden arc leaves its nodes in the tree but unplaced (with stale or zero bounds).
+            val arcNode = onNodeWithTag("order-arc", useUnmergedTree = true).fetchSemanticsNode()
+            val arc = arcNode.boundsInRoot
+            assertTrue(arcNode.layoutInfo.isPlaced && arc.width > 0f && arc.height > 0f, "the arc is hidden: $arc")
+            for (chip in chips) {
+                val node = onNodeWithTag("order-type:$chip", useUnmergedTree = true).fetchSemanticsNode()
+                assertTrue(node.layoutInfo.isPlaced, "chip $chip is not placed")
+                val b = node.boundsInRoot
+                assertTrue(arc.inflate(0.5f).contains(b.topLeft) && arc.inflate(0.5f).contains(b.bottomRight), "chip $chip at $b is outside the arc $arc")
+                assertTrue(b.width > 0f && b.left >= root.left && b.top >= root.top && b.right <= root.right && b.bottom <= root.bottom, "chip $chip at $b is not inside the screen $root")
+            }
+        } finally {
+            o.scope.cancel()
         }
     }
 
@@ -435,7 +486,9 @@ class OrderPanelUiTest {
         waitUntilDoesNotExist(hasTestTag(READY_PROGRESS_TAG), 10_000)
         assertEquals(1, o.engine.submitCalls)
         assertEquals(1, o.engine.advanceCalls)
-        onNodeWithTag("phase-label").assertTextEquals("Fall 1901 Movement")
+        waitUntilAtLeastOneExists(hasTestTag(RESULTS_NEXT_TAG), 5_000)
+        click(RESULTS_NEXT_TAG)
+        onNodeWithTag("phase-label").assertTextEquals("Fall 1901")
         println("VAL-ORD-026 indicator shown within 100 ms of test time (%.1f ms wall time incl. input injection); Submit calls %d, Advance calls %d".format(wallMs, o.engine.submitCalls, o.engine.advanceCalls))
         o.scope.cancel()
     }
@@ -457,7 +510,7 @@ class OrderPanelUiTest {
         assertTrue(tagsWith("order-error:") == setOf("lvp"), "errors on ${tagsWith("order-error:")}")
         assertEquals(1, o.engine.submitCalls)
         assertEquals(0, o.engine.advanceCalls)
-        onNodeWithTag("phase-label").assertTextEquals("Spring 1901 Movement")
+        onNodeWithTag("phase-label").assertTextEquals("Spring 1901")
         o.scope.cancel()
     }
 
@@ -465,15 +518,17 @@ class OrderPanelUiTest {
     @Test
     fun phaseLabelFollowsStateAndEmptyReadySubmitsNothing() = runAt {
         val o = open()
-        onNodeWithTag("phase-label").assertTextEquals("Spring 1901 Movement")
+        onNodeWithTag("phase-label").assertTextEquals("Spring 1901")
         click("btn:ready")
         click(READY_CONFIRM_BUTTON_TAG)
-        waitUntilExactlyOneExists(hasTestTag("phase-label") and hasText("Fall 1901 Movement"), 5_000)
+        waitUntilAtLeastOneExists(hasTestTag(RESULTS_NEXT_TAG), 5_000)
+        click(RESULTS_NEXT_TAG)
+        waitUntilExactlyOneExists(hasTestTag("phase-label") and hasText("Fall 1901"), 5_000)
         assertEquals(listOf(emptyList<List<String>>()), o.engine.submitted)
         o.game.load(Scenarios.save("f-retreat"))
         waitUntilExactlyOneExists(hasTestTag("phase-label") and hasText("Fall 1901 Retreat"), 5_000)
         o.game.load(Scenarios.save("f-build"))
-        waitUntilExactlyOneExists(hasTestTag("phase-label") and hasText("Fall 1901 Adjustment"), 5_000)
+        waitUntilExactlyOneExists(hasTestTag("phase-label") and hasText("Winter 1901 Adjustment"), 5_000)
         o.scope.cancel()
     }
 
@@ -488,13 +543,15 @@ class OrderPanelUiTest {
         waitUntilAtLeastOneExists(hasTestTag("variant:classical"), 10_000)
         click("variant:classical")
         assertEquals(setOf("Austria", "England", "France", "Germany", "Italy", "Russia", "Turkey"), tagsWith("power:"))
-        // Levels are step 3: they appear once a power is picked.
+        // Levels are step 3: they appear once the power step is continued.
         assertEquals(emptySet(), tagsWith("level:"))
         click("power:England")
+        assertEquals(emptySet(), tagsWith("level:"))
+        click("btn:power-continue")
         assertEquals(setOf("easy", "normal", "hard"), tagsWith("level:"))
         click("level:normal")
         click("btn:start")
-        waitUntilExactlyOneExists(hasTestTag("phase-label") and hasText("Spring 1901 Movement"), 10_000)
+        waitUntilExactlyOneExists(hasTestTag("phase-label") and hasText("Spring 1901"), 10_000)
         onNodeWithTag("power-label").assertTextEquals("England")
         waitUntilAtLeastOneExists(hasTestTag("btn:ready"), 5_000)
         scope.cancel()
@@ -509,7 +566,9 @@ class OrderPanelUiTest {
         tap("unit:lon"); click("order-type:Move"); click("target:eng")
         click("btn:ready")
         click(READY_CONFIRM_BUTTON_TAG)
-        waitUntilExactlyOneExists(hasTestTag("phase-label") and hasText("Fall 1901 Movement"), 5_000)
+        waitUntilAtLeastOneExists(hasTestTag(RESULTS_NEXT_TAG), 5_000)
+        click(RESULTS_NEXT_TAG)
+        waitUntilExactlyOneExists(hasTestTag("phase-label") and hasText("Fall 1901"), 5_000)
         assertEquals(listOf(listOf("lon", "Move", "eng")), o.engine.submitted.last().filter { it.first() == "lon" })
         o.scope.cancel()
     }

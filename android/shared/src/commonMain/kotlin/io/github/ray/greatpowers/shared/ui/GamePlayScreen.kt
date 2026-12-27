@@ -4,7 +4,9 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
@@ -15,18 +17,23 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.LayoutDirection
 import io.github.ray.greatpowers.shared.map.ArcSide
 import io.github.ray.greatpowers.shared.map.ResultsLayer
+import io.github.ray.greatpowers.shared.map.crossingRoute
 import io.github.ray.greatpowers.shared.orders.BuildCount
 import io.github.ray.greatpowers.shared.orders.ConvoyOnly
 import io.github.ray.greatpowers.shared.orders.EnemyReach
@@ -48,7 +55,8 @@ import org.jetbrains.compose.resources.stringResource
  * nothing about orders. A finished game shows the centred [GameOverCard] once its last turn
  * animation ends, and no order controls; its New game button calls [onNewGame], Home calls
  * [onHome]. A [panelHeader] (the tutorial's lesson card) floats under the phase pill, tagged
- * [panelTag]; [readyEnabled] false keeps Ready disabled. [coach] lies over the whole screen.
+ * [panelTag]; [topAction] sits in the top row beside the menu while the HUD shows;
+ * [readyEnabled] false keeps Ready disabled. [coach] lies over the whole screen.
  * Selecting a unit moves the map to frame it and its targets ([SelectionCamera]) unless
  * [selectionCamera] is false (the tutorial, which has its own spotlight camera). With [hideable]
  * false (the tutorial, whose lesson card and coach marks point at the frame) there is no hide button
@@ -77,20 +85,22 @@ fun GamePlayScreen(
     selectionCamera: Boolean = true,
     hideable: Boolean = true,
     enemyReach: Boolean = true,
+    topAction: (@Composable () -> Unit)? = null,
 ) {
-    val gameState by game.state.collectAsState()
+    val board by game.board.collectAsState()
+    val gameState = board.state
     val graph by game.graph.collectAsState()
     val animationOn by game.animationOn.collectAsState()
     val cameraOn = selectionCamera && LocalSelectionCamera.current
     val orders by game.orders.collectAsState()
-    val playback by game.playback.collectAsState()
+    val playback = board.playback
     val sheetOpen by game.sheetOpen.collectAsState()
     val hudHidden by game.hudHidden.collectAsState()
     val missingFirst by game.missingFirst.collectAsState()
-    val results by game.results.collectAsState()
-    val resultsFocus by game.resultsFocus.collectAsState()
+    val results = board.results
+    val resultsFocus = board.resultsFocus
     val resultsPicks by game.resultsPicks.collectAsState()
-    val resultsView by game.resultsView.collectAsState()
+    val resultsView = board.resultsView
     // The layer reads the card state itself: opening the card must not recompose this screen and the map.
     val readyConfirm = remember(game) { @Composable { ReadyConfirmLayer(game) } }
     // Read only inside the map's draw phase: a clock tick must not recompose this screen.
@@ -133,7 +143,7 @@ fun GamePlayScreen(
     val finished = ready?.game?.takeIf { it.finished }
     // The results panel of the last turn comes before any order entry and before the game-over card.
     val showingResults = results != null && !playing
-    val entering = !playing && finished == null && !showingResults
+    val entering = !game.readOnly && !playing && finished == null && !showingResults
     // While the results show, the province the picked order aims at is outlined (android.md §3).
     val resultFocus = if (showingResults) resultsView?.selection else null
     val selected = if (showingResults) resultFocus?.target else orders.draft?.source ?: orders.selected
@@ -148,6 +158,13 @@ fun GamePlayScreen(
     }
     // The arc chips and target labels are built here, outside the Game screen, so they need the names too.
     val model = ready?.game?.variant?.let { (rememberMapLoad(it) as? MapLoad.Ready)?.model }
+    val picked = if (showingResults) resultsFocus?.let { resultCameraRequest(it, resultsPicks, resultsView) } else null
+    // A long horizontal route needs room above the card. Steeper routes need room beside it.
+    val wideRetreat = if (picked?.retreat == true && model != null) {
+        val a = model.unitAnchor(picked.provinces.first())
+        val b = model.unitAnchor(picked.provinces.last())
+        a != null && b != null && kotlin.math.abs(a.x - b.x) > maxOf(model.width / 2f, 2f * kotlin.math.abs(a.y - b.y))
+    } else false
     ProvideProvinceNames(model) {
     val chips = if (entering) arcChips(orders, actions) else emptyList()
     val cancelLabel = stringResource(Res.string.order_cancel)
@@ -171,7 +188,9 @@ fun GamePlayScreen(
     // flips: the depth of the fan with the labels setting for the whole entry, and the span of
     // the rows the step shows (none during a Move pick). A type chosen only takes rows away, so
     // the unit stays in its home and the map does not move while the new targets are in view.
-    CompositionLocalProvider(LocalArcRoom provides ArcRoomSpec(fanSide, depth = fanDepth(prefs.orderLabels, LocalDensity.current.fontScale), halfSpan = FAN_HIT * (fanRows / 2f))) {
+    CompositionLocalProvider(
+        LocalArcRoom provides ArcRoomSpec(fanSide, depth = fanDepth(prefs.orderLabels, LocalDensity.current.fontScale), halfSpan = FAN_HIT * (fanRows / 2f)),
+    ) {
     GameScreen(
         gameState,
         modifier,
@@ -183,7 +202,9 @@ fun GamePlayScreen(
         targets = remember(playing, orders.targets, showingResults) {
             if (playing || showingResults) emptySet() else orders.targets.mapTo(mutableSetOf(), ::baseOf)
         },
-        orders = remember(playing, orders.orders) { if (playing) emptyList() else mapOrders(orders) },
+        orders = remember(playing, showingResults, orders.orders) {
+            if (playing || showingResults) emptyList() else mapOrders(orders)
+        },
         onHome = onHome,
         onRules = onRules,
         onSettings = onSettings,
@@ -205,7 +226,9 @@ fun GamePlayScreen(
         animFrozenMs = game.manualAnimTime,
         onAnimFinished = game::finishAnimation,
         centerCard = if (finished != null && !playing && !showingResults) {
-            { GameOverCard(finished, powerColors(finished.variant), onNewGame, onHome) }
+            {
+                GameOverCard(finished, powerColors(finished.variant), onNewGame, onHome, isRemote = game.isRemote)
+            }
         } else {
             null
         },
@@ -235,7 +258,7 @@ fun GamePlayScreen(
             // and what the results draw after the player chose a phase, a filter or a conflict.
             val camera = when {
                 !cameraOn -> null
-                showingResults -> resultsFocus?.let { CameraRequest(it.first(), it, resultsPicks) }
+                showingResults -> picked
                 entry -> OrderSession.framingSet(orders)?.let { CameraRequest(it.first(), it) }
                 else -> null
             }
@@ -248,7 +271,13 @@ fun GamePlayScreen(
                 null
             }
             { model, viewport ->
-                SelectionCamera(model, ready.game, viewport, camera, instant = !animationOn, freeTable = showingResults)
+                if (cameraOn) {
+                    SelectionCamera(
+                        model, ready.game, viewport, camera, instant = !animationOn,
+                        freeTable = showingResults, targetNodes = if (entry) labels.keys else emptySet(),
+                        waitForPortraitHud = entry && !(hudHidden && hideable),
+                    )
+                }
                 AnimatedOrderArc(model, viewport, arc, press)
             }
         } else {
@@ -259,23 +288,28 @@ fun GamePlayScreen(
         // While a unit or province is selected, and in an Adjustment phase the build count
         // (not while the HUD is hidden); otherwise, idle, the bottom edge is the map's.
         bottomLine = if (entering) {
-            { OrderLine(orders, actions, count = buildCount, reach = reach, press = press) }
+            {
+                val route = if (ready != null && reach == null) model?.crossingRoute(ready.game, selected) else null
+                OrderLine(orders, actions, count = buildCount, reach = reach, press = press, crossingRoute = route)
+            }
         } else if (showingResults && resultsView != null && ready != null) {
             {
-                resultsView?.let { v ->
-                    ResultsStrip(
-                        v,
-                        remember(v.reports) { game.powerOrder(ready.game.variant, v.reports) },
-                        powerColors(ready.game.variant),
-                        onPart = game::chooseResultsPart,
-                        onFilter = game::chooseResultsFilter,
-                        onStep = game::stepConflict,
-                        onNext = { game.dismissResults(tapped = true) },
-                        onTurnStep = game::stepResults,
-                        onOrderStep = game::stepResultOrder,
-                        onBefore = game::toggleResultsBefore,
-                    )
-                }
+                val v = resultsView
+                ResultsStrip(
+                    v,
+                    remember(v.reports) { game.powerOrder(ready.game.variant, v.reports) },
+                    powerColors(ready.game.variant),
+                    onPart = game::chooseResultsPart,
+                    onFilter = game::chooseResultsFilter,
+                    onStep = game::stepConflict,
+                    onNext = { game.dismissResults(tapped = true) },
+                    onTurnStep = game::stepResults,
+                    onOrderStep = game::stepResultOrder,
+                    onOrderChoose = game::chooseResultOrder,
+                    onBefore = game::toggleResultsBefore,
+                    wideRetreat = wideRetreat,
+                    hasCrossings = !model?.crossings.isNullOrEmpty(),
+                )
             }
         } else {
             null
@@ -284,17 +318,52 @@ fun GamePlayScreen(
         choosingType = entering && orders.draft != null && orders.step is Step.ChooseType,
         side = if (entering && ready != null) {
             {
-                // As wide as its widest part: the rail's width, more when large text needs it. The
-                // column fills the rail from the menu down to Ready.
-                Column(Modifier.fillMaxHeight().width(IntrinsicSize.Max)) {
-                    UnitColumn(
-                        orders, ready.game, sheetOpen,
-                        onOrders = { if (game.sheetOpen.value) game.closeSheet() else game.openSheet() },
-                        onSelect = actions.onSelect,
-                        modifier = Modifier.fillMaxWidth().weight(1f),
-                        convoyOnly = convoyOnly,
-                    )
-                    ReadyFab(orders, readyEnabled, actions.onReady, Modifier.fillMaxWidth())
+                if (LocalPortraitHud.current) {
+                    val outerPad = LocalEdgePad.current
+                    val readyOnLeft = prefs.leftHanded != (LocalLayoutDirection.current == LayoutDirection.Rtl)
+                    val unitPad = if (readyOnLeft) {
+                        EdgePad(top = outerPad.top, right = outerPad.right, bottom = outerPad.bottom)
+                    } else {
+                        EdgePad(left = outerPad.left, top = outerPad.top, bottom = outerPad.bottom)
+                    }
+                    val readyPad = if (readyOnLeft) {
+                        EdgePad(left = outerPad.left, bottom = outerPad.bottom)
+                    } else {
+                        EdgePad(right = outerPad.right, bottom = outerPad.bottom)
+                    }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        val readyControl: @Composable () -> Unit = {
+                            CompositionLocalProvider(LocalEdgePad provides readyPad) {
+                                ReadyFab(orders, readyEnabled, actions.onReady)
+                            }
+                        }
+                        if (prefs.leftHanded) readyControl()
+                        Box(Modifier.weight(1f)) {
+                            CompositionLocalProvider(LocalEdgePad provides unitPad) {
+                                UnitColumn(
+                                    orders, ready.game, sheetOpen,
+                                    onOrders = { if (game.sheetOpen.value) game.closeSheet() else game.openSheet() },
+                                    onSelect = actions.onSelect,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    convoyOnly = convoyOnly,
+                                )
+                            }
+                        }
+                        if (!prefs.leftHanded) readyControl()
+                    }
+                } else {
+                    // As wide as its widest part: the rail's width, more when large text needs it. The
+                    // column fills the rail from the menu down to Ready.
+                    Column(Modifier.fillMaxHeight().width(IntrinsicSize.Max)) {
+                        UnitColumn(
+                            orders, ready.game, sheetOpen,
+                            onOrders = { if (game.sheetOpen.value) game.closeSheet() else game.openSheet() },
+                            onSelect = actions.onSelect,
+                            modifier = Modifier.fillMaxWidth().weight(1f),
+                            convoyOnly = convoyOnly,
+                        )
+                        ReadyFab(orders, readyEnabled, actions.onReady, Modifier.fillMaxWidth())
+                    }
                 }
             }
         } else {
@@ -303,14 +372,17 @@ fun GamePlayScreen(
         sidePanel = if (entering) {
             {
                 // The sheet slides out from the unit column and back (VAL-UI-026).
+                val portrait = LocalPortraitHud.current
                 val from = if (prefs.leftHanded) -1 else 1
                 AnimatedVisibility(
                     sheetOpen,
-                    enter = slideInHorizontally(Motion.enter()) { from * it / 4 } + fadeIn(Motion.enter()),
-                    exit = slideOutHorizontally(Motion.exit()) { from * it / 4 } + fadeOut(Motion.exit()),
+                    enter = (if (portrait) slideInVertically(Motion.enter()) { it / 4 } else slideInHorizontally(Motion.enter()) { from * it / 4 }) + fadeIn(Motion.enter()),
+                    exit = (if (portrait) slideOutVertically(Motion.exit()) { it / 4 } else slideOutHorizontally(Motion.exit()) { from * it / 4 }) + fadeOut(Motion.exit()),
                 ) {
-                    // Square where it meets the rail, rounded towards the map.
-                    val shape = if (prefs.leftHanded) {
+                    // Square where it meets the rail/bar, rounded towards the map.
+                    val shape = if (portrait) {
+                        RoundedCornerShape(topStart = HudGrid.RADIUS, topEnd = HudGrid.RADIUS)
+                    } else if (prefs.leftHanded) {
                         RoundedCornerShape(topEnd = HudGrid.RADIUS, bottomEnd = HudGrid.RADIUS)
                     } else {
                         RoundedCornerShape(topStart = HudGrid.RADIUS, bottomStart = HudGrid.RADIUS)
@@ -329,14 +401,19 @@ fun GamePlayScreen(
                 // «До хода»: the board the part began on, with no result lines.
                 remember(v) {
                     if (v.before) ResultsLayer(v.board.units, v.waiting, v.centresBefore, emptyList(), emptyList())
-                    else ResultsLayer(v.after.units, v.retreating, v.centresBefore, v.marks, v.centreChanges, v.retreatStarts, v.destroyed)
+                    else ResultsLayer(
+                        v.after.units, v.retreating, v.centresBefore, v.marks, v.centreChanges,
+                        v.retreatStarts, v.destroyed, builtProvinces = v.builtProvinces,
+                    )
                 }
             }
         } else {
             null
         },
+        resultPhase = if (showingResults) resultsView?.report?.phase else null,
         resultFocus = resultFocus,
         onResultTap = if (showingResults) game::tapResult else null,
+        topAction = topAction,
     )
     }
     }

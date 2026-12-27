@@ -8,12 +8,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -34,6 +36,9 @@ import io.github.ray.greatpowers.shared.ui.CameraRequest
 import io.github.ray.greatpowers.shared.ui.GamePlayScreen
 import io.github.ray.greatpowers.shared.ui.GameStateHolder
 import io.github.ray.greatpowers.shared.ui.GameUiState
+import io.github.ray.greatpowers.shared.ui.HudRects
+import io.github.ray.greatpowers.shared.ui.LocalHudRects
+import io.github.ray.greatpowers.shared.ui.PORTRAIT_HEADER_RECT
 import io.github.ray.greatpowers.shared.ui.SelectionCamera
 import io.github.ray.greatpowers.shared.ui.coversMap
 import io.github.ray.greatpowers.shared.ui.MemoryAppSettings
@@ -311,6 +316,85 @@ class SelectionCameraGlideTest {
         }
     }
 
+    @Test
+    fun activeSelectionReframesAtNewSizeButDoesNotTakeCameraBackAfterFit() = runAt(TestScreen.PHONE) {
+        val hud = HudRects()
+        val london = checkNotNull(ShippedMap.model.unitAnchor("lon"))
+        tableCamera(hud = hud) { viewport, ask ->
+            val starts = SelectionCameraLog.starts
+            mainClock.autoAdvance = false
+            try {
+                ask(CameraRequest("lon", listOf("lon", "eng", "nth", "wal", "yor")))
+                repeat(8) { mainClock.advanceTimeByFrame() }
+                assertTrue(viewport.moving, "the initial selection should still be moving")
+                assertEquals(starts + 1, SelectionCameraLog.starts)
+                val landscape = checkNotNull(SelectionCameraLog.last)
+
+                val width = viewport.viewWidth
+                val height = viewport.viewHeight
+                val header = Rect(0f, 0f, height, width * 0.55f)
+                runOnUiThread {
+                    viewport.resize(height, width)
+                    hud.rects[PORTRAIT_HEADER_RECT] = header
+                    assertTrue(header.contains(viewport.current().mapToView(london.x, london.y)), "London should start behind the portrait panel")
+                }
+                repeat(8) { mainClock.advanceTimeByFrame() }
+                assertEquals(starts + 2, SelectionCameraLog.starts, "a covering portrait panel must start a replacement glide")
+                val portrait = checkNotNull(SelectionCameraLog.last)
+                val aim = checkNotNull(viewport.aim)
+                assertTrue(portrait !== landscape, "the source selection needs a new portrait plan")
+                assertTrue(portrait.free.top >= header.bottom, "the portrait plan should leave room for the panel")
+                assertEquals(viewport.fitScale, aim.fitScale)
+                assertTrue(portrait.free.contains(aim.mapToView(london.x, london.y)), "the new target should uncover London")
+
+                runOnUiThread {
+                    viewport.fitWhole()
+                    viewport.resize(width, height)
+                    hud.rects.remove(PORTRAIT_HEADER_RECT)
+                }
+                repeat(40) { mainClock.advanceTimeByFrame() }
+                assertEquals(starts + 2, SelectionCameraLog.starts, "resize should respect the manual fit")
+                assertEquals(viewport.minZoom, viewport.zoom)
+                assertTrue(!viewport.moving)
+            } finally {
+                mainClock.autoAdvance = true
+            }
+        }
+    }
+
+    @Test
+    fun activeSelectionKeepsTheReprojectedViewWhenTheNewPortraitAreaIsClear() = runAt(TestScreen.PHONE) {
+        tableCamera { viewport, ask ->
+            val starts = SelectionCameraLog.starts
+            val nodes = listOf("lon", "eng", "nth", "wal", "yor")
+            mainClock.autoAdvance = false
+            try {
+                ask(CameraRequest("lon", nodes))
+                repeat(8) { mainClock.advanceTimeByFrame() }
+                assertTrue(viewport.moving, "the initial selection should still be moving")
+                assertEquals(starts + 1, SelectionCameraLog.starts)
+                val landscape = checkNotNull(SelectionCameraLog.last)
+                val projected = runOnUiThread {
+                    viewport.resize(viewport.viewHeight, viewport.viewWidth)
+                    viewport.current()
+                }
+                repeat(40) { mainClock.advanceTimeByFrame() }
+                val portrait = checkNotNull(SelectionCameraLog.last)
+                assertTrue(portrait !== landscape, "the source selection needs a new portrait plan")
+                assertTrue(landscape.free.width > landscape.free.height && portrait.free.width < portrait.free.height)
+                assertEquals(null, portrait.target, "the new plan should keep a view which already fits")
+                assertEquals(starts + 1, SelectionCameraLog.starts, "the valid view should not be animated again")
+                assertEquals(projected, viewport.current())
+                for (node in nodes) {
+                    val point = checkNotNull(ShippedMap.model.unitAnchor(node))
+                    assertTrue(portrait.free.contains(projected.mapToView(point.x, point.y)), "$node left the free area")
+                }
+            } finally {
+                mainClock.autoAdvance = true
+            }
+        }
+    }
+
     /** «Show the whole map» while the camera moves ends the move: the map stays at 0.9x, centred. */
     @Test
     fun showTheWholeMapDuringACameraMoveWins() = runAt(TestScreen.PHONE) {
@@ -401,11 +485,37 @@ class SelectionCameraGlideTest {
         assertTrue(failures.isEmpty(), failures.joinToString("\n"))
     }
 
+    @Test
+    fun choosingMoveWithoutAPromptOverTheTargetKeepsThePlayersPan() = runAt(TestScreen.SMALL) {
+        var picking by mutableStateOf(false)
+        val target = requireNotNull(ShippedMap.model.unitAnchor("mos"))
+        tableCamera(targetNodes = { if (picking) setOf("mos") else emptySet() }) { viewport, ask ->
+            ask(CameraRequest("war", listOf("war", "mos")))
+            waitForIdle()
+            runOnUiThread {
+                viewport.touch()
+                viewport.gesture(Offset.Zero, Offset(3000f, 0f), 2.5f / viewport.zoom)
+                viewport.settle()
+            }
+            waitForIdle()
+            val chosen = viewport.current()
+            assertTrue(chosen.mapToView(target.x, target.y).x > viewport.viewWidth)
+            picking = true
+            waitForIdle()
+            assertEquals(chosen, viewport.current())
+        }
+    }
+
     /**
      * A classical game and a bare [SelectionCamera] over a map viewport on a table, opened at 0.9x,
      * or with a [focus] at the default view around it.
      */
-    private fun androidx.compose.ui.test.ComposeUiTest.tableCamera(focus: Offset? = null, block: androidx.compose.ui.test.ComposeUiTest.(MapViewport, (CameraRequest?) -> Unit) -> Unit) {
+    private fun androidx.compose.ui.test.ComposeUiTest.tableCamera(
+        focus: Offset? = null,
+        targetNodes: () -> Set<String> = { emptySet() },
+        hud: HudRects? = null,
+        block: androidx.compose.ui.test.ComposeUiTest.(MapViewport, (CameraRequest?) -> Unit) -> Unit,
+    ) {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         try {
             val game = GameStateHolder(GameRepository(ScenarioFakeEngine()), scope, { 0L }, settings = MemoryAppSettings(true))
@@ -417,7 +527,9 @@ class SelectionCameraGlideTest {
             var request by mutableStateOf<CameraRequest?>(null)
             setContent {
                 Box(Modifier.fillMaxSize().onSizeChanged { viewport.resize(it.width.toFloat(), it.height.toFloat()) }) {
-                    SelectionCamera(model, state, viewport, request, instant = false)
+                    CompositionLocalProvider(LocalHudRects provides hud) {
+                        SelectionCamera(model, state, viewport, request, instant = false, targetNodes = targetNodes())
+                    }
                 }
             }
             waitForIdle()

@@ -25,13 +25,15 @@ appId: com.waltzofempires
 - tapOn:
     id: "power:Germany"
 - tapOn:
+    id: "btn:power-continue"
+- tapOn:
     id: "level:easy"
 - tapOn:
     id: "btn:start"
 - extendedWaitUntil:
     visible:
       id: "phase-label"
-      text: "Spring 1901 Movement"
+      text: "^Spring 1901$"
     timeout: 30000
 - runFlow:
     file: ../helpers/unit_visible.yaml
@@ -75,7 +77,7 @@ appId: com.waltzofempires
 - extendedWaitUntil:
     notVisible:
       id: "phase-label"
-      text: "Spring 1901 Movement"
+      text: "^Spring 1901$"
     timeout: 180000
 - extendedWaitUntil:
     visible:

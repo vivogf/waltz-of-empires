@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toAwtImage
@@ -15,6 +16,8 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.toSize
+import androidx.compose.ui.geometry.Rect
 import io.github.ray.greatpowers.shared.testing.TestScreen
 import io.github.ray.greatpowers.shared.testing.runAt
 import org.jetbrains.compose.resources.decodeToImageBitmap
@@ -56,6 +59,62 @@ class ResultSelectionRenderTest {
         val p = this[at.x.toInt(), at.y.toInt()]
         val q = a[at.x.toInt(), at.y.toInt()]
         return abs(p.red - q.red) + abs(p.green - q.green) + abs(p.blue - q.blue)
+    }
+
+    // At the largest text size, the Caribbean Sea fits on one line in the band
+    // between the score button and the report. West Belgica needs the narrow
+    // column next to the Channel. Measure the actual translated text in both.
+    @Test
+    fun caribbeanSeaFitsBetweenTheScoreAndReport() = runAt(TestScreen.SHORT, "ru", 1.3f) {
+        val pill = resultNameSize("southamerica4", "cse")
+        val band = 178f - 96f
+        assertTrue(pill.height <= band, "The name crosses the Caracas move: $pill")
+    }
+
+    @Test
+    fun westBelgicaLeavesRoomForTheChannel() = runAt(TestScreen.SHORT, "ru", 1.3f) {
+        val pill = resultNameSize("northseawars", "wbe")
+        val column = TestScreen.SHORT.size.width - 1051f
+        assertTrue(pill.width <= column, "The name crosses the supported move: $pill")
+    }
+
+    private fun ComposeUiTest.resultNameSize(variant: String, province: String): Size {
+        val map = ShippedMap.modelOf(MapAssets.mapIdFor(variant))
+        val screen = TestScreen.SHORT.size
+        val vp = MapViewport(map.width, map.height).apply { resize(screen.width, screen.height) }
+        setContent {
+            ResultEndNames(
+                map, ResultFocus(0, setOf(0), province, province), emptyList(),
+                rememberMapLabels(map), vp, PieceSizes.TOKEN_DP * density.density,
+            )
+        }
+        return onNodeWithTag("result-name:$province", useUnmergedTree = true).fetchSemanticsNode().size.toSize()
+    }
+
+    @Test
+    fun aVisibleAncientMediterraneanProvinceKeepsItsPillInsideTheViewport() = runAt(TestScreen.SHORT) {
+        val model = AmBotGame.model
+        val province = "sah"
+        val anchor = model.unitAnchor(province)!!
+        val screen = TestScreen.SHORT.size
+        val zoom = 2.5f
+        val vp = MapViewport(model.width, model.height).apply {
+            resize(screen.width, screen.height)
+            val scale = fitScale * zoom
+            moveTo(zoom, 15f - anchor.x * scale, screen.height / 2 - anchor.y * scale)
+        }
+        val at = vp.current().mapToView(anchor.x, anchor.y)
+        assertTrue(at.x in 0f..20f, "the selected province should be near the left edge: $at")
+        setContent {
+            ResultEndNames(
+                model, ResultFocus(0, setOf(0), province, province), emptyList(),
+                MapLabelTexts(mapOf(province to "Sahara"), emptyMap()), vp,
+                PieceSizes.TOKEN_DP * density.density,
+            )
+        }
+        val node = onNodeWithTag("result-name:$province", useUnmergedTree = true).fetchSemanticsNode()
+        val pill = Rect(node.positionInRoot, node.size.toSize())
+        assertTrue(pill.left >= 0f && pill.right <= screen.width, "the name is cut at the map edge: $pill")
     }
 
     @Test

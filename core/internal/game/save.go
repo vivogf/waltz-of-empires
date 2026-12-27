@@ -230,6 +230,9 @@ func sortedKeys[V any](m map[string]V) []string {
 func checkSaveContent(e *variants.Entry, f SaveFile) error {
 	graph := e.Variant.Graph()
 	nation := func(n string) bool { return e.HasNation(godip.Nation(n)) }
+	isNeutralGarrison := func(p godip.Province, n string) bool {
+		return n == string(godip.Neutral) && e.NeutralGarrison != nil && e.NeutralGarrison(p)
+	}
 	checkUnits := func(field string, units map[string]SaveUnit) error {
 		taken := map[godip.Province]bool{}
 		for _, p := range sortedKeys(units) {
@@ -239,7 +242,7 @@ func checkSaveContent(e *variants.Entry, f SaveFile) error {
 				return Errorf(CodeSave, "%s[%s]: unknown province %s", field, p, p)
 			case u.Type != string(godip.Army) && u.Type != string(godip.Fleet):
 				return Errorf(CodeSave, "%s[%s]: unknown unit type %q", field, p, u.Type)
-			case !nation(u.Nation):
+			case !nation(u.Nation) && !(field == "units" && u.Type == string(godip.Army) && isNeutralGarrison(prov, u.Nation)):
 				return Errorf(CodeSave, "%s[%s]: unknown nation %q", field, p, u.Nation)
 			case u.Type == string(godip.Army) && !graph.Flags(prov)[godip.Land]:
 				return Errorf(CodeSave, "%s[%s]: an Army cannot stand on %s", field, p, p)
@@ -263,8 +266,8 @@ func checkSaveContent(e *variants.Entry, f SaveFile) error {
 		if prov := godip.Province(p); prov.Super() != prov || graph.SC(prov) == nil {
 			return Errorf(CodeSave, "supplyCenters[%s]: not a supply center", p)
 		}
-		// Unowned SCs are absent from the map, never "Neutral".
-		if !nation(n) {
+		// Ordinary unowned centres are absent. Standing garrisons retain their neutral owner until captured.
+		if !nation(n) && !isNeutralGarrison(godip.Province(p), n) {
 			return Errorf(CodeSave, "supplyCenters[%s]: unknown nation %q", p, n)
 		}
 	}

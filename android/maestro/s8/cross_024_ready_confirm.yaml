@@ -15,13 +15,15 @@ appId: com.waltzofempires
 - tapOn:
     id: "power:France"
 - tapOn:
+    id: "btn:power-continue"
+- tapOn:
     id: "level:normal"
 - tapOn:
     id: "btn:start"
 - extendedWaitUntil:
     visible:
       id: "phase-label"
-      text: "Spring 1901 Movement"
+      text: "^Spring 1901$"
     timeout: 30000
 - waitForAnimationToEnd
 - takeScreenshot: cross-024-00-default
@@ -57,7 +59,7 @@ appId: com.waltzofempires
     id: "order-missing:bre"
 - assertVisible:
     id: "phase-label"
-    text: "Spring 1901 Movement"
+    text: "^Spring 1901$"
 - takeScreenshot: cross-024-03-show
 # A missing row closes the sheet and selects its unit on the map.
 - tapOn:
@@ -89,7 +91,7 @@ appId: com.waltzofempires
 - extendedWaitUntil:
     visible:
       id: "phase-label"
-      text: "Fall 1901 Movement"
+      text: "^Fall 1901$"
     timeout: 120000
 - runFlow:
     file: ../release/skip_anim.yaml
@@ -111,7 +113,7 @@ appId: com.waltzofempires
     id: "ready-confirm"
 - assertVisible:
     id: "phase-label"
-    text: "Fall 1901 Movement"
+    text: "^Fall 1901$"
 - tapOn:
     id: "btn:ready"
 - tapOn:
@@ -123,7 +125,7 @@ appId: com.waltzofempires
 - extendedWaitUntil:
     notVisible:
       id: "phase-label"
-      text: "Fall 1901 Movement"
+      text: "^Fall 1901$"
     timeout: 120000
 - runFlow:
     file: ../release/skip_anim.yaml

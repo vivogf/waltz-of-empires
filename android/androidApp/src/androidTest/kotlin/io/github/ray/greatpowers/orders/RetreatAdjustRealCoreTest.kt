@@ -192,7 +192,7 @@ class RetreatAdjustRealCoreTest {
         assertEquals(5, russia.size)
         assertTrue("A mos" in russia)
         assertTrue(russia.none { it.substringAfter(' ').substringBefore('/') in setOf("stp", "war", "sev") })
-        assertEquals("Spring 1902 Movement", text("phase-label"))
+        assertEquals("Spring 1902", text("phase-label"))
         // Second run: no build at all.
         open("f-build")
         readyAndWait()

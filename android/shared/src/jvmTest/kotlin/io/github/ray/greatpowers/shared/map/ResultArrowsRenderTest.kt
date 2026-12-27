@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.ComposeUiTest
@@ -56,8 +57,9 @@ class ResultArrowsRenderTest {
     fun balkansFall1904() = runAt(TestScreen.PHONE) {
         val f = F1904.view
         val layer = F1904.layer
+        var results by mutableStateOf(layer)
         val vp = MapViewport(model.width, model.height)
-        setContent { MapView(model, F1904.state, Modifier.fillMaxSize(), viewport = vp, tileLoader = tiles, results = layer) }
+        setContent { MapView(model, F1904.state, Modifier.fillMaxSize(), viewport = vp, tileLoader = tiles, results = results) }
         waitDrawn()
         runOnIdle {
             val zoom = scale / vp.fitScale
@@ -100,23 +102,47 @@ class ResultArrowsRenderTest {
         val shapes = planResults(model, layer, 1f, tokenContentPx(PieceSizes.TOKEN_DP * density, zq) * k0, 2.5f * density / zq * k0)
         fun shape(vararg o: String) = shapes.single { layer.marks[it.index].order == o.toList() }
         fun screen(p: Offset) = view.mapToView(p.x, p.y)
+        // Sample the map under the marks for the failed moves and the hollow support ring.
+        runOnIdle { results = layer.copy(marks = emptyList()) }
+        waitDrawn()
+        val bare = onRoot().captureToImage().toPixelMap()
+        runOnIdle { results = layer }
+        waitDrawn()
         fun reddish(p: Offset): Boolean = px[p.x.toInt(), p.y.toInt()].let { c -> c.red - maxOf(c.green, c.blue) > 0.25f }
         // Bulgaria's cut support: its red cross on the dashed line.
         val cut = screen(shape("bul", "Support", "gre", "ser").cross!!)
         assertTrue(reddish(cut), "no red cross at the cut support: ${px[cut.x.toInt(), cut.y.toInt()]}")
-        // Its join on the move it served is hollow and lies over the move's line, as a failed
-        // move's head is open: along the move, a join radius away, the support's yellow ring.
-        val joinAt = shape("bul", "Support", "gre", "ser").join!!
-        val served = shape("gre", "Move", "ser").points
+        // The hollow ring blends the supporter's colour over the served move.
+        val support = shape("bul", "Support", "gre", "ser")
+        val joinAt = support.join!!
+        val servedShape = shape("gre", "Move", "ser")
+        val served = servedShape.points
+        val supportColour = resultLineColour(model, layer.marks[support.index], support.kind)
+        val supportFaded = supportColour.copy(alpha = if (support.failed) 0.6f else supportColour.alpha)
+        val supportUnder = model.markUnderlay(supportColour).let { it.copy(alpha = it.alpha * supportFaded.alpha) }
+        val servedColour = resultLineColour(model, layer.marks[servedShape.index], servedShape.kind)
+        val servedFaded = servedColour.copy(alpha = if (servedShape.failed) 0.6f else servedColour.alpha)
+        val servedUnder = model.markUnderlay(servedColour).let { it.copy(alpha = it.alpha * servedFaded.alpha) }
+        fun isRingInk(p: Offset): Boolean {
+            val x = p.x.toInt()
+            val y = p.y.toInt()
+            val background = bare[x, y]
+            val actual = px[x, y]
+            val servedInk = servedFaded.compositeOver(servedUnder.compositeOver(background))
+            val expected = supportFaded.compositeOver(supportUnder.compositeOver(servedInk))
+            val distance = abs(actual.red - expected.red) + abs(actual.green - expected.green) + abs(actual.blue - expected.blue)
+            val fromMap = abs(actual.red - background.red) + abs(actual.green - background.green) + abs(actual.blue - background.blue)
+            return distance < 0.24f && distance < fromMap && fromMap > 0.12f
+        }
         val near = served.indices.minBy { (served[it] - joinAt).getDistance() }
         val along = (served[minOf(near + 1, served.lastIndex)] - served[maxOf(near - 1, 0)]).let { it / it.getDistance() }
         for (side in listOf(1f, -1f)) {
             val p = screen(joinAt + along * (2.5f * density / zq * k0 * 1.1f * side))
-            val c = px[p.x.toInt(), p.y.toInt()]
-            assertTrue(c.green > 0.5f && c.red > 0.6f && c.blue < 0.45f, "no yellow ring over the move at the cut support's join: $c")
+            assertTrue(isRingInk(p), "no hollow ring of the supporter's power colour ($supportColour) over the move at the cut support's join: ${px[p.x.toInt(), p.y.toInt()]}")
         }
         // Apulia's bounce into Venice: an open head, the map showing inside the chevron beside its line.
-        val head = shape("apu", "Move", "ven").head!!
+        val apulia = shape("apu", "Move", "ven")
+        val head = apulia.head!!
         assertTrue(head.open)
         val tip = screen(head.tip)
         val back = screen(head.tip - head.direction * head.length)
@@ -127,11 +153,27 @@ class ResultArrowsRenderTest {
         val half = (2.5f / 2f + 0.75f) * density
         val inner = (length * 0.6f * 0.9f - half / 0.857f + half) / 2f
         val probe = tip - dir * (length * 0.9f)
-        assertTrue(reddish(probe), "the sample misses the line of Apulia's move")
+        // bare was captured above, before the ring checks, at this same view.
+        val colour = resultLineColour(model, layer.marks[apulia.index], apulia.kind)
+        val fadedColour = colour.copy(alpha = 0.6f)
+        val darkEdge = model.markUnderlay(colour).let { it.copy(alpha = it.alpha * fadedColour.alpha) }
+        fun isMoveInk(p: Offset): Boolean {
+            val x = p.x.toInt()
+            val y = p.y.toInt()
+            val background = bare[x, y]
+            val actual = px[x, y]
+            // A failed move's centre pixel carries more of the power colour than its edge or the map.
+            val expected = fadedColour.compositeOver(darkEdge.compositeOver(background))
+            val distance = abs(actual.red - expected.red) + abs(actual.green - expected.green) + abs(actual.blue - expected.blue)
+            val fromMap = abs(actual.red - background.red) + abs(actual.green - background.green) + abs(actual.blue - background.blue)
+            return distance < 0.24f && distance < fromMap && fromMap > 0.12f
+        }
+        assertTrue(isMoveInk(probe), "the sample misses the power colour of Apulia's move")
         for (side in listOf(1f, -1f)) {
             val p = probe + n * (inner * side)
-            assertFalse(reddish(p), "the head of Apulia's move is filled at $p: ${px[p.x.toInt(), p.y.toInt()]}")
+            assertFalse(isMoveInk(p), "the head of Apulia's move is filled at $p: ${px[p.x.toInt(), p.y.toInt()]}")
         }
+        runOnIdle { results = layer }
 
         // Venice close up, at the closest zoom.
         runOnIdle {

@@ -39,7 +39,7 @@ internal fun scBadgeRadius(markRadius: Float, own: Boolean): Float {
 
 /**
  * True when a token of [tokenSize] at [token] may lie under part of a badge of [radius] at
- * [badge]: the token's box with its colour-blind mark or red disc (0.75 token widths each way)
+ * [badge]: the token's box with its colour-blind mark or pink disc (0.75 token widths each way)
  * meets the badge's box.
  */
 internal fun badgeMayReach(badge: Offset, radius: Float, token: Offset, tokenSize: Float): Boolean =
@@ -166,7 +166,7 @@ internal fun centrePieces(scAnchors: Map<String, Offset>, occupied: Map<String, 
 
 /**
  * The centres of [state]: a unit on a coast (`stp/nc`) stands on its base province's centre. A
- * dislodged unit stands beside its province on its red disc and carries no badge.
+ * dislodged unit stands beside its province on its pink disc and carries no badge.
  */
 internal fun centrePieces(model: MapModel, state: StateDto): List<CentrePiece> {
     val occupied = HashMap<String, Offset>()
@@ -177,7 +177,7 @@ internal fun centrePieces(model: MapModel, state: StateDto): List<CentrePiece> {
 /**
  * The centres in one turn-animation frame [sample]. A token carries its badge while it moves: it
  * stands on the centre of its `province` (the start until it arrives). A dislodged token, or
- * one sliding to its red disc, has no badge. [owners] are the owners
+ * one sliding to its pink disc, has no badge. [owners] are the owners
  * before the turn; each ownership wipe hands its centre to the new owner halfway through. A
  * centre whose token fades in or out has both its badge and its dot, with alphas adding to 1.
  */
@@ -186,7 +186,7 @@ internal fun animCentrePieces(scAnchors: Map<String, Offset>, sample: AnimSample
     val alpha = HashMap<String, Float>()
     for (t in sample.tokens) {
         // The loser of a dislodgement still shares the province with the winner while it
-        // slides to its red disc: the badge stays with the unit that holds the centre.
+        // slides to its pink disc: the badge stays with the unit that holds the centre.
         if (t.dislodged || t.sliding || t.alpha <= MIN_PIECE_ALPHA) continue
         val base = t.province.substringBefore('/')
         occupied[base] = t.at

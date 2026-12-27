@@ -46,7 +46,12 @@ class ProvinceNamesArrivalTest {
     }
 
     @Test
-    fun namesThatArriveAfterAPinchFadeInWhole() = runComposeUiTest {
+    fun namesThatArriveAfterAPinchFadeInWhole() = checkNamesArrivalAt(4f)
+
+    @Test
+    fun namesThatArriveAtMaximumManualZoomFadeInWhole() = checkNamesArrivalAt(MapViewport.MAX_MANUAL_ZOOM)
+
+    private fun checkNamesArrivalAt(expectedZoom: Float) = runComposeUiTest {
         NameLayoutCache.clear()
         val gate = CountDownLatch(1)
         val held = CountDownLatch(1)
@@ -63,12 +68,13 @@ class ProvinceNamesArrivalTest {
         waitUntil(timeoutMillis = 30_000) { pending() == 1 }
         map.performTouchInput {
             val c = center
-            pinch(Offset(c.x - 30f, c.y), Offset(c.x - 120f, c.y), Offset(c.x + 30f, c.y), Offset(c.x + 120f, c.y), 300)
+            val start = Offset(30f, 0f)
+            val end = start * expectedZoom
+            pinch(c - start, c - end, c + start, c + end, 300)
         }
         waitForIdle()
         val zoom = map.fetchSemanticsNode().config[MapViewStateKey].zoom
-        // The closest zoom: the province names show only near it.
-        assertEquals(4f, zoom, 0.1f, "the pinch zoomed while the names were on the way")
+        assertEquals(expectedZoom, zoom, 0.1f, "the pinch zoomed while the names were on the way")
         assertEquals(1, pending())
         val before = map.captureToImage().toPixelMap()
 
@@ -96,7 +102,7 @@ class ProvinceNamesArrivalTest {
             return sum
         }
         val total = changed(first, last)
-        assertTrue(total > 1000f, "no names drawn at 4×: colour change $total")
+        assertTrue(total > 1000f, "no names drawn at ${expectedZoom}×: colour change $total")
         // Share of the final change still to come, per frame: from about 1 down to 0, step by step.
         val left = frames.map { changed(it, last).toFloat() / total }
         println("names fade, share left per frame: ${left.joinToString { "%.2f".format(it) }}")

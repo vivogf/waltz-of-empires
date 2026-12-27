@@ -5,7 +5,7 @@ its licence. The project's own code is GPL-3.0-only (`LICENSE`). The map graphs 
 vDiplomacy (`core/variants/gen/`) and the vDiplomacy test fixtures (`core/cmd/vdipconv/testdata/`)
 are AGPL-3.0-or-later (full text in [`LICENSES/AGPL-3.0-or-later.txt`](LICENSES/AGPL-3.0-or-later.txt));
 GPLv3 section 13 allows their combination with the GPL-3.0-only code, and those parts keep their
-AGPL licence. All other components are compatible with GPL-3.0-only.
+AGPL licence. The soundtrack has separate terms.
 The APK ships the full GPL, AGPL and Go licence texts as `files/licenses/gpl-3.0.txt`,
 `agpl-3.0.txt` and `go-LICENSE.txt` (unmodified copies of `LICENSE`,
 `LICENSES/AGPL-3.0-or-later.txt` and the Go LICENSE) and shows them on Authors & Licenses.
@@ -19,7 +19,27 @@ classpath, Go modules, mapgen dependencies, fonts, map.json attributions);
 
 | Component | Version | Licence | Source | Where | Attribution |
 |---|---|---|---|---|---|
-| Waltz of Empires (this app: Kotlin UI, Go core, mapgen pipeline, generated map art) | 0.1.0 | GPL-3.0-only | https://github.com/vivogf/waltz-of-empires | whole repository except the third-party parts below; full text in `LICENSE` | © the Waltz of Empires authors. Source link: `SOURCE_URL` in `android/shared/src/commonMain/kotlin/io/github/ray/greatpowers/shared/ui/SourceCode.kt` (keep this row equal to it) |
+| Waltz of Empires (Kotlin UI, Go core, map generators and artwork) | 0.3.0 | GPL-3.0-only | https://github.com/vivogf/waltz-of-empires | project code and map art except third-party components below, full text in `LICENSE` | © the Waltz of Empires authors. Keep the source link equal to `SOURCE_URL` in `android/shared/src/commonMain/kotlin/io/github/ray/greatpowers/shared/ui/SourceCode.kt`. |
+
+## Soundtrack
+
+The closed-test Android build includes ten recordings with the project owner's permission
+for that test. The recordings have separate terms from the project's code. The public GitHub
+source excludes all ten.
+
+The victory and defeat cues match the earlier Play soundtrack. The APK carries the
+[original notice](android/shared/src/commonMain/composeResources/files/licenses/AUDIO-NOTICE.txt)
+and its [scope for 0.3.0](android/shared/src/commonMain/composeResources/files/licenses/AUDIO-NOTICE-SCOPE.txt).
+The original wording describes the earlier release and applies here only to those two cues.
+The other eight recordings cover the menu waltz, four map tracks and the phase,
+construction and battle cues. They have separate terms and use instrumental and foley
+audio generated with OpenAI Sound on 2026-12-24.
+
+The VSCO 2 Community Edition samples used in earlier mixes are CC0-1.0.
+
+| Component | Version | Licence | Source | Where | Attribution |
+|---|---|---|---|---|---|
+| VSCO 2 Community Edition instrument samples | `440300901dfe9275fd84e0b7763af1f8443ae62e` | CC0-1.0 | https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e | Used in the original mixes, not bundled individually | Versilian Studios and contributors, https://versilian-studios.com/vsco-community/ |
 
 ## Engine and map graphs
 
@@ -35,7 +55,9 @@ and not shipped.
 
 ## Map graphs (one row per shipped map)
 
-The graph and rules of every map in the app (`core/variants`). godip maps ship godip's own
+The graph and rules of every map in the app (`core/variants`). Veyrnel and Sengoku are available for solo play.
+The [Veyrnel atlas generator](scripts/veyrnel/) builds its own
+province geometry and terrain from a coordinate-free topology. The godip maps ship godip's own
 variant package; the five converted maps are generated from the pinned vDiplomacy files above
 (`core/variants/gen/<id>/`, each file with an attribution header). The columns Map, Created by,
 Adapted by and Attribution are the `name`, `createdBy`, `adaptedBy` and `attribution` fields of
@@ -58,6 +80,8 @@ Adapted by and Attribution are the `name`, `createdBy`, `adaptedBy` and `attribu
 | `treatyofverdun` | 843: Treaty of Verdun | vDiplomacy `72c81f0dd73bedccc11f13a750dfcc62f580549a` | AGPL-3.0-or-later | https://github.com/Sleepcap/vDiplomacy/blob/72c81f0dd73bedccc11f13a750dfcc62f580549a/variants/TreatyOfVerdun/install.php | Milan Mach | Milan Mach | 843: Treaty of Verdun — by Milan Mach, © 2011 Milan Mach; vDiplomacy variants/TreatyOfVerdun/install.php (AGPL-3.0). Map data: vDiplomacy variants/TreatyOfVerdun/install.php at commit 72c81f0dd73bedccc11f13a750dfcc62f580549a (AGPL-3.0), https://github.com/Sleepcap/vDiplomacy. Rules engine: godip (GPL-3.0), https://github.com/zond/godip |
 | `hundred` | Hundred | godip `cd24442` | GPL-3.0 | https://github.com/zond/godip/tree/cd244421928227a806808b51848ad290f88017fc/variants/hundred | Andy Schwarz | Oliver Auth | Hundred — designed by Andy Schwarz; webDiplomacy adaptation by Oliver Auth, © 2010 Oliver Auth. Map graph and rules engine: godip variant hundred by Martin Bruse and contributors (GPL-3.0), https://github.com/zond/godip |
 | `atlanticcolonies` | Atlantic Colonies | vDiplomacy `72c81f0dd73bedccc11f13a750dfcc62f580549a` | AGPL-3.0-or-later | https://github.com/Sleepcap/vDiplomacy/blob/72c81f0dd73bedccc11f13a750dfcc62f580549a/variants/AtlanticColonies/install.php | Safari | Safari | Atlantic Colonies — by Safari; vDiplomacy variants/AtlanticColonies/install.php (AGPL-3.0). Map data: vDiplomacy variants/AtlanticColonies/install.php at commit 72c81f0dd73bedccc11f13a750dfcc62f580549a (AGPL-3.0), https://github.com/Sleepcap/vDiplomacy. Rules engine: godip (GPL-3.0), https://github.com/zond/godip |
+| `veyrnel` | Veyrnel | Waltz of Empires | GPL-3.0 | [Graph source](core/variants/veyrnel/data.go) · https://github.com/vivogf/waltz-of-empires | Waltz of Empires | Waltz of Empires | Board design and graph: Waltz of Empires. Rules engine: godip (GPL-3.0), https://github.com/zond/godip |
+| `sengoku8` | Sengoku | godip `cd24442` | GPL-3.0 | https://github.com/zond/godip/tree/cd244421928227a806808b51848ad290f88017fc/variants/sengoku | Benjamin Hester | Oliver Auth | Sengoku — designed by Benjamin Hester; eight-clan scenario rules documented by Oliver Auth on vDiplomacy. Map graph and rules engine: godip variant sengoku by Martin Bruse and contributors (GPL-3.0), https://github.com/zond/godip |
 | `pure` | Pure | godip `cd24442` | GPL-3.0 | https://github.com/zond/godip/tree/cd244421928227a806808b51848ad290f88017fc/variants/pure | Danny Loeb | Oliver Auth | Pure — by Danny Loeb, adaptation Oliver Auth. Map graph and rules engine: godip variant pure by Martin Bruse and contributors (GPL-3.0), https://github.com/zond/godip |
 <!-- map-graphs:end -->
 
@@ -135,6 +159,12 @@ group has no row, when a resolved version is missing from its row, or when an ar
 | JetBrains Java Annotations | `org.jetbrains` | 23.0.0 | Apache-2.0 | https://github.com/JetBrains/java-annotations | transitive | © JetBrains s.r.o. |
 | JSpecify | `org.jspecify` | 1.0.0 | Apache-2.0 | https://github.com/jspecify/jspecify | transitive | © The JSpecify Authors |
 | Guava ListenableFuture (empty marker artifact) | `com.google.guava` | 1.0 | Apache-2.0 | https://github.com/google/guava | transitive | © The Guava Authors |
+| Google Tink | `com.google.crypto.tink` | 1.24.0 | Apache-2.0 | https://github.com/tink-crypto/tink-java | encrypted chat in Google Play, Android Friends, Windows and macOS | © the Tink contributors |
+| ZXing Core | `com.google.zxing` | 3.5.4 | Apache-2.0 | https://github.com/zxing/zxing | invitation QR codes in the online Android builds | © the ZXing authors |
+| Java Protocol Buffers runtime | `com.google.protobuf` | 4.33.6 | BSD-3-Clause | https://github.com/protocolbuffers/protobuf/blob/main/LICENSE | desktop Tink dependency | © Google LLC and the Protocol Buffers contributors |
+| Gson | `com.google.code.gson` | 2.13.2 | Apache-2.0 | https://github.com/google/gson/blob/main/LICENSE | Tink dependency | © Google and the Gson contributors |
+| Error Prone annotations | `com.google.errorprone` | 2.41.0 | Apache-2.0 | https://github.com/google/error-prone/blob/master/COPYING | Tink dependency | © Google and the Error Prone contributors |
+| JSR 305 annotations | `com.google.code.findbugs` | 3.0.2 | Apache-2.0 | https://github.com/findbugsproject/findbugs | Tink dependency | © the FindBugs contributors |
 
 ## Build tools (build time only, not shipped)
 
@@ -177,10 +207,12 @@ All images in the app are made by this project; none come from godip, vDiplomacy
 
 | Item | Version | Licence | Source | Where | Note |
 |---|---|---|---|---|---|
-| Map tiles (styles A and B) and map geometry | 0.1.0 | GPL-3.0-only | https://github.com/vivogf/waltz-of-empires | `android/shared/src/commonMain/composeResources/files/maps/<variant>/` (`tiles/**/*.webp`, `map.json`) | generated by `mapgen/` from the public-domain data above |
+| Historical map tiles (styles A and B) and map geometry | 0.1.0 | GPL-3.0-only | https://github.com/vivogf/waltz-of-empires | `android/shared/src/commonMain/composeResources/files/maps/<variant>/` (`tiles/**/*.webp`, `map.json`) | generated by `mapgen/` from the public-domain data above |
 | Pure schematic board | 0.1.0 | GPL-3.0-only | https://github.com/vivogf/waltz-of-empires | `files/maps/pure/` | map.json: "Schematic board drawn by mapgen (no map data)" (`mapgen/mapgen/schematic.py`) |
 | Unit tokens, supply-centre markers, colour-blind patterns, order arrows, UI controls | 0.1.0 | GPL-3.0-only | https://github.com/vivogf/waltz-of-empires | drawn in Compose code (`android/shared/src/commonMain/kotlin/`), no image files | no icon library is used |
-| Launcher icon (adaptive: background, foreground, monochrome) | 0.1.0 | GPL-3.0-only | https://github.com/vivogf/waltz-of-empires | vector drawables `ic_launcher*` in `android/androidApp/src/main/res/` (`drawable/`, `mipmap/`, `mipmap-anydpi-v26/`); store PNG `fastlane/metadata/android/*/images/icon.png` exported from the same vectors by `scripts/export_launcher_icon.py` | a compass rose with a ring on a night-blue graticule, drawn for this project; no text, no third-party art |
+| Veyrnel board art and embedding | 0.3.0 | GPL-3.0-only | https://github.com/vivogf/waltz-of-empires | [Veyrnel generator](scripts/veyrnel/), `maps/veyrnel/` | map.json: "Procedural terrain and original embedding for Waltz of Empires." |
+| Sengoku board artwork | 0.3.0 | GPL-3.0-only | https://github.com/vivogf/waltz-of-empires | [Sengoku generator and data references](scripts/sengoku8/), `maps/sengoku8/` | Generated coastlines and terrain from Natural Earth, Natural Earth II and NOAA ETOPO 2022. map.json: "Game graph: godip Sengoku." Printed names follow the [eight-clan board reference](https://www.vdiplomacy.com/variants/Sengoku5/cache/sampleMapLarge.png). |
+| Launcher icon (adaptive: background, foreground, monochrome) | 0.2.0 | GPL-3.0-only | https://github.com/vivogf/waltz-of-empires | vector drawables `ic_launcher*` in `android/androidApp/src/main/res/` (`drawable/`, `mipmap/`, `mipmap-anydpi-v26/`), store PNG in `fastlane/metadata/android/*/images/icon.png` | Eight Winds (6B), a gold eight-pointed compass rose on solid navy drawn for this project |
 | Store feature graphic (banner, 1024 × 500) | 0.1.0 | GPL-3.0-only | https://github.com/vivogf/waltz-of-empires | `fastlane/metadata/android/*/images/featureGraphic.png` (store listing only, not in the APK) | painting made for this project with OpenAI image_gen on 2026-12-15 from a written prompt, no reference images; title "Waltz of Empires" set in EB Garamond SemiBold (OFL-1.1, see Fonts) |
 
 ## Civil War and WWII generated map geography

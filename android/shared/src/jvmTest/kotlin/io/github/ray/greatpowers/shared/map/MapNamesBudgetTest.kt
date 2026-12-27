@@ -9,6 +9,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import java.io.File
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /** The name sprites stay within [MAX_NAME_SPRITE_BYTES] on every map, up to font scale 2 on a 4× screen. */
@@ -20,13 +21,10 @@ class MapNamesBudgetTest {
     )
     private val maps = File(dir, "files/maps").listFiles()!!.filter { File(it, "map.json").exists() }.map { it.name }.sorted()
 
-    private fun strings(file: String): Map<String, String> =
-        Regex("<string name=\"([^\"]+)\">(.*?)</string>", RegexOption.DOT_MATCHES_ALL).findAll(File(file).readText()).associate { it.groupValues[1] to it.groupValues[2].replace("\\'", "'") }
-
-    private val ru by lazy { strings("src/commonMain/composeResources/values/strings.xml") + strings("src/commonMain/composeResources/values-ru/strings.xml") }
+    private val ru get() = NameInk.ru
 
     private fun labels(mapId: String, model: MapModel): MapLabelTexts {
-        val full = model.json.provinces.associate { p -> p.id to ((if (mapId in PROVINCE_NAMES_MAPS) ru[provinceNameKey(p.id)] else null) ?: p.name) }
+        val full = model.json.provinces.associate { p -> p.id to (ru[provinceNameKey(mapId, p.id)] ?: p.name) }
         val short = model.json.provinces.mapNotNull { p -> ru[provinceShortKey(mapId, p.id)]?.let { p.id to it } }.toMap()
         return MapLabelTexts(full, model.json.powers.keys.associateWith { it }, short)
     }
@@ -43,6 +41,19 @@ class MapNamesBudgetTest {
         val names = buildMapNames(model, labels(mapId, model), fonts, measurer, fit, d)
         val ms = (System.nanoTime() - t0) / 1_000_000
         return Triple(names, ms, names.rasterZooms.last() / NAME_ZOOMS.last())
+    }
+
+    @Test
+    fun measuredNamesKeepTheJapaneseCartographersSites() {
+        val atlas = ShippedMap.modelOf("sengoku8")
+        val expected = atlas.json.provinces.associate { it.id to it.labelSites }
+        assertTrue(expected.getValue("yas").isNotEmpty() && expected.getValue("kaw").isNotEmpty())
+        val (names) = build("sengoku8", 2.8125f, 1.15f)
+        try {
+            assertEquals(expected, names.placements.associate { it.id to it.request?.labelSites })
+        } finally {
+            names.release()
+        }
     }
 
     @Test
@@ -64,7 +75,7 @@ class MapNamesBudgetTest {
         File("build/reports/name-sprite-bytes.txt").writeText(out.toString())
         println(out)
         assertTrue(over.isEmpty(), over.joinToString("\n"))
-        assertTrue(rows == maps.size * setups.size && maps.size == 11, "$rows rows for ${maps.size} maps")
+        assertTrue(rows == maps.size * setups.size && maps.size == 13, "$rows rows for ${maps.size} maps")
     }
 
     @Test
@@ -72,7 +83,7 @@ class MapNamesBudgetTest {
         for (mapId in listOf("wwii", "civilwar", "wwii", "civilwar")) {
             val model = ShippedMap.modelOf(mapId)
             val measurer = TextMeasurer(createFontFamilyResolver(), Density(2.75f, 1f), LayoutDirection.Ltr, cacheSize = 0)
-            val l = labels(mapId, model)
+            val l = labels(mapId, model).forDrawing(model.mapId, model.json.provinces)
             val reqs = provinceLabelRequests(model, { l.drawnProvince(it) }, { t, _ -> measurer.widthEm(t, androidx.compose.ui.text.TextStyle(fontFamily = fonts)) }, l::shorterProvince)
             val fitDp = minOf(806f / model.width, 360f / model.height)
             val t0 = System.nanoTime()

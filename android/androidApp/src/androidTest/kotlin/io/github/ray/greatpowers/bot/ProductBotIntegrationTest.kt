@@ -45,6 +45,7 @@ class ProductBotIntegrationTest {
                     rule.waitUntilAtLeastOneExists(hasTestTag("variant:classical"), 20_000)
                     rule.onNodeWithTag("variant:classical").performClick()
                     rule.onNodeWithTag("power:Italy").performClick()
+                    rule.onNodeWithTag("btn:power-continue").performClick()
                     rule.onNodeWithTag("level:$level").performClick()
                     rule.onNodeWithTag("btn:start").performClick()
                     lateinit var app: GreatPowersApplication
@@ -74,6 +75,7 @@ class ProductBotIntegrationTest {
                 rule.waitUntilAtLeastOneExists(hasTestTag("variant:classical"), 20_000)
                 rule.onNodeWithTag("variant:classical").performClick()
                 rule.onNodeWithTag("power:Italy").performClick()
+                rule.onNodeWithTag("btn:power-continue").performClick()
                 listOf("easy", "normal", "hard").forEach { rule.onNodeWithTag("level:$it").assertIsDisplayed() }
                 TestOutput.screenshot("01-levels")
                 rule.onNodeWithTag("level:hard").performClick()
@@ -151,7 +153,7 @@ class ProductBotIntegrationTest {
                 assertEquals("Spring", final.phase.season)
                 assertEquals("Movement", final.phase.type)
                 rule.waitForIdle()
-                rule.onNodeWithTag("phase-label").assertTextEquals("Spring 1902 Movement")
+                rule.onNodeWithTag("phase-label").assertTextEquals("Spring 1902")
                 TestOutput.screenshot("04-spring1902")
             } finally {
                 scenario.backToHome()

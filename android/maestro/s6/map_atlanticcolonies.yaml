@@ -27,13 +27,15 @@ appId: com.waltzofempires
 - tapOn:
     id: "power:England"
 - tapOn:
+    id: "btn:power-continue"
+- tapOn:
     id: "level:easy"
 - tapOn:
     id: "btn:start"
 - extendedWaitUntil:
     visible:
       id: "phase-label"
-      text: "Spring 1675 Movement"
+      text: "^Spring 1675$"
     timeout: 30000
 - assertVisible:
     id: "unit:ais"
@@ -109,7 +111,7 @@ appId: com.waltzofempires
 - extendedWaitUntil:
     notVisible:
       id: "phase-label"
-      text: "Spring 1675 Movement"
+      text: "^Spring 1675$"
     timeout: 180000
 - extendedWaitUntil:
     visible:

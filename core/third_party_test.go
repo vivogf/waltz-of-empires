@@ -19,8 +19,8 @@ const (
 	mapsEnd     = "<!-- map-graphs:end -->"
 )
 
-// mapSources: godip package or vDiplomacy folder of each shipped variant's graph.
-var mapSources = map[string]struct{ godipPkg, vdipFolder string }{
+// mapSources records where each registered graph is defined.
+var mapSources = map[string]struct{ godipPkg, vdipFolder, localFile string }{
 	"classical":            {godipPkg: "classical"},
 	"classical-fva":        {godipPkg: "franceaustria"},
 	"classical-gvi":        {godipPkg: "italygermany"},
@@ -33,7 +33,9 @@ var mapSources = map[string]struct{ godipPkg, vdipFolder string }{
 	"treatyofverdun":       {vdipFolder: "TreatyOfVerdun"},
 	"hundred":              {godipPkg: "hundred"},
 	"atlanticcolonies":     {vdipFolder: "AtlanticColonies"},
+	"veyrnel":              {localFile: "core/variants/veyrnel/data.go"},
 	"pure":                 {godipPkg: "pure"},
+	"sengoku8":             {godipPkg: "sengoku"},
 }
 
 func mapGraphRows(t *testing.T) string {
@@ -52,6 +54,9 @@ func mapGraphRows(t *testing.T) string {
 		case src.vdipFolder != "":
 			version, licence = "vDiplomacy `"+vdipCommit+"`", "AGPL-3.0-or-later"
 			url = "https://github.com/Sleepcap/vDiplomacy/blob/" + vdipCommit + "/variants/" + src.vdipFolder + "/install.php"
+		case src.localFile != "":
+			version, licence = "Waltz of Empires", "GPL-3.0"
+			url = "[Graph source](" + src.localFile + ") · https://github.com/vivogf/waltz-of-empires"
 		default:
 			t.Fatalf("%s: no source in mapSources", id)
 		}
@@ -85,7 +90,7 @@ func TestThirdPartyCreditsEveryMap(t *testing.T) {
 	}
 	// Spell out the agreement per variant, as VAL-VAR-039 reads it.
 	byID, ids := variantsByID(t)
-	if len(ids) != 13 {
+	if len(ids) != len(mapSources) {
 		t.Fatalf("%d variants", len(ids))
 	}
 	for _, id := range ids {
@@ -104,6 +109,9 @@ func TestThirdPartyCreditsEveryMap(t *testing.T) {
 			if !strings.Contains(row, want) {
 				t.Errorf("%s: THIRD_PARTY.md row lacks %q", id, want)
 			}
+		}
+		if src := mapSources[id].localFile; src != "" && !strings.Contains(row, "("+src+")") {
+			t.Errorf("%s: row lacks the graph source %s", id, src)
 		}
 		if isConverted(id) && !strings.Contains(row, vdipCommit) {
 			t.Errorf("%s: row lacks the pinned vDiplomacy commit", id)

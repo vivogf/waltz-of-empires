@@ -12,11 +12,16 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
@@ -27,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -67,9 +73,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import io.github.ray.greatpowers.shared.orders.baseOf
 import io.github.ray.greatpowers.shared.resources.Res
 import io.github.ray.greatpowers.shared.resources.allStringResources
+import io.github.ray.greatpowers.shared.resources.close
 import io.github.ray.greatpowers.shared.resources.result_line
 import io.github.ray.greatpowers.shared.resources.results_centre
 import io.github.ray.greatpowers.shared.resources.results_conflict_count
@@ -80,7 +88,6 @@ import io.github.ray.greatpowers.shared.resources.results_filter_contested
 import io.github.ray.greatpowers.shared.resources.results_filter_mine
 import io.github.ray.greatpowers.shared.resources.results_headon
 import io.github.ray.greatpowers.shared.resources.results_hold
-import io.github.ray.greatpowers.shared.resources.results_legend
 import io.github.ray.greatpowers.shared.resources.results_legend_button
 import io.github.ray.greatpowers.shared.resources.results_back
 import io.github.ray.greatpowers.shared.resources.results_before
@@ -90,6 +97,7 @@ import io.github.ray.greatpowers.shared.resources.results_order_count
 import io.github.ray.greatpowers.shared.resources.results_order_hint
 import io.github.ray.greatpowers.shared.resources.results_order_next
 import io.github.ray.greatpowers.shared.resources.results_order_prev
+import io.github.ray.greatpowers.shared.resources.results_orders_list
 import io.github.ray.greatpowers.shared.resources.results_diverged
 import io.github.ray.greatpowers.shared.resources.results_forward
 import io.github.ray.greatpowers.shared.resources.results_next
@@ -116,11 +124,12 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * The turn results' strip along the bottom edge while their orders are drawn on the map
- * ([io.github.ray.greatpowers.shared.map.ResultMarks]): the resolved phases of the Advance
- * (`results-part:<i>`, when more than one), the filters «Мои» / «Все» / «Спорные»
+ * ([io.github.ray.greatpowers.shared.map.ResultMarks]): a row of filters «Мои» / «Все» / «Спорные»
  * (`results-filter:mine|all|contested`) and one coloured dot per power that gave orders
- * (`results-filter:<nation>`), the legend «?» (`btn:results-legend`) and «Дальше»
- * ([RESULTS_NEXT_TAG]; «Сейчас ▸» on an earlier turn of the history); around the phase chips
+ * (`results-filter:<nation>`). On multi-phase turns the filters sit above the date and resolved
+ * phases (`results-part:<i>`); on single-phase turns they take the phases' place. The legend
+ * «?» (`btn:results-legend`) and «Дальше»
+ * ([RESULTS_NEXT_TAG]; «Сейчас ▸» on an earlier turn of the history); around the date
  * ◀ ▶ (`btn:results-back|forward`) step through the parts and on through the game's earlier
  * turns. The strip is tagged [RESULTS_PANEL_TAG]. Above it, under «Спорные», the
  * card of the shown conflict (`results-conflict`, ‹ › step through them); with the legend open,
@@ -130,7 +139,7 @@ import org.jetbrains.compose.resources.stringResource
  * none of them. Otherwise the order card (`results-order`, android.md §3): ‹ › ([onOrderStep])
  * step through the drawn orders, the picked one reads with full names, its result and what the
  * core's report explains about it; «До хода» ([onBefore], `btn:results-before`) shows the board
- * before the part. The node `results-shown` reads the drawn orders as text.
+ * before the part. The order list selects any order in the filter. The node `results-shown` reads the drawn orders as text.
  */
 @Composable
 fun ResultsStrip(
@@ -144,21 +153,28 @@ fun ResultsStrip(
     onTurnStep: (Int) -> Unit = {},
     onOrderStep: (Int) -> Unit = {},
     onBefore: (() -> Unit)? = null,
+    onOrderChoose: ((Int) -> Unit)? = null,
+    wideRetreat: Boolean = false,
+    hasCrossings: Boolean = false,
 ) {
-    var legend by remember { mutableStateOf(false) }
+    var orderList by remember(view.turn, view.report.phase, view.filter, view.conflict) { mutableStateOf(false) }
+    var legend by remember(view.turn, view.part, view.filter, view.selected) { mutableStateOf(false) }
     val title = stringResource(Res.string.results_title)
     val pad = LocalEdgePad.current
     val mirrored = LocalHudPrefs.current.leftHanded
+    val multi = view.model.parts.size > 1
     Column(horizontalAlignment = if (mirrored) Alignment.End else Alignment.Start) {
         // The card yields when the screen is short (large text): measured after the strip, it
         // takes the height left and scrolls, so the strip's chips keep their 48 dp; at most
         // CARD_MAX high, so it stays clear of the top bar on a landscape phone.
         val card = Modifier.weight(1f, fill = false)
-            .padding(start = pad.left + HudGrid.GAP, end = pad.right + HudGrid.GAP, bottom = HudGrid.GAP).widthIn(max = 360.dp).heightIn(max = CARD_MAX)
+            .padding(start = pad.left + HudGrid.GAP, end = pad.right + HudGrid.GAP, bottom = HudGrid.GAP)
+            .widthIn(max = if (wideRetreat && !legend) 480.dp else 360.dp).heightIn(max = CARD_MAX)
         when {
-            legend -> Note(stringResource(Res.string.results_legend), "results-legend", card)
+            legend -> ResultLegend(powerOrder.mapNotNull(colours::get), card, hasCrossings)
             // A picked order is named under every filter, on a diverged turn too.
-            view.selection != null -> OrderCard(view, onOrderStep, onBefore, card)
+            // A wide order may need the band above the card when the space beside it is too narrow.
+            view.selection != null -> OrderCard(view, onOrderStep, onBefore, if (multi) card.heightIn(max = HudGrid.ROW * 2) else card, wideRetreat)
             view.diverged -> {
                 val type = view.report.phase.type
                 val lines = view.marks.map { stringResource(Res.string.result_line, orderText(it.order, type), resultWord(it.result)) }
@@ -176,73 +192,169 @@ fun ResultsStrip(
         }
         Glass(
             Modifier.hudRect(RESULTS_PANEL_TAG).coversMap().semantics { paneTitle = title }.testTag(RESULTS_PANEL_TAG),
-            shape = innerCorner(top = false, mirrored),
+            shape = if (LocalPortraitHud.current) RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp) else innerCorner(top = false, mirrored),
             high = true,
         ) {
-            Row(
-                Modifier.padding(PaddingValues.Absolute(left = pad.left, right = pad.right, bottom = pad.bottom)).heightIn(min = HudGrid.ROW),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ShownText(view, title)
-                val back = stringResource(Res.string.results_back)
-                val forward = stringResource(Res.string.results_forward)
-                val chips = rememberScrollState()
-                BoxWithConstraints(Modifier.weight(1f, fill = false)) {
-                    // A chip wider than the row would never show whole, so only such a label gets smaller letters.
-                    val fit = maxWidth - HudGrid.GAP - CHIPS_FADE * 2
-                    Row(
-                        Modifier.edgeFades(chips).testTag("results-chips")
-                            .horizontalScroll(chips).padding(start = HudGrid.GAP),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        // In the row, not beside it: fixed, they would leave a long phase chip no room at large text.
-                        StepButton("◀", back, "btn:results-back", enabled = view.hasPrevious) { onTurnStep(-1) }
-                        if (view.model.parts.size > 1) {
-                            // The phase kind alone, unless two parts share it (an Advance across a year).
-                            val unique = view.model.parts.map { it.phase.type }.toSet().size == view.model.parts.size
-                            view.model.parts.forEachIndexed { i, part ->
-                                StripChip(if (unique) phaseKindText(part.phase.type) else phaseText(part.phase), i == view.part, "results-part:$i", fit, keepInView = true) { onPart(i) }
-                            }
+            BoxWithConstraints(Modifier.padding(PaddingValues.Absolute(left = pad.left, right = pad.right, bottom = pad.bottom))) {
+                val compact = maxWidth < 560.dp
+                val filtersAbove = multi || compact
+                Column {
+                    if (filtersAbove) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            ResultFilters(view, powerOrder, colours, onFilter, Modifier.weight(1f))
+                            if (onOrderChoose != null && view.marks.isNotEmpty()) ResultOrdersButton { orderList = true }
                         }
-                        StepButton("▶", forward, "btn:results-forward", enabled = view.hasNext) { onTurnStep(1) }
-                        Box(Modifier.size(width = 1.dp, height = 24.dp).background(Palette.Line))
-                        StripChip(stringResource(Res.string.results_filter_mine), view.filter == ResultsFilter.Mine, "results-filter:mine", fit) { onFilter(ResultsFilter.Mine) }
-                        StripChip(stringResource(Res.string.results_filter_all), view.filter == ResultsFilter.All, "results-filter:all", fit) { onFilter(ResultsFilter.All) }
-                        StripChip(stringResource(Res.string.results_filter_contested), view.filter == ResultsFilter.Contested, "results-filter:contested", fit) { onFilter(ResultsFilter.Contested) }
-                        view.powers(powerOrder).forEach { nation ->
-                            val on = view.filter == ResultsFilter.Power(nation)
-                            PowerDot(nation, colours[nation] ?: Palette.Text2, on) { onFilter(if (on) ResultsFilter.All else ResultsFilter.Power(nation)) }
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.Line))
+                    }
+                    if (compact && multi) {
+                        PhaseChips(view, onPart, Modifier.fillMaxWidth())
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.Line))
+                    }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        StepButton("◀", stringResource(Res.string.results_back), "btn:results-back", enabled = view.hasPrevious) { onTurnStep(-1) }
+                        ShownText(view, title, if (compact) Modifier.weight(1f) else Modifier)
+                        StepButton("▶", stringResource(Res.string.results_forward), "btn:results-forward", enabled = view.hasNext) { onTurnStep(1) }
+                        if (multi && !compact) PhaseChips(view, onPart, Modifier.weight(1f))
+                        if (!filtersAbove) {
+                            ResultFilters(view, powerOrder, colours, onFilter, Modifier.weight(1f))
+                            if (onOrderChoose != null && view.marks.isNotEmpty()) ResultOrdersButton { orderList = true }
+                        }
+                        val legendText = stringResource(Res.string.results_legend_button)
+                        Box(
+                            Modifier.size(HudGrid.ROW).clickable(role = Role.Button) { legend = !legend }
+                                .semantics { contentDescription = legendText; if (legend) selected = true }.testTag("btn:results-legend"),
+                            contentAlignment = Alignment.Center,
+                        ) { Text("?", style = HudText.bodyBold, color = if (legend) Palette.Gold else Palette.Text2, modifier = Modifier.clearAndSetSemantics {}) }
+                        // A screen reader would read the arrow of «Сейчас ▸» aloud; it hears what the button does.
+                        val spoken = if (view.latest) null else stringResource(Res.string.results_now_spoken)
+                        val nextWidth = if (compact) Modifier.widthIn(min = HudGrid.ROW) else Modifier
+                        GoldButton(
+                            stringResource(if (view.latest) Res.string.results_next else Res.string.results_now),
+                            onNext,
+                            Modifier.padding(HudGrid.GAP / 2).then(nextWidth)
+                                .semantics { if (spoken != null) contentDescription = spoken }.testTag(RESULTS_NEXT_TAG),
+                            textStyle = HudText.bodyBold,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (orderList && onOrderChoose != null && view.marks.isNotEmpty()) {
+        ResultOrderPicker(view, onClose = { orderList = false }) { index ->
+            orderList = false
+            onOrderChoose(index)
+        }
+    }
+}
+
+@Composable
+private fun ResultOrdersButton(onClick: () -> Unit) {
+    val title = stringResource(Res.string.results_orders_list)
+    Box(
+        Modifier.size(HudGrid.ROW).clip(HudGrid.shape).clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = title }.testTag("btn:results-orders"),
+        contentAlignment = Alignment.Center,
+    ) { AppIconView(AppIcon.List, Palette.Text, Modifier.size(HudGrid.ICON)) }
+}
+
+@Composable
+private fun ResultOrderPicker(view: ResultsView, onClose: () -> Unit, onChoose: (Int) -> Unit) {
+    val title = stringResource(Res.string.results_orders_list)
+    val phase = view.report.phase.type
+    val list = rememberLazyListState(view.selected ?: 0)
+    Dialog(onDismissRequest = onClose) {
+        Glass(
+            Modifier.widthIn(max = 520.dp).fillMaxWidth().heightIn(max = 440.dp)
+                .semantics { paneTitle = title }.testTag("results-order-picker"),
+            shape = HudGrid.shape,
+            high = true,
+        ) {
+            Column(Modifier.padding(HudGrid.GAP)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(title, style = HudText.bodyBold, color = Palette.Text,
+                        modifier = Modifier.weight(1f).padding(horizontal = HudGrid.GAP).semantics { heading() })
+                    RoundFab(onClose, AppIcon.Close, stringResource(Res.string.close),
+                        Modifier.testTag("btn:results-orders-close"), size = HudGrid.ROW)
+                }
+                LazyColumn(
+                    Modifier.fillMaxWidth().weight(1f, fill = false).testTag("results-order-list"),
+                    state = list,
+                ) {
+                    itemsIndexed(view.marks) { index, mark ->
+                        val picked = view.selected == index
+                        Column(
+                            Modifier.fillMaxWidth().heightIn(min = HudGrid.ROW).clip(HudGrid.shape)
+                                .background(if (picked) Palette.Gold.copy(alpha = 0.12f) else Color.Transparent)
+                                .clickable(role = Role.Button) { onChoose(index) }
+                                .semantics { selected = picked }.testTag("results-order-choice:$index")
+                                .padding(horizontal = HudGrid.GAP, vertical = HudGrid.GAP / 2),
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Text(stringResource(Res.string.result_line, orderText(mark.order, phase), resultWord(mark.result)),
+                                style = HudText.bodyBold, color = if (picked) Palette.Gold else Palette.Text)
+                            Text(powerName(mark.nation), style = HudText.small, color = Palette.Text2)
                         }
                     }
                 }
-                val legendText = stringResource(Res.string.results_legend_button)
-                Box(
-                    Modifier.size(HudGrid.ROW).clickable(role = Role.Button) { legend = !legend }
-                        .semantics { contentDescription = legendText; if (legend) selected = true }.testTag("btn:results-legend"),
-                    contentAlignment = Alignment.Center,
-                ) { Text("?", style = HudText.bodyBold, color = if (legend) Palette.Gold else Palette.Text2, modifier = Modifier.clearAndSetSemantics {}) }
-                // A screen reader would read the arrow of «Сейчас ▸» aloud; it hears what the button does.
-                val spoken = if (view.latest) null else stringResource(Res.string.results_now_spoken)
-                GoldButton(
-                    stringResource(if (view.latest) Res.string.results_next else Res.string.results_now),
-                    onNext,
-                    Modifier.padding(HudGrid.GAP / 2).semantics { if (spoken != null) contentDescription = spoken }.testTag(RESULTS_NEXT_TAG),
-                    textStyle = HudText.bodyBold,
-                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PhaseChips(view: ResultsView, onPart: (Int) -> Unit, modifier: Modifier) {
+    val chips = rememberScrollState()
+    BoxWithConstraints(modifier) {
+        // On the narrowest screens reserving both fades leaves less than one long word.
+        val fade = if (maxWidth < HudGrid.ROW * 3) 0.dp else CHIPS_FADE
+        val fit = maxWidth - fade * 2
+        Row(
+            Modifier.fillMaxWidth().edgeFades(chips, fade).testTag("results-chips").horizontalScroll(chips),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            val unique = view.model.parts.map { it.phase.type }.toSet().size == view.model.parts.size
+            view.model.parts.forEachIndexed { i, part ->
+                StripChip(if (unique) phaseKindText(part.phase.type) else phaseText(part.phase.forResultsDisplay()), i == view.part, "results-part:$i", fit, keepInView = true, fadeWidth = fade) { onPart(i) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ResultFilters(view: ResultsView, powerOrder: List<String>, colours: Map<String, Color>, onFilter: (ResultsFilter) -> Unit, modifier: Modifier = Modifier) {
+    val scroll = rememberScrollState()
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val fit = maxWidth - HudGrid.GAP * 2 - CHIPS_FADE * 2
+        Row(
+            Modifier.fillMaxWidth().edgeFades(scroll).testTag("results-filters")
+                .horizontalScroll(scroll).padding(horizontal = HudGrid.GAP),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            StripChip(stringResource(Res.string.results_filter_mine), view.filter == ResultsFilter.Mine, "results-filter:mine", fit) { onFilter(ResultsFilter.Mine) }
+            StripChip(stringResource(Res.string.results_filter_all), view.filter == ResultsFilter.All, "results-filter:all", fit) { onFilter(ResultsFilter.All) }
+            StripChip(stringResource(Res.string.results_filter_contested), view.filter == ResultsFilter.Contested, "results-filter:contested", fit) { onFilter(ResultsFilter.Contested) }
+            Box(Modifier.size(width = 1.dp, height = 24.dp).background(Palette.Line))
+            view.powers(powerOrder).forEach { nation ->
+                val on = view.filter == ResultsFilter.Power(nation)
+                PowerDot(nation, colours[nation] ?: Palette.Text2, on) { onFilter(if (on) ResultsFilter.All else ResultsFilter.Power(nation)) }
             }
         }
     }
 }
 
 /**
- * The phase of the chosen part as a heading ("Осень 1901 · Ходы"); for screen readers it also
+ * The date as a heading, with the phase unless it has its own chip. For screen readers it also
  * reads every drawn order with its result and the centres that changed owner, which the map
  * itself does not.
  */
 @Composable
-private fun ShownText(view: ResultsView, title: String) {
-    val phase = phaseText(view.report.phase)
+private fun ShownText(view: ResultsView, title: String, modifier: Modifier = Modifier) {
+    val displayPhase = view.report.phase.forResultsDisplay()
+    val phase = phaseText(displayPhase)
     val type = view.report.phase.type
     val lines = view.marks.map { stringResource(Res.string.result_line, orderText(it.order, type), resultWord(it.result)) }
     val unowned = stringResource(Res.string.results_unowned)
@@ -251,11 +363,11 @@ private fun ShownText(view: ResultsView, title: String) {
     }
     val spoken = (listOf("$title. $phase") + lines + centres).joinToString(". ")
     Text(
-        phase,
+        if (view.model.parts.size > 1) seasonYearText(displayPhase) else phase,
         style = HudText.small,
         color = Palette.Text2,
         // No line cap: at large text the strip grows rather than cutting the season and year.
-        modifier = Modifier.padding(start = HudGrid.PAD).widthIn(max = 140.dp).testTag("results-shown")
+        modifier = modifier.widthIn(max = 140.dp).testTag("results-shown")
             .clearAndSetSemantics { heading(); text = AnnotatedString(spoken) },
     )
 }
@@ -281,15 +393,15 @@ private val CHIPS_FADE = 24.dp
  * `horizontalScroll` of the same row.
  */
 @Composable
-private fun Modifier.edgeFades(scroll: ScrollState): Modifier {
-    val start = scroll.canScrollBackward
-    val end = scroll.canScrollForward
+private fun Modifier.edgeFades(scroll: ScrollState, fadeWidth: Dp = CHIPS_FADE): Modifier {
+    val start = fadeWidth > 0.dp && scroll.canScrollBackward
+    val end = fadeWidth > 0.dp && scroll.canScrollForward
     return this
         .semantics { chipsFade = listOf(start, end) }
         .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
         .drawWithContent {
             drawContent()
-            val w = CHIPS_FADE.toPx().coerceAtMost(size.width / 2)
+            val w = fadeWidth.toPx().coerceAtMost(size.width / 2)
             if (start) {
                 drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), startX = 0f, endX = w), size = Size(w, size.height), blendMode = BlendMode.DstIn)
             }
@@ -311,12 +423,12 @@ private fun Modifier.edgeFades(scroll: ScrollState): Modifier {
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun StripChip(label: String, on: Boolean, tag: String, fit: Dp, keepInView: Boolean = false, onClick: () -> Unit) {
+internal fun StripChip(label: String, on: Boolean, tag: String, fit: Dp, keepInView: Boolean = false, fadeWidth: Dp = CHIPS_FADE, onClick: () -> Unit) {
     val shape = RoundedCornerShape(16.dp)
     val inView = remember { BringIntoViewRequester() }
     var size by remember { mutableStateOf(IntSize.Zero) }
     val density = LocalDensity.current
-    val fade = with(density) { CHIPS_FADE.toPx() }
+    val fade = with(density) { fadeWidth.toPx() }
     // A label wider than [fit] first takes a second line at a space ("Весна 1901" over
     // "Строительство"), then smaller letters, step by step, until it fits whole.
     val measurer = rememberTextMeasurer()
@@ -328,7 +440,7 @@ internal fun StripChip(label: String, on: Boolean, tag: String, fit: Dp, keepInV
         while (sp > CHIP_MIN_SP && !fits()) sp -= 0.5f
         chipStyle(sp) to fits()
     }
-    LaunchedEffect(on, size) {
+    LaunchedEffect(on, size, fade, fit) {
         if (keepInView && on && size != IntSize.Zero) inView.bringIntoView(Rect(-fade, 0f, size.width + fade, size.height.toFloat()))
     }
     Box(
@@ -412,7 +524,7 @@ private fun ConflictCard(view: ResultsView, onStep: (Int) -> Unit, modifier: Mod
     val score = numbers?.score?.takeIf { it.isNotEmpty() }?.joinToString(" : ")
     val place = if (score != null) "${nodeName(c.province)} $score" else nodeName(c.province)
     Glass(modifier.coversMap().testTag("results-conflict"), shape = HudGrid.shape, high = true) {
-        val scroll = rememberScrollState()
+        val scroll = key(view.turn, view.part, view.conflict) { rememberScrollState() }
         // The title row with ‹ › stays put; the order lines under it scroll when the card is short.
         Column(Modifier.padding(bottom = HudGrid.GAP)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -457,7 +569,7 @@ private fun ConflictCard(view: ResultsView, onStep: (Int) -> Unit, modifier: Mod
  * says each new pick. «До хода» (with [onBefore]) is a chip at the end.
  */
 @Composable
-private fun OrderCard(view: ResultsView, onStep: (Int) -> Unit, onBefore: (() -> Unit)?, modifier: Modifier) {
+private fun OrderCard(view: ResultsView, onStep: (Int) -> Unit, onBefore: (() -> Unit)?, modifier: Modifier, wideRetreat: Boolean = false) {
     val type = view.report.phase.type
     val i = view.selected
     val m = view.selectedMark
@@ -465,18 +577,18 @@ private fun OrderCard(view: ResultsView, onStep: (Int) -> Unit, onBefore: (() ->
     val notes = if (i != null && m != null) view.notes(i).mapNotNull { noteText(it) } else emptyList()
     val detail = when {
         view.before -> stringResource(Res.string.results_before_note)
-        i != null && m != null -> (listOf(stringResource(Res.string.results_order_count, i + 1, view.marks.size)) + notes).joinToString(" · ")
+        i != null && m != null -> (listOf(powerName(m.nation), stringResource(Res.string.results_order_count, i + 1, view.marks.size)) + notes).joinToString(" · ")
         else -> null
     }
     Glass(modifier.coversMap().testTag("results-order"), shape = HudGrid.shape, high = true) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             StepButton("‹", stringResource(Res.string.results_order_prev), "btn:order-prev") { onStep(-1) }
-            val scroll = rememberScrollState()
+            val scroll = key(view.turn, view.part, view.filter, view.selected, view.before) { rememberScrollState() }
             Column(
                 Modifier.weight(1f, fill = false).bottomScrollCue(scroll).verticalScroll(scroll).padding(vertical = HudGrid.GAP / 2)
                     .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }.testTag("order-text"),
             ) {
-                Text(title, style = HudText.bodyBold, color = if (m != null) Palette.Gold else Palette.Text, modifier = Modifier.testTag("order-title"))
+                Text(title, style = if (m == null || wideRetreat) HudText.small else HudText.bodyBold, color = if (m != null) Palette.Gold else Palette.Text, modifier = Modifier.testTag("order-title"))
                 if (detail != null) Text(detail, style = HudText.small, color = Palette.Text2, modifier = Modifier.testTag("order-detail"))
             }
             StepButton("›", stringResource(Res.string.results_order_next), "btn:order-next") { onStep(1) }

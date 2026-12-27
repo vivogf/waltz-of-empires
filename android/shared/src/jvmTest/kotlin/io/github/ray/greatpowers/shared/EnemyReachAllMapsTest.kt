@@ -35,6 +35,7 @@ class EnemyReachAllMapsTest {
     @Test fun everyMapHasAFile() {
         val files = dir.list().orEmpty().filter { it.endsWith(".json") }.sorted()
         assertEquals(fixtureVariants().map { "reach_${it.id}.json" }.sorted(), files)
+        assertEquals(15, files.size)
     }
 
     @Test fun reachIsTheEnginesDirectMovesOnEveryMap() {

@@ -47,6 +47,7 @@ data class VariantDto(
     val startPhase: PhaseDto,
     val lastYear: Int,
     val inPicker: Boolean,
+    val startControl: Map<String, String> = emptyMap(),
 )
 
 /** Input of `NewGame`. An empty [human] means a bots-only game. */

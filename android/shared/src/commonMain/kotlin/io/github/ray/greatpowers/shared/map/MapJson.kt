@@ -16,6 +16,7 @@ data class MapJson(
     val tiles: Map<String, TileSetJson>,
     val powers: Map<String, MapPowerJson>,
     val attribution: List<String> = emptyList(),
+    val crossings: List<MapCrossingJson> = emptyList(),
 )
 
 @Serializable
@@ -31,11 +32,27 @@ data class MapProvinceJson(
      * an empty string means no fill, any other value is the outline in the same `M`/`l`/`z` grammar.
      */
     val paintPath: String? = null,
+    /** Optional cartographer's alternatives. The current board still decides whether they fit. */
+    val labelSites: List<MapLabelJson> = emptyList(),
 )
 
 /** [short]: the full name does not fit at the real layout, the map draws a short form (architecture §5.2). */
 @Serializable
 data class MapLabelJson(val x: Float, val y: Float, val angle: Float = 0f, val short: Boolean = false)
+
+/** A crossing across water. Each bank is [x, y] in map pixels, in province order. */
+@Serializable
+data class MapCrossingJson(val a: String, val b: String, val start: List<Float>, val end: List<Float>) {
+    init {
+        require(start.size == 2 && end.size == 2 && start != end)
+    }
+
+    fun otherBank(province: String): String? = when (province) {
+        a -> b
+        b -> a
+        else -> null
+    }
+}
 
 /** Areas without a province: impassable land, lakes. */
 @Serializable

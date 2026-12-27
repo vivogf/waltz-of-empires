@@ -1,14 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Launcher icon background: a night-blue sea with a faint graticule. Original work (GPL-3.0). -->
+<!-- Eight Winds (6B), solid navy background. Original work (GPL-3.0). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:fillColor="#22304F"
-        android:pathData="M0,0h108v108h-108z" />
-    <path
-        android:fillColor="#2C3D63"
-        android:pathData="M0,26h108v1.2h-108z M0,53.4h108v1.2h-108z M0,80.8h108v1.2h-108z M26,0h1.2v108h-1.2z M53.4,0h1.2v108h-1.2z M80.8,0h1.2v108h-1.2z" />
+        android:fillColor="#0E1726"
+        android:fillType="evenOdd"
+        android:pathData="M0 0 H108 V108 H0 Z" />
 </vector>

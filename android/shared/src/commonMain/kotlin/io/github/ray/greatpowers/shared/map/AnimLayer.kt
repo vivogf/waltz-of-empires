@@ -60,7 +60,7 @@ internal fun rememberTurnTimeline(
     // The timeline caches its boards, so its positions must not depend on the zoom: a dislodged
     // token is stored at its province anchor, and TurnPieces applies the screen-sized shift with
     // the live zoom while drawing. The timeline's identity does not change with the zoom (no
-    // recomposition during a pinch), and the red disc keeps its screen offset mid-pinch.
+    // recomposition during a pinch), and the pink disc keeps its screen offset mid-pinch.
     val timeline = remember(reports, state.units, state.dislodged, model, fit, tokenPx) {
         TurnTimeline(reports, state.units, state.dislodged, model::unitAnchor, model::unitAnchor)
     }
@@ -108,7 +108,7 @@ internal fun TurnPieces(
         val size = tokenContentPx(tokenPx, zoom)
         val markerRadius = tokenContentPx(markerPx, zoom)
         // The dislodged shift in map pixels, from the live zoom: the timeline stores a dislodged
-        // token at its province anchor (zoom-independent), so the red disc keeps its screen offset
+        // token at its province anchor (zoom-independent), so the pink disc keeps its screen offset
         // beside the attacker mid-pinch and does not snap on finger-up.
         val dislodgedShift = size * PieceSizes.DISLODGED_SHIFT / fit
         scale(fit, fit, pivot = Offset.Zero) {

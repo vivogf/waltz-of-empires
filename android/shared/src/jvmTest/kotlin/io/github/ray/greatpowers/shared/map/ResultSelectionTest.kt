@@ -81,6 +81,27 @@ class ResultSelectionTest {
     }
 
     @Test
+    fun aSupportJoinAndItsCrossingMoveEachKeepATapTarget() {
+        val marks = listOf(
+            ResultMark(listOf("bel", "Move", "eng"), "England", "success", false),
+            ResultMark(listOf("lon", "Support", "bel", "eng"), "England", "success", false),
+        )
+        val layer = ResultsLayer(emptyList(), emptyList(), emptyMap(), marks, emptyList())
+        val join = Offset(64.5f, 64.5f)
+        val move = ResultShape(0, ResultKind.Move, listOf(Offset(24f, 64.5f), Offset(104f, 64.5f)),
+            null, null, null, false)
+        val support = ResultShape(1, ResultKind.SupportMove, listOf(Offset(64.5f, 25f), join),
+            null, null, join, false)
+        fun tap(at: Offset) = pickResult(model, layer, listOf(move, support), emptyList(),
+            at, 1f, token = 30f, reach = 48f, lineWidth = 5f)
+
+        assertEquals(1, tap(join), "centre of the support join over its move")
+        assertEquals(1, tap(Offset(65f, 65f)), "the same tap rounded to screen pixels")
+        assertEquals(1, tap(join + Offset(5f, 0f)), "the painted edge of the support join")
+        assertEquals(0, tap(join + Offset(7f, 0f)), "the visible move beside the join")
+    }
+
+    @Test
     fun aTapOnATokenPicksTheOrderOfTheUnitShownThere() {
         // Fall 1901: Munich held; the army of Yorkshire stands in Denmark after its convoy.
         val hold = F1901.index("mun", "Hold")
@@ -241,6 +262,19 @@ class ResultSelectionTest {
     }
 
     @Test
+    fun namePillAvoidsTheWingEvenWhenItMissesTheShaft() {
+        val tip = Offset(100f, 50f)
+        val shaft = listOf(Offset(10f, 50f), tip)
+        val pill = Rect(72f, 58f, 120f, 86f)
+        assertEquals(0f, PillObstacles(emptyList(), lines = listOf(shaft)).cost(pill).second)
+        for (failed in listOf(false, true)) {
+            val arrow = ResultHead(tip, Offset(1f, 0f), 20f, open = failed)
+            val move = ResultShape(0, ResultKind.Move, shaft, arrow, null, null, failed)
+            assertTrue(PillObstacles(emptyList(), lines = move.nameObstacles()).cost(pill).second > 0f)
+        }
+    }
+
+    @Test
     fun aPillClearsItsOwnPieceAndPrefersASideFreeOfOtherPieces() {
         val token = 40f
         val at = Offset(500f, 300f)
@@ -274,6 +308,68 @@ class ResultSelectionTest {
         val card = Rect(300f, 330f, 700f, 500f)
         val slid = endNamePill(at, size, above = false, token, PieceReach.OnCentre, PillObstacles(listOf(pieceBox(Offset(500f, 270f), PieceReach.Token, token))), 6f, listOf(card))
         assertFalse(slid.overlaps(card), "$slid under the panel")
+    }
+
+    @Test
+    fun aLinkedMoveKeepsItsLineInTheCornerOfAShortScreen() {
+        // West Belgica supports Menapia into the Channel. The first row above it cuts the move.
+        val lines = listOf(
+            listOf(Offset(1187f, 350f), Offset(796f, 424f)),
+            listOf(Offset(1174f, 451f), Offset(1110f, 451f), Offset(968f, 391f)),
+        )
+        checkCornerName(Offset(1198f, 448f), Size(247f, 48f), 40f, lines)
+    }
+
+    @Test
+    fun aTwoLineNameClearsTheLongMoveAtTheLowerEdge() {
+        // Rio de Janeiro to the Southwest Atlantic, with the results strip below.
+        val move = listOf(Offset(1130f, 63f), Offset(1247f, 546f))
+        checkCornerName(Offset(1254f, 576f), Size(208f, 88f), 43f, listOf(move))
+    }
+
+    private fun checkCornerName(at: Offset, size: Size, token: Float, lines: List<List<Offset>>) {
+        val panels = listOf(Rect(16f, 121f, 736f, 464f), Rect(0f, 480f, 1168f, 600f))
+        val screen = Rect(0f, 0f, 1280f, 600f)
+        val obstacles = PillObstacles(emptyList(), lines = lines, lineReach = 10f)
+        val pill = endNamePill(at, size, false, token, PieceReach.Token, obstacles, 6f, panels, screen)
+        assertEquals(pill, screen.intersect(pill))
+        assertFalse(panels.any { it.overlaps(pill) })
+        assertFalse(pill.overlaps(pieceBox(at, PieceReach.Token, token)))
+        assertEquals(0f, obstacles.cost(pill).second, "$pill covers its order")
+    }
+
+    @Test
+    fun aNameMovedByTheBottomPanelClearsItsOwnBadge() {
+        // Castile is beside the order card, with the bottom panel just below its badge.
+        val at = Offset(780f, 416f)
+        val token = 44.7f
+        val panels = listOf(Rect(16f, 284f, 736f, 464f), Rect(0f, 480f, 1168f, 600f))
+        val screen = Rect(0f, 0f, 1280f, 600f)
+        val obstacles = PillObstacles(emptyList(), lines = listOf(listOf(at, Offset(1130f, 250f))), lineReach = 10f)
+        val pill = endNamePill(at, Size(157f, 39f), false, token, PieceReach.OnCentre, obstacles, 6f, panels, screen)
+        assertFalse(pill.overlaps(pieceBox(at, PieceReach.OnCentre, token)), "$pill on its own piece")
+        assertFalse(panels.any { it.overlaps(pill) }, "$pill under a panel")
+        assertEquals(pill, screen.intersect(pill))
+        assertEquals(0f, obstacles.cost(pill).second, "$pill covers its line")
+    }
+
+    @Test
+    fun movingTheNameOfTierraDelFuegoKeepsTheNearbyIslandVisible() {
+        val at = Offset(1002f, 416f)
+        val dot = Rect(1178f, 355f, 1212f, 389f)
+        val panels = listOf(Rect(16f, 240f, 736f, 464f), Rect(0f, 480f, 1168f, 600f))
+        val line = listOf(Offset(999f, 392f), Offset(956f, 79f))
+        val obstacles = PillObstacles(listOf(dot), lines = listOf(line), lineReach = 10f)
+        val screen = Rect(0f, 0f, 1280f, 600f)
+        val pill = endNamePill(
+            at, Size(250f, 39f), false, 43f, PieceReach.Token,
+            obstacles, 6f, panels, screen, preferClearPieces = true,
+        )
+        assertFalse(pill.overlaps(pieceBox(at, PieceReach.Token, 43f)))
+        assertFalse(pill.overlaps(dot))
+        assertFalse(panels.any { it.overlaps(pill) })
+        assertEquals(pill, screen.intersect(pill))
+        assertEquals(0f, obstacles.cost(pill).second)
     }
 
     @Test

@@ -20,7 +20,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * No power name is drawn on the map (owner decision 2026-11-30): on all 11 maps, at 1× and 2×,
+ * No power name is drawn on the map (owner decision 2026-11-30): on all shipped maps, at 1× and 2×,
  * the opening board with no orders entered, and the same board under the turn
  * results layer, look the same in Russian and in English. Province names show only from 3.4× on,
  * so nothing else on the map has text in these views. The tutorial is not opened here; it draws
@@ -87,7 +87,7 @@ class NoPowerNamesOnTheMapTest {
                 if (differ > 0) misses += "$mapId $view: $differ pixels differ between ru and en"
             }
         }
-        assertEquals(11, maps.size, "maps: $maps")
+        assertEquals(13, maps.size, "maps: $maps")
         assertTrue(misses.isEmpty(), "power names drawn:\n" + misses.joinToString("\n"))
     }
 

@@ -18,9 +18,14 @@ import io.github.ray.greatpowers.shared.resources.rules
 import io.github.ray.greatpowers.shared.resources.rules_title
 import org.jetbrains.compose.resources.stringResource
 
-/** The Rules sheet of one map: the core's rules text (`rules-text`) in the UI language. */
+/** The Rules sheet of one map: the core's rules text (`rules-text`) in the UI language, followed by the interactive handbook. */
 @Composable
-fun RulesScreen(variant: VariantDto?, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun RulesScreen(
+    variant: VariantDto?,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    onOpenLesson: ((Int) -> Unit)? = null,
+) {
     // The whole sheet scrolls, header too, so a short screen with large text keeps room to read.
     val scroll = rememberScrollState()
     Column(modifier.bottomScrollCue(scroll).verticalScroll(scroll).padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -39,5 +44,6 @@ fun RulesScreen(variant: VariantDto?, onBack: () -> Unit, modifier: Modifier = M
                 )
             }
         }
+        RulesHandbookSection(onOpenLesson = onOpenLesson)
     }
 }

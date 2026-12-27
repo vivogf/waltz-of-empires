@@ -81,13 +81,15 @@ appId: com.waltzofempires
 - tapOn:
     id: "power:West Francia"
 - tapOn:
+    id: "btn:power-continue"
+- tapOn:
     id: "level:easy"
 - tapOn:
     id: "btn:start"
 - extendedWaitUntil:
     visible:
       id: "phase-label"
-      text: "Spring 843 Movement"
+      text: "^Spring 843$"
     timeout: 30000
 - tapOn:
     id: "btn:menu"

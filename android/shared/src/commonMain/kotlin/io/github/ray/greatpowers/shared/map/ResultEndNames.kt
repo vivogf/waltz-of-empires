@@ -1,9 +1,10 @@
 package io.github.ray.greatpowers.shared.map
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
@@ -21,11 +22,13 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.ray.greatpowers.shared.model.UnitDto
 import io.github.ray.greatpowers.shared.ui.LocalMapCovers
+import io.github.ray.greatpowers.shared.ui.overlaySafe
 import kotlin.math.roundToInt
 
 /** The least room between the two name pills of a pick, in dp. */
@@ -62,11 +65,23 @@ internal fun ResultEndNames(
     fun anchor(node: String) = model.unitAnchor(node) ?: model.unitAnchor(node.substringBefore('/'))
     val centres = remember(model) { model.scAnchors().keys }
     fun reachOf(province: String) = PieceReach.of(province in centres)
-    // The pieces on the board, each with its badge on a centre: a pill takes a side clear of them.
-    val pieces = remember(model, units) {
-        units.mapNotNull { u -> model.unitAnchor(u.province)?.let { Triple(u.province.substringBefore('/'), it, reachOf(u.province.substringBefore('/'))) } }
+    // A centre is either a badge on a piece or an empty dot, never both.
+    val pieces = remember(model, units, layer?.centres, human) {
+        val standing = units.mapNotNull { u ->
+            val province = u.province.substringBefore('/')
+            model.unitAnchor(u.province)?.let { Triple(province, it, reachOf(province)) }
+        }
+        val held = standing.mapTo(HashSet()) { it.first }
+        val radius = PieceSizes.MARK_DP / PieceSizes.TOKEN_DP
+        fun dot(r: Float) = PieceReach(r, r, r, r)
+        val plain = dot(radius)
+        val ring = dot(radius * PieceSizes.REACH_DOT)
+        standing + model.scAnchors().mapNotNull { (id, at) ->
+            if (id in held) null else Triple(id, at, if (human.isNotEmpty() && layer?.centres?.get(id) == human) ring else plain)
+        }
     }
     val covers = LocalMapCovers.current
+    val insets = WindowInsets.overlaySafe
     val origin = remember { floatArrayOf(0f, 0f) }
     // The linked orders' lines as drawn ([plannedResults]), kept for the last fit and zoom step.
     val lines = remember(model, layer, human, focus.linked) { LinkedLines() }
@@ -77,20 +92,43 @@ internal fun ResultEndNames(
                 Text(
                     labels.provinces[province] ?: province,
                     style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFF4EBD8)),
-                    maxLines = 1,
+                    textAlign = TextAlign.Center,
                     modifier = Modifier
                         .clearAndSetSemantics { testTag = "result-name:$province" }
                         .graphicsLayer {
                             alpha = 1f - ProvinceLabelLayout.smoothstep(ProvinceLabelLayout.FADE_FROM, ProvinceLabelLayout.FADE_FULL, viewport.zoom)
                         }
-                        .background(Color(0xE6161F2F), CircleShape)
+                        .background(Color(0xE6161F2F), RoundedCornerShape(12.dp))
                         .padding(horizontal = 8.dp, vertical = 2.dp),
                 )
             }
         },
         modifier = Modifier.fillMaxSize().onGloballyPositioned { val p = it.positionInRoot(); origin[0] = p.x; origin[1] = p.y },
     ) { measurables, constraints ->
-        val pills = measurables.map { it.measure(Constraints()) }
+        // Long names on short screens can fill most of the space beside the results card.
+        // Keep words intact and the text at the requested size.
+        val pills = measurables.map {
+            val word = it.minIntrinsicWidth(Constraints.Infinity)
+            // A single line fits between a button and the results panel in less height.
+            // Give it extra width only when the entire name fits on that line.
+            val single = it.maxIntrinsicWidth(Constraints.Infinity)
+            // Keep long ocean names narrow. At larger text sizes, leave the wider
+            // column available so the extra line does not run into the results card.
+            val width = when {
+                fontScale > 1f -> if (single <= constraints.maxWidth / 4) single else maxOf(constraints.maxWidth / 5, word)
+                single <= constraints.maxWidth / 5 -> single
+                else -> maxOf(constraints.maxWidth / 8, word)
+            }
+            val compact = it.minIntrinsicHeight(word) == it.minIntrinsicHeight(width)
+            it.measure(Constraints(maxWidth = if (compact) word else width))
+        }
+        // The map runs edge to edge. Names stay clear of the visible bars and cutout.
+        val screen = Rect(
+            insets.getLeft(this, layoutDirection).toFloat(),
+            insets.getTop(this).toFloat(),
+            (constraints.maxWidth - insets.getRight(this, layoutDirection)).toFloat(),
+            (constraints.maxHeight - insets.getBottom(this)).toFloat(),
+        )
         layout(constraints.maxWidth, constraints.maxHeight) {
             val v = viewport.current()
             val token = tokenContentPx(tokenPx, v.zoom) * v.zoom
@@ -102,7 +140,7 @@ internal fun ResultEndNames(
                 plannedResults(model, layer, v.fitScale, v.zoom, tokenPx, w, human).filter { it.index in focus.linked }
             }
             fun screen(p: Offset) = Offset(v.offsetX + p.x * v.zoom, v.offsetY + p.y * v.zoom)
-            val polylines = shapes.map { s -> s.points.map(::screen) }
+            val polylines = shapes.flatMap { it.nameObstacles() }.map { it.map(::screen) }
             val joins = shapes.flatMap { s -> listOfNotNull(s.cross, s.join).map(::screen) }
             // Both pills in one pass: the second keeps PILLS_APART off the first.
             val taken = ArrayList<Rect>(pills.size)
@@ -114,12 +152,23 @@ internal fun ResultEndNames(
                     pieces.filter { it.first != province }.map { (_, a, reach) -> pieceBox(v.mapToView(a.x, a.y), reach, token) },
                     taken, polylines, joins, lineReach = w * 2f, markReach = w * 3.5f, pillGap = PILLS_APART.dp.toPx(),
                 )
-                val pill = endNamePill(c, Size(p.width.toFloat(), p.height.toFloat()), above, token, reachOf(province), others, gap, panels)
+                val pill = endNamePill(
+                    c, Size(p.width.toFloat(), p.height.toFloat()), above, token, reachOf(province),
+                    others, gap, panels, screen, preferClearPieces = true,
+                )
                 taken += pill
                 p.place(pill.left.roundToInt(), pill.top.roundToInt())
             }
         }
     }
+}
+
+/** A name must miss the full arrow, including the two corners either side of the shaft. */
+internal fun ResultShape.nameObstacles(): List<List<Offset>> {
+    val arrow = head ?: return listOf(points)
+    val triangle = headTriangle(arrow)
+    val edges = listOf(points, triangle + triangle.first())
+    return if (kind == ResultKind.Retreat) edges + listOf(retreatWings()) else edges
 }
 
 /** The linked orders' result shapes for one fit and plan zoom ([planZoom]); rebuilt when either changes. */
@@ -173,11 +222,19 @@ internal class PillObstacles(
  * side, right, left, and the four corners. Each side is first slid off the HUD panels ([panels],
  * [clearOfCovers]). The first side clear of all [obstacles]; with none, the side that lies on
  * them least ([PillObstacles.cost]: another pill weighs above a linked line, a line above a piece).
+ * A side slid off a panel must still clear its own piece; when every side is crowded, this
+ * matters before distance from the piece and after clashes with other pills and linked lines.
  * Where every side lies on another pill or a linked line (two ends close together, far out), the
  * same sides one pill height farther out may take the pill off them; a near side wins a tie. A
  * side that sliding leaves on a panel (slid off one onto another) loses to every side clear of them.
+ * With [preferClearPieces], try another row before covering a piece or an empty centre.
+ * When every row is crowded, the usual closest placement still wins an equal score.
  */
-internal fun endNamePill(at: Offset, size: Size, above: Boolean, token: Float, own: PieceReach, obstacles: PillObstacles, gap: Float, panels: List<Rect> = emptyList()): Rect {
+internal fun endNamePill(
+    at: Offset, size: Size, above: Boolean, token: Float, own: PieceReach,
+    obstacles: PillObstacles, gap: Float, panels: List<Rect> = emptyList(),
+    screen: Rect? = null, preferClearPieces: Boolean = false,
+): Rect {
     val top = at.y - own.up * token - gap - size.height
     val bottom = at.y + own.down * token + gap
     val rightX = at.x + own.right * token + gap
@@ -192,13 +249,62 @@ internal fun endNamePill(at: Offset, size: Size, above: Boolean, token: Float, o
     val corners = listOf(Offset(rightX, top) to Offset(0f, -1f), Offset(leftX, top) to Offset(0f, -1f), Offset(rightX, bottom) to Offset(0f, 1f), Offset(leftX, bottom) to Offset(0f, 1f))
     val near = vertical + beside + corners
     val step = size.height + gap
-    fun placed(p: Offset) = Rect(clearOfCovers(Rect(p, size), at, panels, gap), size)
-    fun hidden(r: Rect) = panels.any { it.overlaps(r) && !it.contains(at) }
-    val sides = near.map { placed(it.first) } + near.map { (p, out) -> placed(p + out * step) }
+    val ownBox = pieceBox(at, own, token)
+    fun placed(p: Offset): Rect {
+        // A long coastal name may just miss the edge. Slide it in before scoring it;
+        // never pin a label to the screen when its province has already panned away.
+        var x = p.x
+        if (screen != null && screen.contains(at) && size.width <= screen.width) {
+            val inside = x.coerceIn(screen.left, screen.right - size.width)
+            if (p.y <= top || p.y >= bottom || inside >= rightX - gap || inside <= leftX + gap) x = inside
+        }
+        return Rect(clearOfCovers(Rect(Offset(x, p.y), size), at, panels, gap), size)
+    }
+    fun hidden(r: Rect) = panels.any { it.overlaps(r) && !it.contains(at) } ||
+        (screen != null && screen.contains(at) && (r.left < screen.left || r.top < screen.top || r.right > screen.right || r.bottom > screen.bottom))
+    val diagonal = corners.map { (p, _) -> placed(Offset(p.x + if (p.x == rightX) step else -step, p.y)) }
+    val sides = near.map { placed(it.first) } + near.map { (p, out) -> placed(p + out * step) } + diagonal
     val costs = sides.map(obstacles::cost)
-    val clear = sides.indices.take(near.size).firstOrNull { !hidden(sides[it]) && costs[it].first == 0 && costs[it].second == 0f && costs[it].third == 0f }
+    val clearSides = if (preferClearPieces) sides.indices else near.indices
+    fun clearOfOwn(i: Int) = !hidden(sides[i]) && !sides[i].overlaps(ownBox)
+    val clear = clearSides.firstOrNull { clearOfOwn(it) && costs[it].first == 0 && costs[it].second == 0f && costs[it].third == 0f }
     if (clear != null) return sides[clear]
-    return sides[sides.indices.minWith(compareBy<Int>({ hidden(sides[it]) }, { costs[it].first }, { costs[it].second }, { it >= near.size }, { costs[it].third }))]
+    // A multi-line label can fit between the edges of two panels but not along any
+    // of the usual directions. Keep every existing unobstructed placement.
+    if (screen != null && screen.contains(at) && panels.isNotEmpty() &&
+        (preferClearPieces || sides.indices.none { clearOfOwn(it) && costs[it].first == 0 && costs[it].second == 0f })) {
+        val xs = panels.flatMap { listOf(it.right + gap, it.left - gap - size.width) } +
+            listOf(midX, leftX, rightX, screen.left, screen.right - size.width)
+        val ys = panels.flatMap { listOf(it.bottom + gap, it.top - gap - size.height) } +
+            listOf(midY, top, bottom, screen.top, screen.bottom - size.height)
+        val ownRoom = ownBox.inflate(gap)
+        val aligned = xs.distinct().flatMap { x -> ys.distinct().map { y -> Rect(Offset(x, y), size) } }
+            .filter { !hidden(it) && !it.overlaps(ownRoom) && it.inflate(step + gap).contains(at) }
+            .sortedBy { (it.center - at).getDistanceSquared() }
+        for (r in aligned) {
+            val cost = obstacles.cost(r)
+            if (cost.first == 0 && cost.second == 0f && cost.third == 0f) return r
+        }
+        // At the edge, a linked line can cross every near side. Try one more
+        // step out or sideways before allowing a name to cover the order.
+        if (obstacles.lines.isNotEmpty()) {
+            val extra = near.flatMap { (p, out) ->
+                val side = Offset(-out.y, out.x) * step
+                val far = p + out * step
+                listOf(placed(far + out * step), placed(far + side), placed(far - side))
+            }.distinct().filter { !hidden(it) && !it.overlaps(ownRoom) }
+                .sortedBy { (it.center - at).getDistanceSquared() }
+            for (r in extra) {
+                val cost = obstacles.cost(r)
+                if (cost.first == 0 && cost.second == 0f && cost.third == 0f) return r
+            }
+        }
+    }
+    val best = sides.indices.minWith(compareBy<Int>(
+        { hidden(sides[it]) }, { costs[it].first }, { costs[it].second },
+        { sides[it].overlaps(ownBox) }, { it >= near.size }, { costs[it].third },
+    ))
+    return sides[best]
 }
 
 /** The length of segment [a]–[b] inside [r] (Liang–Barsky clipping). */

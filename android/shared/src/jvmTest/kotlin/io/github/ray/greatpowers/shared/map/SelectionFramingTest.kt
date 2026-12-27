@@ -16,6 +16,111 @@ import kotlin.test.assertTrue
 
 /** The selection camera's framing rule (architecture §13 "Selection camera", VAL-UI-030/031). */
 class SelectionFramingTest {
+    @Test
+    fun aLongOrderCanStraddleTwoFreeAreasWithoutChangingZoom() {
+        val safe = Rect(16f, 16f, 1264f, 584f)
+        val panels = listOf(
+            Rect(0f, 0f, 986f, 64f), Rect(1168f, 0f, 1280f, 96f),
+            Rect(16f, 112f, 736f, 464f), Rect(0f, 480f, 1168f, 600f),
+        )
+        fun shift(points: List<Offset>) = SelectionFraming.resultShift(points, safe, panels, 16f)
+        for (points in listOf(
+            listOf(Offset(860.7f, 288f), Offset(800f, -69.8f)),
+            listOf(Offset(510f, 521.4f), Offset(522.8f, 419.3f), Offset(80.3f, 502f)),
+            listOf(Offset(851.8f, 32f), Offset(985.4f, 584f)),
+        )) {
+            val move = shift(points)
+            for (p in points) {
+                val a = p + move
+                assertTrue(a.x in 16f..1264f && a.y in 16f..584f && panels.none { it.contains(a) }, "$a still blocked")
+            }
+        }
+        // Rio to the South Atlantic leaves just 16 px to share between the two ends.
+        val longMove = shift(listOf(Offset(851.8f, 32f), Offset(985.4f, 584f)))
+        assertTrue(32f + longMove.y >= 23.9f && 584f + longMove.y <= 576.1f, "edge-clipped token: $longMove")
+        assertEquals(Offset.Zero, shift(listOf(Offset(900f, 300f), Offset(1050f, 350f))))
+        assertEquals(Offset.Zero, shift(listOf(Offset(800f, -50f), Offset(800f, 600f))))
+    }
+
+    @Test
+    fun aRetreatAcrossThePacificKeepsBothFleetsClearOfTheCard() {
+        val safe = Rect(16f, 16f, 1264f, 584f)
+        val panels = listOf(
+            Rect(0f, 480f, 1168f, 600f), Rect(16f, 352f, 976f, 464f),
+            Rect(0f, 0f, 854f, 64f), Rect(1168f, 0f, 1280f, 96f),
+        )
+        val base = MapViewState(1.1629316f, 734.5851f, 48.03149f, 0.3125f)
+        val alaska = Offset(180.1f, 308f)
+        val bering = Offset(3987.9f, 479.3f)
+        val pacific = Offset(854.9f, 1435.7f)
+        for (start in listOf(alaska, pacific)) for (user in listOf(0.9f, 1.008f)) {
+            val to = SelectionFraming.fitRetreat(base, start, bering, user, safe, panels, 16f)
+            assertTrue(to.zoom in user..base.zoom && to.zoom < base.zoom, "zoom ${to.zoom}")
+            for (p in listOf(start, bering)) {
+                val at = to.mapToView(p.x, p.y)
+                assertTrue(safe.contains(at) && panels.none { it.inflate(15f).contains(at) }, "$at blocked")
+            }
+        }
+        // This distance cannot fit at the last pinch. A result must never override it.
+        assertEquals(base, SelectionFraming.fitRetreat(base, alaska, bering, base.zoom, safe, panels, 16f))
+    }
+
+    @Test
+    fun aRetreatCanSlideClearOfACardThatCoversOnlyTheMiddleOfItsPath() {
+        val safe = Rect(16f, 16f, 1264f, 584f)
+        val card = Rect(450f, 260f, 720f, 420f)
+        val base = MapViewState(2f, 0f, 0f, 1f)
+        val a = Offset(100f, 150f)
+        val b = Offset(510f, 150f)
+        for (user in listOf(1f, base.zoom)) {
+            val moved = SelectionFraming.fitRetreat(base, a, b, user, safe, listOf(card), 16f)
+            assertEquals(base.zoom, moved.zoom)
+            val y = moved.mapToView(a.x, a.y).y
+            assertTrue(y < card.top || y > card.bottom, "line at $y under card")
+            assertEquals(moved, SelectionFraming.fitRetreat(moved, a, b, user, safe, listOf(card), 16f))
+        }
+    }
+
+    @Test
+    fun anAutoFramedRetreatClearsTheBadgeWithoutOverridingAPinch() {
+        val safe = Rect(16f, 16f, 1264f, 584f)
+        val card = Rect(16f, 284f, 600f, 464f)
+        val start = Offset(1094f, 961f)
+        val end = Offset(1000f, 1000f)
+        fun view(zoom: Float, x: Float, y: Float) =
+            MapViewState(zoom, x - end.x * zoom, y - end.y * zoom, 1f)
+        // At density 2 the badge extends past the initial 32 px margin at this zoom.
+        val base = view(3.2f, 634f, 300f)
+        val width = PieceSizes.TOKEN_DP * 2f * PieceSizes.screenScale(base.zoom)
+        val left = PieceReach.OnCentre.left * width
+        assertTrue(634f - left < card.right)
+        val framed = SelectionFraming.fitRetreat(base, start, end, 1f, safe, listOf(card), 16f)
+        assertEquals(base.zoom, framed.zoom)
+        assertTrue(framed.mapToView(end.x, end.y).x - left >= card.right)
+        assertTrue(abs(framed.offsetX - base.offsetX) <= width)
+        val small = Rect(16f, 284f, 216f, 464f)
+        for (zoom in listOf(4f, 8f)) {
+            val manual = view(zoom, 250f, 400f)
+            assertEquals(manual, SelectionFraming.fitRetreat(manual, start, end, zoom, safe, listOf(small), 16f))
+        }
+    }
+
+    @Test
+    fun aTurnIntoASplitCoastLeavesRoomForTheChevronBesideTheCard() {
+        // Measured at 1280 x 600 for the North Sea fleet entering Northumbria's east coast.
+        val safe = Rect(16f, 16f, 1264f, 584f)
+        val card = Rect(16f, 284f, 736f, 464f)
+        val base = MapViewState(3.1169522f, 0f, 0f, 1f)
+        val start = Offset(934.9f, 174.6f) / base.zoom
+        val end = Offset(800f, 398.7f) / base.zoom
+        val leftWing = Offset(739.78f, 359.65f) / base.zoom
+        val radius = 6.76f
+        val framed = SelectionFraming.fitRetreat(base, start, end, .9f, safe, listOf(card), 16f, splitCoast = true)
+        assertEquals(base.zoom, framed.zoom)
+        assertTrue(framed.mapToView(leftWing.x, leftWing.y).x - radius >= card.right)
+        assertEquals(framed, SelectionFraming.fitRetreat(framed, start, end, .9f, safe, listOf(card), 16f, splitCoast = true))
+    }
+
     // A 1000 × 1000 map in a 2000 × 1000 view: fit 1.0, the map 1000 px wide and centred at 1×.
     private val fit = 1f
     private val free = Rect(40f, 100f, 1960f, 900f)

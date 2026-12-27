@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import kotlin.math.abs
+import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
@@ -45,7 +46,7 @@ data class PanSlack(val left: Float = 0f, val top: Float = 0f, val right: Float 
 /**
  * Zoom and pan of the map. Zoom 1 = fit-screen: the whole map is visible inside the viewport
  * (the map area), scale `min(viewWidth / mapWidth, viewHeight / mapHeight)`; zoom is kept in
- * [MIN_ZOOM]..[MAX_ZOOM]. Each axis is bounded on its own: where the scaled map is larger than
+ * [MIN_ZOOM]..[MAX_MANUAL_ZOOM] by manual gestures. Each axis is bounded on its own: where the scaled map is larger than
  * the viewport it covers the viewport, where it is smaller it is centred.
  *
  * With a [focus] (map pixels) the first size opens the default view (architecture §13):
@@ -62,7 +63,13 @@ data class PanSlack(val left: Float = 0f, val top: Float = 0f, val right: Float 
  * [moving] is true from the first [gesture] step until [settle].
  */
 @Stable
-class MapViewport(val mapWidth: Int, val mapHeight: Int, val focus: Offset? = null, val table: Boolean = false) {
+class MapViewport(
+    val mapWidth: Int,
+    val mapHeight: Int,
+    val focus: Offset? = null,
+    val table: Boolean = false,
+    private val adaptToRotation: Boolean = table,
+) {
     /** The farthest zoom: [MIN_ZOOM], or [TABLE_MIN_ZOOM] with a [table]. */
     val minZoom: Float = if (table) TABLE_MIN_ZOOM else MIN_ZOOM
     var viewWidth by mutableFloatStateOf(0f)
@@ -89,6 +96,7 @@ class MapViewport(val mapWidth: Int, val mapHeight: Int, val focus: Offset? = nu
         private set
 
     fun aimAt(to: MapViewState?) {
+        if (to != null) programmaticMove = true
         aim = to
     }
 
@@ -133,6 +141,75 @@ class MapViewport(val mapWidth: Int, val mapHeight: Int, val focus: Offset? = nu
      */
     var selectionSlack = PanSlack.None
 
+    private data class PortraitPan(
+        val top: Float,
+        val bottom: Float,
+        val first: Float,
+        val last: Float,
+        val pieceReach: Float,
+    )
+
+    private var portraitPan: PortraitPan? = null
+
+    private var lastLandscape: Boolean? = null
+    private var programmaticMove = false
+    private val openingCamera: Boolean
+        get() = touches == 0L && gestureSteps == 0L && !programmaticMove
+
+    internal var sizeRevision by mutableStateOf(0L)
+        private set
+    internal var orientationRevision = 0L
+        private set
+    internal var openingRotation = 0L
+        private set
+
+    /** Extra vertical pan for pieces that the measured portrait HUD would otherwise cover. */
+    internal fun setPortraitPan(top: Float, bottom: Float, pieces: List<Offset>, pieceReach: Float) {
+        portraitPan = if (pieces.isEmpty()) null else PortraitPan(
+            top, bottom, pieces.minOf { it.y }, pieces.maxOf { it.y }, pieceReach,
+        )
+    }
+
+    /** Adjust the initial position by the smallest vertical shift that clears the player's pieces. */
+    internal fun clearPortraitOpening(pieces: List<Offset>) {
+        val room = portraitPan ?: return
+        if (pieces.isEmpty() || viewHeight <= viewWidth || !openingCamera) return
+        val fit = fitScale
+        val reach = room.pieceReach * PieceSizes.screenScale(zoom)
+        val first = pieces.minOf { it.y }
+        val last = pieces.maxOf { it.y }
+        val top = room.top + reach
+        val bottom = viewHeight - room.bottom - reach
+        if (top >= bottom) return
+        val currentScale = fit * zoom
+        if (first * currentScale + offsetY >= top && last * currentScale + offsetY <= bottom) return
+        val span = last - first
+        val targetZoom = if (span > 0f) min(zoom, (bottom - top) / (span * fit)).coerceAtLeast(minZoom) else zoom
+        val scale = fit * targetZoom
+        val targetReach = room.pieceReach * PieceSizes.screenScale(targetZoom)
+        val lower = room.top + targetReach - first * scale
+        val upper = viewHeight - room.bottom - targetReach - last * scale
+        val x = if (targetZoom == zoom) offsetX else {
+            viewWidth / 2f - (viewWidth / 2f - offsetX) * targetZoom / zoom
+        }
+        val y = if (lower <= upper) offsetY.coerceIn(lower, upper) else (lower + upper) / 2f
+        positionCamera(targetZoom, x, y, 1f)
+        settle()
+    }
+
+    private fun portraitSlack(v: MapViewState): PanSlack {
+        val room = portraitPan ?: return PanSlack.None
+        if (viewWidth >= viewHeight) return PanSlack.None
+        val reach = room.pieceReach * PieceSizes.screenScale(v.zoom)
+        if (room.top + room.bottom + 2f * reach >= viewHeight) return PanSlack.None
+        val scale = v.fitScale * v.zoom
+        val bottom = viewHeight - mapHeight * scale
+        return PanSlack(
+            top = (room.top + reach - room.first * scale - max(0f, bottom / 2f)).coerceAtLeast(0f),
+            bottom = (min(bottom, bottom / 2f) - (viewHeight - room.bottom - reach - room.last * scale)).coerceAtLeast(0f),
+        )
+    }
+
     // The zoom when the fingers of the current gesture went down; NaN between gestures.
     private var pinchFrom = Float.NaN
 
@@ -148,32 +225,51 @@ class MapViewport(val mapWidth: Int, val mapHeight: Int, val focus: Offset? = nu
     val fitHeight: Float get() = mapHeight * fitScale
 
     fun resize(width: Float, height: Float) {
-        if (width == viewWidth && height == viewHeight) return
+        if (width <= 0f || height <= 0f || width == viewWidth && height == viewHeight) return
         val first = viewWidth == 0f
+        // A square intermediate layout has no orientation of its own.
+        val landscape = (width > height).takeIf { width != height }
+        val rotated = lastLandscape != null && landscape != null && lastLandscape != landscape
+        if (landscape != null) lastLandscape = landscape
+        if (rotated) orientationRevision++
+        val reframe = adaptToRotation && rotated && focus != null && openingCamera
+        val centre = if (adaptToRotation && !first && !reframe) {
+            current().viewToMap(Offset(viewWidth / 2f, viewHeight / 2f))
+        } else null
         viewWidth = width
         viewHeight = height
-        if (first) {
-            zoom = minZoom
-            offsetX = 0f
-            offsetY = 0f
-            if (focus != null) {
-                val fit = fitScale
-                // The default view shows map only: the table margin is for the player to pull in, so
-                // a map wider than the view (no letterbox without a table) covers its height too.
-                zoom = coverWidthZoom(mapWidth, mapHeight, width, height)
-                if (table) zoom = max(zoom, (height / (mapHeight * fit)).coerceAtMost(MAX_ZOOM))
-                offsetX = clampOffset(width / 2f - focus.x * fit * zoom, mapWidth * fit * zoom, width)
-                offsetY = clampOffset(height / 2f - focus.y * fit * zoom, mapHeight * fit * zoom, height)
+        sizeRevision++
+        when {
+            first || reframe -> {
+                openAtFocus()
+                if (reframe) openingRotation++
             }
-            userZoom = minZoom
+            centre != null -> {
+                val scale = fitScale * zoom
+                offsetX = width / 2f - centre.x * scale
+                offsetY = height / 2f - centre.y * scale
+            }
         }
         clamp()
         settle()
     }
 
+    private fun openAtFocus() {
+        zoom = minZoom
+        offsetX = 0f
+        offsetY = 0f
+        if (focus == null) return
+        val fit = fitScale
+        // The default view shows map only: the table margin is for the player to pull in.
+        zoom = coverWidthZoom(mapWidth, mapHeight, viewWidth, viewHeight)
+        if (table) zoom = max(zoom, (viewHeight / (mapHeight * fit)).coerceAtMost(MAX_ZOOM))
+        offsetX = clampOffset(viewWidth / 2f - focus.x * fit * zoom, mapWidth * fit * zoom, viewWidth)
+        offsetY = clampOffset(viewHeight / 2f - focus.y * fit * zoom, mapHeight * fit * zoom, viewHeight)
+    }
+
     /** Applies one gesture step: zoom by [zoomChange] around [centroid] (viewport pixels), then move by [pan]. */
     fun gesture(centroid: Offset, pan: Offset, zoomChange: Float) {
-        val newZoom = (zoom * zoomChange).coerceIn(minZoom, MAX_ZOOM)
+        val newZoom = (zoom * zoomChange).coerceIn(minZoom, MAX_MANUAL_ZOOM)
         val k = newZoom / zoom
         offsetX = centroid.x - (centroid.x - offsetX) * k + pan.x
         offsetY = centroid.y - (centroid.y - offsetY) * k + pan.y
@@ -189,6 +285,13 @@ class MapViewport(val mapWidth: Int, val mapHeight: Int, val focus: Offset? = nu
         gestureSteps++
         if (aim != null) aim = null
         if (!moving) moving = true
+    }
+
+    /** Zooms around the cursor and keeps that zoom when the selection camera resumes. */
+    internal fun wheelZoom(at: Offset, scroll: Float) {
+        gesture(at, Offset.Zero, exp(-0.16f * scroll.coerceIn(-6f, 6f)))
+        userZoom = zoom
+        settle()
     }
 
     /** A finger went down on the map. */
@@ -207,11 +310,17 @@ class MapViewport(val mapWidth: Int, val mapHeight: Int, val focus: Offset? = nu
     }
 
     /**
-     * Jumps to zoom [zoom] at offset ([x], [y]), clamped like a gesture; the caller settles.
+     * Jumps to zoom [zoom] at offset ([x], [y]); the caller settles. A camera move may
+     * keep a higher manually chosen zoom, but it cannot choose one on its own.
      * [margin] is the share of the table margin the view may show (1 = all, as a gesture).
      */
     fun moveTo(zoom: Float, x: Float, y: Float, margin: Float = 1f) {
-        this.zoom = zoom.coerceIn(minZoom, MAX_ZOOM)
+        programmaticMove = true
+        positionCamera(zoom, x, y, margin)
+    }
+
+    private fun positionCamera(zoom: Float, x: Float, y: Float, margin: Float) {
+        this.zoom = zoom.coerceIn(minZoom, cameraZoomLimit(userZoom))
         offsetX = x
         offsetY = y
         clamp(margin)
@@ -259,10 +368,11 @@ class MapViewport(val mapWidth: Int, val mapHeight: Int, val focus: Offset? = nu
     fun clamped(v: MapViewState, with: PanSlack = PanSlack.None): MapViewState {
         val s = v.fitScale * v.zoom
         val m = tableMargin(s)
+        val vertical = with.union(portraitSlack(v))
         return MapViewState(
             v.zoom,
             clampOffset(v.offsetX, mapWidth * s, viewWidth, with.left, with.right, m),
-            clampOffset(v.offsetY, mapHeight * s, viewHeight, with.top, with.bottom, m),
+            clampOffset(v.offsetY, mapHeight * s, viewHeight, vertical.top, vertical.bottom, m),
             v.fitScale,
         )
     }
@@ -278,20 +388,24 @@ class MapViewport(val mapWidth: Int, val mapHeight: Int, val focus: Offset? = nu
         return (max(max(u.left, u.right), max(u.top, u.bottom)) / m).coerceIn(0f, 1f)
     }
 
-    // The pan bounds are the map and, with a table, its margin; never padded by the HUD
-    // (architecture §13): a province under the HUD at zoom 1 is reached at 2× after a pan or
-    // through its semantics node. The selection camera's [slack] widens them while a unit is
-    // selected.
+    // The table margin and camera slack remain independent of the limited portrait piece room.
     private fun clamp(marginShare: Float = 1f) {
         val m = tableMargin() * marginShare.coerceIn(0f, 1f)
+        val vertical = slack.union(portraitSlack(current()))
         offsetX = clampOffset(offsetX, fitWidth * zoom, viewWidth, slack.left, slack.right, m)
-        offsetY = clampOffset(offsetY, fitHeight * zoom, viewHeight, slack.top, slack.bottom, m)
+        offsetY = clampOffset(offsetY, fitHeight * zoom, viewHeight, vertical.top, vertical.bottom, m)
     }
 
     companion object {
         /** Fit-screen: the farthest zoom of a map without a table. */
         const val MIN_ZOOM = 1f
+        /** The upper limit for automatic zoom and the existing raster detail levels. */
         const val MAX_ZOOM = 4f
+
+        const val MAX_MANUAL_ZOOM = 8f
+
+        /** Automatic framing can keep, but cannot exceed, an extra zoom chosen by the player. */
+        internal fun cameraZoomLimit(userZoom: Float): Float = userZoom.coerceIn(MAX_ZOOM, MAX_MANUAL_ZOOM)
 
         /** The farthest zoom of a map on a table: the map with its frame fits the view, table around it. */
         const val TABLE_MIN_ZOOM = 0.9f

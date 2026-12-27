@@ -123,7 +123,7 @@ class SavesRealCoreTest {
         assertEquals("Fall 1901 Movement", entry.phaseLabel)
         assertTrue(entry.updatedAt.isNotEmpty())
         // The phase label on screen matches the file and the index.
-        assertEquals("Fall 1901 Movement", d.text("phase-label"))
+        assertEquals("Fall 1901", d.text("phase-label"))
         d.close()
     }
 
@@ -330,7 +330,7 @@ class SavesRealCoreTest {
         rule.waitUntil(30_000) {
             (app().game.state.value as? GameUiState.Ready) != null && app().game.saveId == id && app().game.orders.value.entry != null
         }
-        assertEquals("Spring 1902 Movement", d.text("phase-label"))
+        assertEquals("Spring 1902", d.text("phase-label"))
         assertTrue(d.tags("unit:").isNotEmpty())
         assertTrue(d.tags("order-row:").isNotEmpty())
         // One Ready completes an Advance and the file is rewritten (updated time moves).

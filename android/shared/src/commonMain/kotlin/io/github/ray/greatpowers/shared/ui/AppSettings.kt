@@ -19,13 +19,38 @@ enum class TextSize(val id: String, val scale: Float) {
     }
 }
 
+/** The language of labels drawn on the map, with stable IDs for persistence. */
+enum class MapLabelLanguage(val id: String) {
+    Auto("auto"),
+    Russian("ru"),
+    English("en");
+
+    companion object {
+        fun fromId(id: String?): MapLabelLanguage = entries.firstOrNull { it.id == id } ?: Auto
+    }
+}
+
+val LocalMapLabelLanguage = staticCompositionLocalOf { MapLabelLanguage.Auto }
+
 /**
  * Player preferences the UI reads. [animation] is on unless the player turns it off;
  * [colorBlind] draws territory patterns and power letters on units; [textSize] scales UI text.
  */
 interface AppSettings {
+    /** Language for labels drawn on the map. */
+    val mapLabelLanguage: StateFlow<MapLabelLanguage>
+    fun setMapLabelLanguage(language: MapLabelLanguage)
+
     val animation: StateFlow<Boolean>
     fun setAnimation(on: Boolean)
+
+    val audioAvailable: Boolean get() = true
+
+    val music: StateFlow<Boolean>
+    fun setMusic(on: Boolean)
+
+    val soundEffects: StateFlow<Boolean>
+    fun setSoundEffects(on: Boolean)
 
     val colorBlind: StateFlow<Boolean>
     fun setColorBlind(on: Boolean)
@@ -62,11 +87,30 @@ class MemoryAppSettings(
     orderLabels: Boolean = true,
     leftHanded: Boolean = false,
     reliefNear: Boolean = false,
+    mapLabelLanguage: MapLabelLanguage = MapLabelLanguage.Auto,
 ) : AppSettings {
     private val _animation = MutableStateFlow(start)
     override val animation: StateFlow<Boolean> = _animation.asStateFlow()
     override fun setAnimation(on: Boolean) {
         _animation.value = on
+    }
+
+    private val _mapLabelLanguage = MutableStateFlow(mapLabelLanguage)
+    override val mapLabelLanguage: StateFlow<MapLabelLanguage> = _mapLabelLanguage.asStateFlow()
+    override fun setMapLabelLanguage(language: MapLabelLanguage) {
+        _mapLabelLanguage.value = language
+    }
+
+    private val _music = MutableStateFlow(true)
+    override val music: StateFlow<Boolean> = _music.asStateFlow()
+    override fun setMusic(on: Boolean) {
+        _music.value = on
+    }
+
+    private val _soundEffects = MutableStateFlow(true)
+    override val soundEffects: StateFlow<Boolean> = _soundEffects.asStateFlow()
+    override fun setSoundEffects(on: Boolean) {
+        _soundEffects.value = on
     }
 
     private val _colorBlind = MutableStateFlow(colorBlind)

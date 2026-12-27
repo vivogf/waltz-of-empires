@@ -95,7 +95,7 @@ class MapListTest {
 
     @Test
     fun mapsAreOneVerticalListWithACountAndNoSidewaysHint() {
-        for ((locale, subtitle) in listOf("en" to "Choose a map (12 in all)", "ru" to "Выберите карту (всего 12)")) runAt(TestScreen.OPPO_IMMERSIVE, locale) {
+        for ((locale, subtitle) in listOf("en" to "Choose a map (14 in all)", "ru" to "Выберите карту (всего 14)")) runAt(TestScreen.OPPO_IMMERSIVE, locale) {
             sheet()
             assertEquals(subtitle, text("choose-map"), locale)
             onNodeWithTag("map-cards").assertExistsCompat()

@@ -25,6 +25,20 @@ class ProvinceNameFormsTest {
         assertEquals(emptyList(), shorterProvinceNames("NYC", null))
     }
 
+    @Test
+    fun crowdedNamesHaveDistinctShortForms() {
+        assertEquals(listOf("Озе. Эри", "Эри"), shorterProvinceNames("Озеро Эри", null))
+        assertEquals(listOf("Озе. Гур.", "Гурон"), shorterProvinceNames("Озеро Гурон", null))
+        assertEquals(listOf("Зал. Фон.", "Фонсека"), shorterProvinceNames("Залив Фонсека", null))
+        assertEquals(listOf("Зал. Свя. Лав.", "Св. Лавр."), shorterProvinceNames("Залив Святого Лаврентия", null))
+        assertEquals(listOf("Лос-Анд.", "ЛА"), shorterProvinceNames("Лос-Анджелес", null))
+        assertEquals(listOf("Озе. Эри", "Э."), shorterProvinceNames("Озеро Эри", "Э."))
+        // No bare-name fallback where it would name the adjacent province or the other Washington.
+        assertEquals(listOf("Озе. Онт."), shorterProvinceNames("Озеро Онтарио", null))
+        assertEquals(listOf("Озе. Мич."), shorterProvinceNames("Озеро Мичиган", null))
+        assertEquals(listOf("Ваш. (окр. Кол.)"), shorterProvinceNames("Вашингтон (округ Колумбия)", null))
+    }
+
     private fun rect(x0: Int, y0: Int, x1: Int, y1: Int) = intArrayOf(x0, y0, x1, y0, x1, y1, x0, y1)
 
     @Test

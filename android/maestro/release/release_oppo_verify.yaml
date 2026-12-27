@@ -12,7 +12,7 @@ appId: com.waltzofempires
 - extendedWaitUntil:
     visible:
       id: "phase-label"
-      text: "${PHASE}"
+      text: "^${PHASE}$"
     timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: oppo-07-continued

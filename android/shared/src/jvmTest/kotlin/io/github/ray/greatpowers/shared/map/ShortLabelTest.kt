@@ -1,6 +1,5 @@
 package io.github.ray.greatpowers.shared.map
 
-import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -60,16 +59,33 @@ class ShortLabelTest {
     }
 
     @Test
-    fun crowdedShippedMapsFlagShortLabelsAndEveryShortNameBelongsToAFlaggedLabel() {
-        val flagged = listOf("atlanticcolonies", "civilwar", "wwii").associateWith { m -> shipped(m).provinces.filter { it.label.short }.map { it.id }.toSet() }
+    fun everyShortResourceIsDrawnAlwaysOrIsAnAvailableFallback() {
+        val boards = listOf("atlanticcolonies", "civilwar", "wwii").associateWith(::shipped)
+        val flagged = boards.mapValues { (_, map) -> map.provinces.filter { it.label.short }.map { it.id }.toSet() }
+        // These waters keep the full name when it fits. Their short form is never forced.
+        val optional = setOf(
+            "atlanticcolonies_eca", "civilwar_lon", "civilwar_wcs", "wwii_nas", "wwii_sas",
+        )
         assertTrue("nje" in flagged.getValue("civilwar"), "civilwar New Jersey is drawn short")
         flagged.forEach { (m, ids) -> assertTrue(ids.isNotEmpty(), "$m has no short label") }
         for (locale in listOf("values", "values-ru")) {
-            val keys = Regex("""<string name="(prov_short_[^"]+)">""").findAll(File("src/commonMain/composeResources/$locale/strings.xml").readText()).map { it.groupValues[1] }
-            for (k in keys) {
-                val (m, id) = k.removePrefix("prov_short_").split("_", limit = 2)
-                assertTrue(id in flagged[m].orEmpty(), "$locale $k names no short label")
+            val strings = NameInk.strings(locale)
+            val fallbacks = mutableSetOf<String>()
+            for ((key, text) in strings.filterKeys { it.startsWith("prov_short_") }) {
+                val name = key.removePrefix("prov_short_")
+                val (m, id) = name.split("_", limit = 2)
+                val p = boards.getValue(m).provinces.single { it.id == id }
+                assertTrue(text.isNotBlank(), "$locale $key is blank")
+                if (id in flagged.getValue(m)) {
+                    assertEquals(text, NameInk.text(m, p, strings), "$locale $key")
+                } else {
+                    val full = strings.getValue(provinceNameKey(m, id))
+                    assertEquals(full, NameInk.text(m, p, strings), "$locale $key")
+                    assertTrue(text in NameInk.shorter(m, p, strings), "$locale $key is not a usable short form")
+                    fallbacks += name
+                }
             }
+            assertEquals(optional, fallbacks, "$locale unexpected or missing fallback")
         }
     }
 }

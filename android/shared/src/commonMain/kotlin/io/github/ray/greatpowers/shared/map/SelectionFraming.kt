@@ -77,6 +77,123 @@ data class ArcRoom(val side: ArcSide, val depth: Float, val halfSpan: Float = 0f
  *    the map does not move while the whole new set is in the free area and the unit in its home.
  */
 object SelectionFraming {
+    /**
+     * A long order may fit around the panels even when it cannot fit inside one rectangular
+     * strip. At fixed zoom the nearest free translation is on an edge of a panel or the screen,
+     * or zero along that axis. For a retreat also keep the connecting segment clear.
+     * This small set of candidates does not try to find every possible diagonal shift.
+     */
+    internal fun resultShift(
+        points: List<Offset>, safe: Rect, panels: List<Rect>, margin: Float, route: Boolean = false,
+    ): Offset {
+        if (points.size !in 1..3) return Offset.Zero
+        fun clear(shift: Offset, boxes: List<Rect>): Boolean =
+            if (route) boxes.none { it.cuts(points.first() + shift, points.last() + shift) }
+            else points.none { p -> boxes.any { it.contains(p + shift) } }
+        if (points.all { safe.contains(it) } && clear(Offset.Zero, panels)) return Offset.Zero
+        val minX = points.minOf { it.x }
+        val maxX = points.maxOf { it.x }
+        val minY = points.minOf { it.y }
+        val maxY = points.maxOf { it.y }
+        // If the order nearly spans the screen, share the last few pixels between both ends.
+        val room = min(safe.width - (maxX - minX), safe.height - (maxY - minY))
+        val inset = (room / 2f - 0.01f).coerceIn(0f, margin)
+        for (pad in listOf(margin * 2f, margin, inset, 0f).distinct()) {
+            val left = safe.left + pad - minX
+            val right = safe.right - pad - maxX
+            val top = safe.top + pad - minY
+            val bottom = safe.bottom - pad - maxY
+            if (left > right || top > bottom) continue
+            val xs = mutableSetOf(0f.coerceIn(left, right))
+            val ys = mutableSetOf(0f.coerceIn(top, bottom))
+            val edges = panels.distinct().map { it.inflate(max(margin, pad)) }
+            // Open edges allow a point exactly one margin away from a panel.
+            val blocked = edges.map { it.deflate(0.01f) }
+            for (r in edges) for (p in points) {
+                xs += (r.left - p.x).coerceIn(left, right)
+                xs += (r.right - p.x).coerceIn(left, right)
+                ys += (r.top - p.y).coerceIn(top, bottom)
+                ys += (r.bottom - p.y).coerceIn(top, bottom)
+            }
+            var best: Offset? = null
+            for (x in xs) for (y in ys) {
+                val shift = Offset(x, y)
+                if (best != null && shift.getDistanceSquared() >= best.getDistanceSquared()) continue
+                if (clear(shift, blocked)) best = shift
+            }
+            if (best != null) return best
+        }
+        return Offset.Zero
+    }
+
+    // Separate a line segment from a panel on x, y or the normal to the line.
+    private fun Rect.cuts(a: Offset, b: Offset): Boolean {
+        if (a == b) return contains(a)
+        if (max(a.x, b.x) <= left || min(a.x, b.x) >= right ||
+            max(a.y, b.y) <= top || min(a.y, b.y) >= bottom) return false
+        val d = b - a
+        val p = center - a
+        return abs(d.x * p.y - d.y * p.x) * 2f < abs(d.x) * height + abs(d.y) * width
+    }
+
+    /** For a retreat keep space for both pieces and the arrow joining them, down to the last pinch. */
+    internal fun fitRetreat(
+        base: MapViewState, unit: Offset, target: Offset, userZoom: Float,
+        safe: Rect, panels: List<Rect>, margin: Float, splitCoast: Boolean = false,
+    ): MapViewState {
+        val floor = minOf(userZoom, base.zoom)
+        // At a manual close-up, keep the current pan if both centres already have room.
+        fun hasRoom(node: Offset): Boolean {
+            val p = base.mapToView(node.x, node.y)
+            return safe.inflate(0.01f).contains(p) && panels.none { it.inflate(margin - 0.01f).contains(p) }
+        }
+        val keepPieces = base.zoom == floor && hasRoom(unit) && hasRoom(target)
+        // Curved orders can skirt the corner of a panel even when their chord grazes it.
+        if (keepPieces) {
+            val a = base.mapToView(unit.x, unit.y)
+            val b = base.mapToView(target.x, target.y)
+            if (panels.none { it.deflate(margin).cuts(a, b) }) return base
+        }
+        val steps = if (base.zoom == floor) 0 else 8
+        // Keep the badge and the piece clear first. When the player has zoomed too
+        // close for that, favour the body, then at least both ends of the arrow.
+        for (step in 0..(steps + 2)) {
+            val zoom = if (step >= steps) floor else base.zoom - (base.zoom - floor) * step / steps
+            val ratio = zoom / base.zoom
+            val centre = safe.center
+            val view = if (zoom == base.zoom) base else base.copy(zoom = zoom,
+                offsetX = centre.x + (base.offsetX - centre.x) * ratio,
+                offsetY = centre.y + (base.offsetY - centre.y) * ratio)
+            val a = view.mapToView(unit.x, unit.y)
+            val b = view.mapToView(target.x, target.y)
+            val pad = when {
+                step <= steps -> 2f * margin
+                step == steps + 1 -> margin * PieceSizes.screenScale(zoom)
+                keepPieces -> return base
+                else -> margin / 4f
+            }
+            val area = safe.deflate(pad - margin)
+            val covers = panels.map { it.inflate(pad) }
+            var delta = resultShift(listOf(a, b), area, covers, 1f, route = true)
+            if (area.contains(a + delta) && area.contains(b + delta) && covers.none { it.cuts(a + delta, b + delta) }) {
+                // The badge grows with the token. Leave extra room for the chevron
+                // when a narrow coast turns the head sideways. Use a local pan only,
+                // without reducing zoom or disturbing a manual close-up.
+                if (steps > 0 && step <= steps) {
+                    val piece = 2f * margin * PieceSizes.screenScale(zoom)
+                    val reach = piece * (if (splitCoast) 1.5f else PieceReach.OnCentre.left)
+                    if (reach > pad) {
+                        val extra = resultShift(listOf(a + delta, b + delta), safe.deflate(reach - margin),
+                            panels.map { it.inflate(reach) }, 1f, route = true)
+                        if (extra.getDistance() <= piece) delta += extra
+                    }
+                }
+                return if (delta == Offset.Zero) view else view.copy(offsetX = view.offsetX + delta.x, offsetY = view.offsetY + delta.y)
+            }
+        }
+        return base
+    }
+
     /** The camera never zooms in past this on its own (a pinch still reaches 4.0×). */
     const val AUTO_MAX_ZOOM = 2.5f
 
@@ -175,9 +292,10 @@ object SelectionFraming {
             raw == zSide -> "side"
             else -> "fit"
         }
-        val user = userZoom.coerceIn(zMin, MapViewport.MAX_ZOOM)
+        val zoomLimit = MapViewport.cameraZoomLimit(userZoom)
+        val user = userZoom.coerceIn(zMin, zoomLimit)
         val lower = max(zWant / (1f + ZOOM_SLACK), user)
-        val upper = max(zFit, user).coerceIn(zMin, MapViewport.MAX_ZOOM)
+        val upper = max(zFit, user).coerceIn(zMin, zoomLimit)
         val zoom = when {
             now.zoom < lower * (1f - ZOOM_EPS) -> max(zWant, user)
             now.zoom > upper * (1f + ZOOM_EPS) -> upper
@@ -278,7 +396,7 @@ object SelectionFraming {
         // the one that cuts the set least and, among those, brings the unit nearest its home.
         // With [freePan] the pan reaches every home, so a zoom-in only makes a cut set bigger: the
         // search only zooms out, and a set too big for the floor keeps the floor's zoom.
-        val cap = if (freePan) zoom else max(max(zWant, AUTO_MAX_ZOOM), user).coerceAtMost(MapViewport.MAX_ZOOM)
+        val cap = if (freePan) zoom else max(max(zWant, AUTO_MAX_ZOOM), user).coerceAtMost(zoomLimit)
         val tries = mutableListOf<Float>()
         var up = zoom
         var down = zoom

@@ -14,6 +14,8 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.click
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.foundation.layout.Box
@@ -175,6 +177,7 @@ class MenuLayoutTest {
                 onNodeWithTag("variant:classical").tap()
                 mainClock.advanceTimeBy(500)
                 onNodeWithTag("power:England").tap()
+                onNodeWithTag("btn:power-continue").tap()
                 val levels = listOf("level:easy", "level:normal", "level:hard", "level:random")
                 check("new game: level", "sheet:newgame", listOf("btn:back", "btn:start") + levels, atOnce = levels + "btn:start")
                 failures += segments("$case new game: level", "levels", labelSize, hintSize, columns = if (strict) 2 else null)
@@ -196,6 +199,30 @@ class MenuLayoutTest {
             }
         }
         assertTrue(failures.isEmpty(), "${failures.size} failures:\n" + failures.joinToString("\n"))
+    }
+
+    @Test
+    fun continueIsWholeAndTappableWithoutScrollingOnShortScreens() {
+        for (scale in listOf(1.3f, 1f)) runAt(TestScreen.SHORT, "ru", fontScale = scale) {
+            var continued = false
+            setContent {
+                AppTheme {
+                    HomeCardFrame {
+                        HomeScreen(
+                            HomeUiState.Loading, Modifier.widthIn(max = 860.dp).fillMaxWidth(),
+                            onNewGame = {}, onContinue = { continued = true }, onSavedGames = {}, onTutorial = {},
+                            onSettings = {}, onRules = {}, onAuthors = {}, onOpenDebugBots = {},
+                            continueLabel = "Франция против Австрии · Франция · Весна 1901",
+                        )
+                    }
+                }
+            }
+            val failures = inSight("ru ×$scale", "home-card", "btn:continue")
+            assertTrue(failures.isEmpty(), failures.joinToString())
+            onNodeWithTag("btn:continue").performTouchInput { click() }
+            waitForIdle()
+            assertTrue(continued, "Continue missed at ×$scale")
+        }
     }
 
     /**
@@ -290,6 +317,7 @@ class MenuLayoutTest {
                 try {
                     mainClock.advanceTimeBy(500)
                     onNodeWithTag("power:England").tap()
+                    onNodeWithTag("btn:power-continue").tap()
                     mainClock.advanceTimeBy(500)
                     waitForIdle()
                     failures += segments("$case level", "levels", labelSize, hintSize)

@@ -13,6 +13,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasTestTag
@@ -29,11 +30,14 @@ import io.github.ray.greatpowers.shared.testing.ScenarioFakeEngine
 import io.github.ray.greatpowers.shared.testing.TestScreen
 import io.github.ray.greatpowers.shared.testing.runAt
 import io.github.ray.greatpowers.shared.testing.tapMapNode
+import io.github.ray.greatpowers.shared.ui.AppAccessibility
 import io.github.ray.greatpowers.shared.ui.AppTextScale
 import io.github.ray.greatpowers.shared.ui.GamePlayScreen
 import io.github.ray.greatpowers.shared.ui.GameStateHolder
 import io.github.ray.greatpowers.shared.ui.HomeScreen
 import io.github.ray.greatpowers.shared.ui.HomeUiState
+import io.github.ray.greatpowers.shared.ui.LocalMapLabelLanguage
+import io.github.ray.greatpowers.shared.ui.MapLabelLanguage
 import io.github.ray.greatpowers.shared.ui.MemoryAppSettings
 import io.github.ray.greatpowers.shared.ui.SettingsScreen
 import io.github.ray.greatpowers.shared.ui.TextSize
@@ -66,14 +70,48 @@ class AccessibilityTest {
         onNodeWithTag("setting:colour-blind").performClick()
         assertEquals(true, settings.colorBlind.value)
         onNodeWithTag("setting:colour-blind-value").assertTextEquals(if (locale == "ru") "Вкл" else "On")
-        // The language follows the system: no in-app picker.
+        // The interface has no language picker. Only the map labels have this setting.
         val tags = onAllNodes(SemanticsMatcher("any tag") { SemanticsProperties.TestTag in it.config }, useUnmergedTree = true)
             .fetchSemanticsNodes().map { it.config[SemanticsProperties.TestTag] }
-        assertTrue(tags.none { "lang" in it || "locale" in it }, "language control found: $tags")
+        val languageTags = tags.filter { "lang" in it || "locale" in it }
+        assertTrue(languageTags.all { it.startsWith("setting:map-label-language") }, "interface language control found: $languageTags")
         // Largest text still fits the landscape Settings screen.
         waitForIdle()
         for (tag in listOf("settings-title", "setting:text-size", "setting:colour-blind", "setting:animation", "btn:back")) assertFullyShown(tag)
     }
+
+    private fun mapLabelLanguageControls(locale: String, hint: String) = runAt(TestScreen.PHONE, locale) {
+        val settings = MemoryAppSettings()
+        var providedLanguage: MapLabelLanguage? = null
+        setContent {
+            AppAccessibility(settings) {
+                providedLanguage = LocalMapLabelLanguage.current
+                MaterialTheme { Surface { SettingsScreen(settings, onBack = {}, Modifier.fillMaxSize()) } }
+            }
+        }
+        onNodeWithTag("setting:map-label-language-hint").performScrollTo().assertTextEquals(hint)
+        onNodeWithTag("setting:map-label-language:auto").performScrollTo().assertIsSelected()
+        runOnIdle { assertEquals(MapLabelLanguage.Auto, providedLanguage) }
+
+        for (language in listOf(MapLabelLanguage.Russian, MapLabelLanguage.English, MapLabelLanguage.Auto)) {
+            val option = onNodeWithTag("setting:map-label-language:${language.id}")
+            option.performScrollTo().performClick()
+            option.assertIsSelected()
+            runOnIdle {
+                assertEquals(language, settings.mapLabelLanguage.value)
+                assertEquals(language, providedLanguage)
+            }
+            onNodeWithTag("settings-title", useUnmergedTree = true)
+                .assertTextEquals(if (locale == "ru") "Настройки" else "Settings")
+        }
+    }
+
+    @Test
+    fun mapLabelLanguageControlsEn() = mapLabelLanguageControls("en", "Auto follows the game language. Japan always uses English.")
+
+    @Test
+    fun mapLabelLanguageControlsRu() =
+        mapLabelLanguageControls("ru", "«Авто» использует язык игры. Подписи на карте Японии всегда на английском.")
 
     // The text-size preview of the Variant A mockup: a phase pill and an order row on parchment
     // that grow with the chosen size.

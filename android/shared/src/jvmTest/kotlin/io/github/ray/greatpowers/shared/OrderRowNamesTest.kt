@@ -77,21 +77,21 @@ class OrderRowNamesTest {
         orders = linkedMapOf("dor" to listOf("dor", "Hold"), "lon" to listOf("lon", "Move", "dor")),
     )
 
-    private fun wwiiRowsUseTheMapNames(locale: String, hold: String, move: String, delete: String) = runAt(locale = locale) {
+    private fun wwiiRowsUseTheMapNames(locale: String, unit: String, hold: String, move: String, delete: String) = runAt(locale = locale) {
         show(wwii, wwiiOrders())
         assertEquals(hold, text("order-row:dor"))
         assertEquals(move, text("order-row:lon"))
         assertEquals(delete, desc("order-delete:dor"))
-        assertEquals("Dorset", text("order-unit"))
+        assertEquals(unit, text("order-unit"))
     }
 
     @Test
     fun wwiiOrderRowsAndPromptPillShowTheProvinceNameEn() =
-        wwiiRowsUseTheMapNames("en", "Dorset: Hold", "London: Move to Dorset", "Delete the order of Dorset")
+        wwiiRowsUseTheMapNames("en", "Dorset", "Dorset: Hold", "London: Move to Dorset", "Delete the order of Dorset")
 
     @Test
-    fun wwiiOrderRowsFallBackToTheEnglishMapNameInRussian() =
-        wwiiRowsUseTheMapNames("ru", "Dorset: стоять", "London: ход → Dorset", "Удалить приказ: Dorset")
+    fun wwiiOrderRowsAndPromptPillShowTheProvinceNameRu() =
+        wwiiRowsUseTheMapNames("ru", "Дорсет", "Дорсет: стоять", "Лондон: ход → Дорсет", "Удалить приказ: Дорсет")
 
     private fun classicalRowsUnchanged(locale: String, hold: String, unit: String) = runAt(locale = locale) {
         show(ShippedMap.start, OrdersUiState(draft = Draft("lon"), orders = linkedMapOf("lon" to listOf("lon", "Hold"))))
@@ -107,7 +107,7 @@ class OrderRowNamesTest {
 
     // The translated classical names are right for a map only when its ids name the same places.
     @Test
-    fun mapsWithTranslatedNamesUseTheClassicalIdsAndNames() {
+    fun mapsSharingTheClassicalKeysUseTheClassicalIdsAndNames() {
         fun names(map: String) = ShippedMap.decode(map)
             .provinces.associate { it.id to it.name }
         val classical = names("classical")

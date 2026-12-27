@@ -240,12 +240,43 @@ class ProvinceNamesSeatTest {
     }
 
     @Test
+    fun aFullSeatBeatsAHangingSeatOfTheSameSizeUnlessItIsBlocked() {
+        val dot = Offset(200f, 200f)
+        val size = 20f
+        val fit = 1f
+        // The province narrows to the right below the dot. A label on its axis fits wholly
+        // above the dot, while the right quarter of the same label hangs over the lower edge.
+        val outline = intArrayOf(100, 70, 300, 70, 300, 200, 220, 200, 220, 330, 100, 330)
+        val request = LabelRequest("test", dot, listOf(outline), 4f, false, emptyList())
+        val placed = LabelPlacement(request.id, dot, 0f, size, NamePlace.Centre, request = request)
+        val ownDot = LabelObstacle(dot, request.id, ObstacleKind.Mark)
+        val reach = ProvinceLabelLayout.Reach(fit)
+        fun seat(below: Boolean) = ProvinceLabelLayout.seatPivot(
+            dot, dot.y - reach.mark, dot.y + reach.mark, reach.gap, size, below,
+        )
+        val above = seat(false)
+        val below = seat(true)
+        assertEquals(1f, ProvinceLabelLayout.bodyShareIn(request, request.widthEm, above, size, 0f))
+        val lowerShare = ProvinceLabelLayout.bodyShareIn(request, request.widthEm, below, size, 0f)
+        assertTrue(lowerShare >= ProvinceLabelLayout.ASIDE_SHARE && lowerShare < 1f)
+
+        val clear = ProvinceLabelLayout.atRest(listOf(placed), listOf(ownDot), 400f, 400f, fit).single()
+        assertEquals(NamePlace.Seated, clear.place)
+        assertEquals(above, clear.center)
+
+        val otherDot = LabelObstacle(above, "other", ObstacleKind.Mark)
+        val blocked = ProvinceLabelLayout.atRest(listOf(placed), listOf(ownDot, otherDot), 400f, 400f, fit).single()
+        assertEquals(NamePlace.Seated, blocked.place)
+        assertEquals(below, blocked.center)
+    }
+
+    @Test
     fun aNameStandsBelowItsPieceWhereBelowIsClear() {
         // Before: on the 1901 board these stood above although the place below was clear and
         // mostly inside the province (review q8-names-scrutiny M2): a 90 % share above beat it.
-        // Venice stays above its army: below it 66–77 % of the name lies in Tuscany. Marseilles
-        // stands above its army at its own size: below it fits only smaller
-        // ([aNameKeepsItsSizeAboveRatherThanShrinkBelow]).
+        // Venice stays above its army: below it 66–77 % of the name lies in Tuscany. The full size
+        // takes priority over a particular side for Marseilles and Sevastopol
+        // ([aNameKeepsItsFullSizeAndGrowsAwayFromThePiece]).
         val units = start.units.map { it.province }
         for (lang in LANGS) {
             val b = BoardInk.rest(model, lang, 1f, units, emptyList())
@@ -260,7 +291,7 @@ class ProvinceNamesSeatTest {
     }
 
     @Test
-    fun aNameKeepsItsSizeAboveRatherThanShrinkBelow() {
+    fun aNameKeepsItsFullSizeAndGrowsAwayFromThePiece() {
         // Before: "below first" put «Марсель» below its army at the smallest size and «Севастополь»
         // (text 130 %) at 42 px instead of 65 on 191 of 318 boards, though each fit whole above
         // (review q8-names-recheck F6). Below wins only among places of the same form and size.
@@ -271,25 +302,60 @@ class ProvinceNamesSeatTest {
             val p = BoardInk.rest(layout, units, emptyList()).names.single { it.id == id }
             assertEquals(NamePlace.Seated, p.place, "$lang $fs $id: seated")
             assertEquals(own.form, p.form, "$lang $fs $id: its own form")
-            assertEquals(own.size, p.size, "$lang $fs $id: its own size")
+            val base = p.beforeGrowth ?: p
+            assertEquals(own.size, base.size, "$lang $fs $id: keep full size when choosing the seat")
+            if (id == "sev") {
+                // Growth keeps the chosen side and the same distance from the edge of the token.
+                val seat = requireNotNull(model.unitAnchor(id))
+                assertEquals(own.size * (16f / 14f), p.size, 0.001f)
+                assertEquals(seat.x, p.center.x)
+                val direction = if (base.center.y > seat.y) 1f else -1f
+                assertTrue((p.center.y - base.center.y) * direction > 0f)
+                println("$id token=${seat.y}, base=${base.center.y}, grown=${p.center.y}")
+                val prior = ProvinceLabelLayout.seatBox(requireNotNull(base.request), base.center, base.size)
+                val grown = ProvinceLabelLayout.seatBox(requireNotNull(p.request), p.center, p.size)
+                assertEquals(prior.cy - direction * prior.hh, grown.cy - direction * grown.hh, 0.001f, "gap to fleet")
+            } else {
+                assertEquals(own.size, p.size, "$lang $fs $id: its own size")
+            }
         }
     }
 
     @Test
     fun aNameTakesItsSmallerSizeBeforeItsShortForm() {
-        // On the 1901 board «Дания» fits under its empty centre's dot only at the smallest size, and
-        // «Picardy» (text 130 %) only beside its army: both keep their own form there. The short
-        // form comes only where the own form fits at no size (review q8-names-recheck, mutant
-        // "short form before floor").
         val units = start.units.map { it.province }
-        for ((lang, fs, id) in listOf(Triple("ru", 1f, "den"), Triple("en", 1.3f, "pic"))) {
-            val layout = BoardInk.layout(model, lang, fs)
+        fun check(board: MapModel, lang: String, fs: Float, id: String) {
+            val layout = BoardInk.layout(board, lang, fs)
             val own = layout.placed.single { it.id == id }
             val p = BoardInk.rest(layout, units, emptyList()).names.single { it.id == id }
             assertTrue(p.place != NamePlace.Covered, "$lang $fs $id: ${p.place}")
             assertTrue(p.size < own.size, "$lang $fs $id: smaller than its own size")
             assertEquals(own.form, p.form, "$lang $fs $id: its own form")
         }
+
+        // The old Danish landing is a tight seat. Preserve it as a test case
+        // even when the shipped dot moves to a less cramped spot.
+        val tightDenmark = MapModel(
+            model.json.copy(anchors = model.json.anchors.copy(sc = model.json.anchors.sc + ("den" to listOf(1599.5f, 1826.1f)))),
+            model.mapId,
+        )
+        check(tightDenmark, "ru", 1f, "den")
+        check(model, "en", 1.3f, "pic")
+    }
+
+    @Test
+    fun denmarksNameFitsAtFullSizeBelowItsFreeCentre() {
+        val layout = BoardInk.layout(model, "ru", 1f)
+        val own = layout.placed.single { it.id == "den" }
+        val rest = BoardInk.rest(layout, start.units.map { it.province }, emptyList())
+        val p = rest.names.single { it.id == "den" }
+        val dot = model.scAnchors().getValue("den")
+        assertEquals(NamePlace.Seated, p.place)
+        assertEquals(own.size, p.size)
+        assertEquals(own.form, p.form)
+        assertEquals(dot.x, p.center.x)
+        assertTrue(p.center.y > dot.y)
+        for (z in ZOOMS) assertTrue(rest.touching(z).none { it.startsWith("den~") }, "Denmark at ${z}×")
     }
 
     @Test
@@ -380,8 +446,14 @@ class ProvinceNamesSeatTest {
  */
 internal object BoardInk {
     /** The static layout of [model] in [lang] at font scale [fs] on the audit fit ([NameInk.fitDp]). */
-    class Layout(val model: MapModel, val lang: String, val requests: List<LabelRequest>, val placed: List<LabelPlacement>) {
-        val fitDp = NameInk.fitDp(model)
+    class Layout(
+        val model: MapModel,
+        val lang: String,
+        val requests: List<LabelRequest>,
+        val placed: List<LabelPlacement>,
+        private val boardLabels: MapLabelTexts? = null,
+        val fitDp: Float = NameInk.fitDp(model),
+    ) {
         private val byId = model.json.provinces.associateBy { it.id }
         private val reqOf = requests.associateBy { it.id }
 
@@ -416,8 +488,13 @@ internal object BoardInk {
         /** The real ink box of [p], in the form it draws ([LabelPlacement.form]). */
         fun ink(p: LabelPlacement): ProvinceLabelLayout.Box {
             val r = reqOf.getValue(p.id).withForm(p.form)
-            val text = NameInk.text(model.mapId, byId.getValue(p.id), if (lang == "en") NameInk.en else NameInk.ru, p)
-            return NameInk.box(NameInk.inkEm(text, r.sea, r.widthEm), p.size, p.center, p.angleDeg)
+            val province = byId.getValue(p.id)
+            val text = if (boardLabels == null) {
+                NameInk.text(model.mapId, province, if (lang == "en") NameInk.en else NameInk.ru, p)
+            } else {
+                (listOf(boardLabels.drawnProvince(province)) + boardLabels.shorterProvince(province))[p.form]
+            }
+            return NameInk.box(NameInk.inkEm(text, r.sea, r.widthEm, model.mapId), p.size, p.center, p.angleDeg)
         }
     }
 
@@ -434,8 +511,8 @@ internal object BoardInk {
         fun touching(zoom: Float): List<String> {
             val model = layout.model
             val fitDp = layout.fitDp
-            val tok = PieceSizes.TOKEN_DP * zoom.pow(PieceSizes.GROWTH) / (fitDp * zoom)
-            val mark = PieceSizes.MARK_DP * zoom.pow(PieceSizes.GROWTH) / (fitDp * zoom)
+            val tok = PieceSizes.TOKEN_DP * PieceSizes.screenScale(zoom) / (fitDp * zoom)
+            val mark = PieceSizes.MARK_DP * PieceSizes.screenScale(zoom) / (fitDp * zoom)
             val centres = model.json.anchors.sc
             val held = units.mapTo(HashSet()) { it.substringBefore('/') }
             val out = ArrayList<String>()

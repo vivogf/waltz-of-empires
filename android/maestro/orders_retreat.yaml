@@ -88,7 +88,7 @@ appId: com.waltzofempires
 - extendedWaitUntil:
     visible:
       id: "phase-label"
-      text: "Fall 1901 Adjustment"
+      text: "^Winter 1901 Adjustment$"
     timeout: 60000
 - assertVisible:
     id: "unit:bel"

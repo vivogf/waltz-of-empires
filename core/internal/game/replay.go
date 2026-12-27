@@ -5,6 +5,8 @@ import (
 	"reflect"
 
 	"github.com/zond/godip"
+
+	"greatpowers/core/variants"
 )
 
 // ReplayView is one turn of a game's history, rebuilt from the save's history alone (the
@@ -82,14 +84,36 @@ func (g *Game) Replay(turn int) (ReplayView, error) {
 
 func (g *Game) replayed() (*replayCache, error) {
 	c := g.replay
+	cfg := Config{Variant: g.Entry.ID, Seed: g.Seed, Human: string(g.Human)}
 	if c == nil || c.done > len(g.History) {
-		rg, err := New(g.ID, g.Entry, Config{Variant: g.Entry.ID, Seed: g.Seed, Human: string(g.Human)})
+		rg, err := New(g.ID, g.Entry, cfg)
 		if err != nil {
 			return nil, err
 		}
 		c = &replayCache{g: rg, diverged: -1}
-		g.replay = c
 	}
+	first := c.done == 0 && len(g.History) > 0
+	g.extendReplay(c)
+	// V1 saves have no opening snapshot. Fleets can also be built later, so
+	// accept the old opening only if it reproduces every phase and the board.
+	if first && g.Entry.FriendsStart != nil && (c.diverged >= 0 || !sameBoard(c.g, g)) {
+		if entry, ok := variants.GetFriends(g.Entry.ID); ok {
+			rg, err := New(g.ID, entry, cfg)
+			if err != nil {
+				return nil, err
+			}
+			legacy := &replayCache{g: rg, diverged: -1}
+			g.extendReplay(legacy)
+			if legacy.diverged < 0 && sameBoard(legacy.g, g) {
+				c = legacy
+			}
+		}
+	}
+	g.replay = c
+	return c, nil
+}
+
+func (g *Game) extendReplay(c *replayCache) {
 	for ; c.done < len(g.History); c.done++ {
 		i, h := c.done, g.History[c.done]
 		rg := c.g
@@ -127,7 +151,6 @@ func (g *Game) replayed() (*replayCache, error) {
 		}
 		c.reports = append(c.reports, recorded(h))
 	}
-	return c, nil
 }
 
 // replayPhase resolves the current phase with the orders h records and reports it; false when

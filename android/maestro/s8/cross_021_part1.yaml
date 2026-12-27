@@ -24,13 +24,15 @@ appId: com.waltzofempires
 - tapOn:
     id: "power:France"
 - tapOn:
+    id: "btn:power-continue"
+- tapOn:
     id: "level:normal"
 - tapOn:
     id: "btn:start"
 - extendedWaitUntil:
     visible:
       id: "phase-label"
-      text: "Spring 1901 Movement"
+      text: "^Spring 1901$"
     timeout: 30000
 - assertVisible:
     id: "power-label"
@@ -70,7 +72,7 @@ appId: com.waltzofempires
 - extendedWaitUntil:
     visible:
       id: "phase-label"
-      text: "Fall 1901 Movement"
+      text: "^Fall 1901$"
     timeout: 180000
 - extendedWaitUntil:
     visible:

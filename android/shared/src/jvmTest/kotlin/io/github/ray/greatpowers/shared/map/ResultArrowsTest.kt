@@ -9,6 +9,7 @@ import io.github.ray.greatpowers.shared.ui.ResultMark
 import io.github.ray.greatpowers.shared.ui.ResultsFilter
 import kotlin.math.abs
 import kotlin.math.acos
+import kotlin.math.round
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -191,9 +192,10 @@ class ResultArrowsTest {
         val move = shapes.of("gre", "Move", "ser")
         assertTrue(distance(cut.join!!, move.points) < 1f)
         assertTrue(distance(move.cross!!, move.points) < 1f)
-        // A support to hold is a green dashed line to the held unit: no ring, a head at the token.
-        val hold = shapes.filter { it.kind == ResultKind.SupportHold }
-        hold.forEach { assertNotNull(it.head) }
+        for (hold in shapes.filter { it.kind == ResultKind.SupportHold }) {
+            assertNull(hold.head)
+            assertEquals(token * HOLD_RING_RADIUS, (hold.points.last() - assertNotNull(hold.held)).getDistance(), 0.01f)
+        }
     }
 
     @Test
@@ -250,8 +252,26 @@ class ResultArrowsTest {
             for (s in planResults(model, layer, 1f, token, w)) {
                 val order = layer.marks[s.index].order
                 if (touching(layer, order, token, w)) continue
+                val arrival = if (!s.failed && order[1].startsWith("Move")) {
+                    layer.units.firstOrNull { baseOf(it.province) == baseOf(order[2]) }
+                } else null
+                // After a retreat the other army or fleet holds the origin.
+                // Check the round cap against that unit's visible outline too.
+                val holder = if (s.kind == ResultKind.Retreat && arrival != null) {
+                    layer.units.firstOrNull { baseOf(it.province) == baseOf(order[0]) }
+                } else null
                 fun check(what: String, p: Offset) = all.forEach { (c, r, piece) ->
-                    if ((p - c).getDistance() < r) bad += "$name token ${token.toInt()}: $order $what on $piece"
+                    val contact = when (what) {
+                        "head" -> arrival
+                        "start" -> holder
+                        else -> null
+                    }
+                    val radius = if (contact != null && piece == "unit ${contact.province}") {
+                        val d = p - c
+                        val cap = if (what == "start") resultLineWidth(w, layer.marks[s.index].own) / 2f + w * EDGE_SHARE else 0f
+                        if (d == Offset.Zero) token * 0.5f else tokenEdge(contact.type == "Fleet", token, d / d.getDistance()) + cap - 0.001f
+                    } else r
+                    if ((p - c).getDistance() < radius) bad += "$name token ${token.toInt()}: $order $what on $piece"
                 }
                 check("start", s.points.first())
                 s.head?.let { h ->
@@ -390,6 +410,47 @@ class ResultArrowsTest {
     }
 
     @Test
+    fun eachSupportJoinsItsOwnArcFromItsOwnSideInAnyMarkOrder() {
+        val units = listOf("par" to "France", "bur" to "Germany", "bel" to "France", "gas" to "Germany")
+            .map { UnitDto(it.first, it.second, "Army") }
+        val marks = listOf(
+            ResultMark(listOf("par", "Move", "bur"), "France", "bounce", own = true),
+            ResultMark(listOf("bur", "Move", "par"), "Germany", "bounce", own = false),
+            ResultMark(listOf("bel", "Support", "par", "bur"), "France", "success", own = true),
+            ResultMark(listOf("gas", "Support", "bur", "par"), "Germany", "success", own = false),
+        )
+        var permutations = listOf(emptyList<ResultMark>())
+        for (mark in marks) permutations = permutations.flatMap { previous ->
+            (0..previous.size).map { i -> previous.toMutableList().apply { add(i, mark) } }
+        }
+        assertEquals(24, permutations.distinct().size)
+        val (token, w) = sizes(4f)
+        val a = model.unitAnchor("par")!!
+        val b = model.unitAnchor("bur")!!
+        for (ordering in permutations) {
+            val layer = ResultsLayer(units, emptyList(), ShippedMap.start.supplyCenters, ordering, emptyList())
+            val shapes = plan(layer, token, w).associateBy { ordering[it.index] }
+            fun checkSupport(mark: ResultMark, ownMove: ResultMark, opposite: ResultMark) {
+                val support = shapes.getValue(mark)
+                val move = shapes.getValue(ownMove)
+                val other = shapes.getValue(opposite)
+                assertTrue(move.failed && assertNotNull(move.head).open)
+                assertNotNull(move.cross)
+                assertEquals(ResultKind.SupportMove, support.kind)
+                assertFalse(support.failed)
+                assertNull(support.cross)
+                val join = assertNotNull(support.join)
+                assertEquals(join, support.points.last())
+                assertTrue(distance(join, move.points) < 1f && distance(join, other.points) > w, "$mark on wrong shaft")
+                val supporter = model.unitAnchor(mark.order.first())!!
+                assertTrue(side(a, b, supporter) * side(a, b, join) > 0f, "$mark crosses the answering move in $ordering")
+            }
+            checkSupport(marks[2], marks[0], marks[1])
+            checkSupport(marks[3], marks[1], marks[0])
+        }
+    }
+
+    @Test
     fun theDestroyedListFollowsTheFilter() {
         val v = F1904.view
         // A unit the core disbands with no order (a forced disband): an English fleet in Wales.
@@ -426,6 +487,77 @@ class ResultArrowsTest {
                 val deg = angle(a.direction, b.direction)
                 assertTrue(deg >= 49.0, "two moves into Galicia arrive $deg° apart at token $token")
             }
+        }
+    }
+
+
+    @Test
+    fun nearbyMovesRemainSelectableAtTheNearestScreenPixel() {
+        val board = model
+        val fit = MapViewport.fitScale(board.width, board.height, 1280f, 600f)
+        val token = tokenContentPx(PieceSizes.TOKEN_DP * 2f, 1f)
+        val layer = ResultsLayer(
+            listOf(UnitDto("ber", "Italy", "Army"), UnitDto("kie", "Italy", "Army")),
+            emptyList(), emptyMap(),
+            listOf(listOf("kie", "Move", "ber"), listOf("mun", "Move", "kie")).map { ResultMark(it, "Italy", "success", own = false) },
+            emptyList(), emptySet(), emptyList(),
+        )
+        val w = RESULT_LINE_WIDTH.value * 2f
+        val shapes = planResults(board, layer, fit, token, w)
+        assertEquals(2, shapes.size)
+        val origin = Offset((1280f - board.width * fit) / 2f, (600f - board.height * fit) / 2f)
+        assertTrue((shapes[0].head!!.tip - shapes[1].head!!.tip).getDistance() > w * EDGE_SHARE)
+        for (shape in shapes) {
+            val screen = origin + shape.head!!.tip
+            val tap = Offset(round(screen.x), round(screen.y)) - origin
+            assertEquals(shape.index, pickResult(board, layer, shapes, emptyList(), tap, fit, token, RESULT_TAP_REACH.value * 2f, w))
+        }
+    }
+
+    @Test
+    fun atlanticChainedMovesRemainSelectableAtTheNearestScreenPixel() {
+        val board = ShippedMap.modelOf("atlanticcolonies")
+        val fit = MapViewport.fitScale(board.width, board.height, 1280f, 600f)
+        val token = tokenContentPx(PieceSizes.TOKEN_DP * 2f, 1f)
+        val layer = ResultsLayer(
+            listOf(UnitDto("sma", "Italy", "Army"), UnitDto("mci", "Italy", "Army")),
+            emptyList(), emptyMap(),
+            listOf(listOf("mer", "Move", "sma"), listOf("sma", "Move", "mci")).map { ResultMark(it, "Italy", "success", own = false) },
+            emptyList(), emptySet(), emptyList(),
+        )
+        val w = RESULT_LINE_WIDTH.value * 2f
+        val shapes = planResults(board, layer, fit, token, w)
+        assertEquals(2, shapes.size)
+        val origin = Offset((1280f - board.width * fit) / 2f, (600f - board.height * fit) / 2f)
+        for (shape in shapes) {
+            val tip = shape.head!!.tip
+            val dest = layer.marks[shape.index].order[2]
+            assertEquals(dest, board.provinceAt(tip / fit), "the tip of ${shape.index} left $dest")
+            val screen = origin + tip
+            val tap = Offset(round(screen.x), round(screen.y)) - origin
+            assertEquals(shape.index, pickResult(board, layer, shapes, emptyList(), tap, fit, token, RESULT_TAP_REACH.value * 2f, w))
+        }
+    }
+
+    @Test
+    fun unusedConvoysMeetBetweenThePortsEvenWhenTheArmyStayedPut() {
+        val board = ShippedMap.modelOf("atlanticcolonies")
+        val fit = MapViewport.fitScale(board.width, board.height, 1280f, 600f)
+        val token = tokenContentPx(PieceSizes.TOKEN_DP * 2f, 1f)
+        val layer = ResultsLayer(
+            listOf(UnitDto("alg", "Italy", "Army"), UnitDto("bse", "Italy", "Fleet"), UnitDto("sgi", "Italy", "Fleet")),
+            emptyList(), emptyMap(),
+            listOf(ResultMark(listOf("alg", "Hold"), "Italy", "success", own = false)) +
+                listOf("bse", "sgi").map { ResultMark(listOf(it, "Convoy", "alg", "nmo"), "Italy", "convoyUnused", own = false) },
+            emptyList(), emptySet(), emptyList(),
+        )
+        val shapes = planResults(board, layer, fit, token, RESULT_LINE_WIDTH.value * 2f)
+        val ports = listOf(board.unitAnchor("alg")!!, board.scAnchors()["nmo"] ?: board.unitAnchor("nmo")!!).map { it * fit }
+        val convoys = shapes.filter { it.kind == ResultKind.Convoy }
+        assertEquals(2, convoys.size)
+        for (convoy in convoys) {
+            assertTrue(convoy.unused && !convoy.failed)
+            assertTrue(distance(convoy.join!!, ports) < 0.01f, "join outside the route between ports")
         }
     }
 
@@ -556,16 +688,18 @@ class ResultArrowsTest {
     @Test
     fun aShortLineFirstShrinksItsCrossThenItsHead() {
         val layer = HistoryTurn(PhaseDto(1901, "Fall", "Movement"), 0).layer
-        fun line(order: String, z: Float): Pair<ResultShape, Float> {
+        fun line(order: String, z: Float, height: Float = 720f): Pair<ResultShape, Float> {
             val (token, w) = sizes(z)
-            return planResults(model, layer, 1f, token, w).single { layer.marks[it.index].order == order.split(' ') } to w
+            val scale = 720f / height
+            return planResults(model, layer, 1f, token * scale, w * scale)
+                .single { layer.marks[it.index].order == order.split(' ') } to (w * scale)
         }
-        // Fall 1901 at the table's farthest zoom: Constantinople's move into Bulgaria is short. Its
-        // cross shrinks to the smallest size (0.4) beside the head before the head gets shorter.
-        val (con, w1) = line("con Move bul", MapViewport.TABLE_MIN_ZOOM)
-        assertNotNull(con.cross)
-        assertEquals(0.4f, con.crossSize, "the cross of con-bul")
-        assertTrue(con.head!!.length > w1 * 3.5f, "the head of con-bul is cut to ${con.head!!.length / w1} line widths")
+        // On a 600 px tall view at the farthest zoom, the English Channel's move into Belgium
+        // needs the smallest cross (0.4), but its head keeps all four line widths.
+        val (eng, w1) = line("eng Move bel", MapViewport.MIN_ZOOM, height = 600f)
+        assertNotNull(eng.cross, "eng-bel has no cross")
+        assertEquals(0.4f, eng.crossSize, "the cross of eng-bel")
+        assertEquals(4f, eng.head!!.length / w1, 0.01f, "the head of eng-bel")
         // At the phone's farthest zoom Burgundy's move into Belgium is shorter still: the head
         // shrinks to its shortest (0.45 of 2.5 line widths) to make room for the smallest cross.
         val (bur, w2) = line("bur Move bel", MapViewport.MIN_ZOOM)
@@ -631,9 +765,8 @@ class ResultArrowsTest {
 
     /**
      * A cut support always reads as failed, at the table's and the phone's farthest zoom and
-     * close up: a cross, or where no cross fits clear, its open end (the open head of a support
-     * to hold, as a failed move has; the hollow join of a support of a move, drawn by the map).
-     * A cross never stands on a token.
+     * close up. A cut hold has a cross on its line or its ring. A cut move support
+     * also has a hollow join. A cross never stands on a token.
      */
     @Test
     fun aCutSupportAlwaysReadsAsFailed() {
@@ -646,7 +779,7 @@ class ResultArrowsTest {
                 if (!s.failed || (s.kind != ResultKind.SupportHold && s.kind != ResultKind.SupportMove)) continue
                 cut++
                 val order = layer.marks[s.index].order
-                val sign = s.cross != null || s.head?.open == true || (s.kind == ResultKind.SupportMove && s.join != null)
+                val sign = s.cross != null || (s.kind == ResultKind.SupportMove && s.join != null)
                 if (!sign) bare += "$name zoom $z: $order"
                 val x = s.cross ?: continue
                 for (u in layer.units) if ((x - model.unitAnchor(u.province)!!).getDistance() < token * 0.5f) onToken += "$name zoom $z: $order cross on ${u.province}, size ${s.crossSize}"
@@ -657,16 +790,26 @@ class ResultArrowsTest {
     }
 
     @Test
-    fun aRetreatIsAMagentaArrowFromTheDislodgedToken() {
+    fun aCompletedRetreatJoinsTheVisibleUnitsAlongItsProvinceAxis() {
         val layer = S1904Retreat.layer
         assertEquals("Retreat", S1904Retreat.view.report.phase.type)
         val (token, w) = tokens.first()
         val s = planResults(model, layer, 1f, token, w).single { layer.marks[it.index].order == listOf("ser", "Move", "alb") }
         assertEquals(ResultKind.Retreat, s.kind)
-        val from = dislodgedCenter(model, "ser", 1f, token)!!
-        // It starts beside the dislodged token, past the ring of the Bulgarian army that took Serbia.
-        assertTrue((s.points.first() - from).getDistance() < token * 1.5f, "the retreat does not start at the dislodged token")
-        assertTrue((s.points.first() - model.unitAnchor("ser")!!).getDistance() > token * PieceSizes.RING_OUTER / 2f, "the retreat starts on the ring in Serbia")
+        val from = model.unitAnchor("ser")!!
+        val to = model.unitAnchor("alb")!!
+        val axis = (to - from) / (to - from).getDistance()
+        val cap = resultLineWidth(w, layer.marks[s.index].own) / 2f + w * EDGE_SHARE
+        val dot = token * PieceSizes.MARK_DP / PieceSizes.TOKEN_DP
+        val radius = scBadgeRadius(dot, false)
+        val marker = if (layer.centreChanges.any { it.province == "ser" }) changeRingOuter(changeRingRadius(radius, w), w) else radius
+        val holder = layer.units.single { baseOf(it.province) == "ser" }
+        val gapToToken = (s.points.first() - from).getDistance() - tokenEdge(holder.type == "Fleet", token, axis)
+        val gapToBadge = (s.points.first() - scBadgeCentre(from, token)).getDistance() - marker
+        assertEquals(cap, minOf(gapToToken, gapToBadge), 0.01f, "the line must touch the visible edge at Serbia")
+        val start = s.points.first() - from
+        assertEquals(0f, start.x * axis.y - start.y * axis.x, 0.01f, "the shaft must start on the Serbia–Albania axis")
+        assertTrue((s.head!!.direction - axis).getDistance() < 0.001f, "the retreat leaves Serbia along the Albania axis")
         assertEquals("alb", model.provinceAt(s.head!!.tip))
         // A unit dislodged in a Movement phase starts beside its province, but its move was no retreat.
         val bel = planResults(model, F1904.layer, 1f, token, w).of("bel", "Move", "hol")
@@ -674,17 +817,148 @@ class ResultArrowsTest {
     }
 
     @Test
-    fun theColoursAreVariantB() {
-        fun rgb(c: Color) = Triple((c.red * 255).toInt(), (c.green * 255).toInt(), (c.blue * 255).toInt())
-        assertEquals(Triple(196, 32, 0), rgb(ResultColors.Move))
-        assertEquals(Triple(67, 206, 16), rgb(ResultColors.SupportHold))
-        assertEquals(Triple(249, 249, 47), rgb(ResultColors.SupportMove))
-        assertEquals(Triple(4, 113, 160), rgb(ResultColors.Convoy))
-        assertEquals(Triple(198, 39, 159), rgb(ResultColors.Retreat))
-        assertEquals(ResultColors.Move, ResultKind.Move.colour)
-        assertEquals(ResultColors.Retreat, ResultKind.Retreat.colour)
-        assertEquals(ResultColors.SupportMove, ResultKind.SupportMove.colour)
-        assertEquals(ResultColors.SupportHold, ResultKind.SupportHold.colour)
-        assertEquals(ResultColors.Convoy, ResultKind.Convoy.colour)
+    fun directAndConvoyedMovesKeepTheOrderingPowersColourAfterSuccessOrFailure() {
+        val civilWar = ShippedMap.modelOf("civilwar")
+        for (type in listOf("Move", "MoveViaConvoy")) {
+            for (result in listOf("success", "bounce")) {
+                val union = ResultMark(listOf("mai", type, "nsc"), "Union", result, own = true)
+                val confederacy = union.copy(nation = "Confederacy", own = false)
+                val layer = ResultsLayer(emptyList(), emptyList(), emptyMap(), listOf(union), emptyList())
+                val kind = planResults(civilWar, layer, 1f, 8f, 1f).single().kind
+                assertEquals(ResultKind.Move, kind, "$type $result")
+                assertEquals(Color(0xFF2B4C9B), resultLineColour(civilWar, union, kind), "$type $result")
+                assertEquals(Color(0xFFC23B3B), resultLineColour(civilWar, confederacy, kind), "$type $result")
+            }
+        }
+        val unknown = ResultMark(listOf("mai", "Move", "nsc"), "", "success", own = false)
+        assertEquals(ResultColors.Move, resultLineColour(civilWar, unknown, ResultKind.Move))
+    }
+
+    @Test
+    fun retreatsUsePinkAndOtherOrdersKeepTheIssuingPowersColour() {
+        val order = ResultMark(listOf("rom", "Support", "nap", "nap"), "Italy", "success", own = false)
+        for (kind in ResultKind.entries) {
+            val expected = if (kind == ResultKind.Retreat) Color(0xFFC6279F) else Color(0xFF3E9A4A)
+            assertEquals(expected, resultLineColour(model, order, kind), kind.name)
+            assertEquals(kind.colour, resultLineColour(model, order.copy(nation = ""), kind), kind.name)
+        }
+    }
+
+    @Test
+    fun iranToPakistanTouchesBothVisibleShieldsAtEachZoom() {
+        val model = ShippedMap.modelOf("coldwar")
+        val enemy = "USSR"
+        val units = listOf(UnitDto("irn", enemy, "Army"), UnitDto("pak", "NATO", "Army"))
+        val centres = mapOf("irn" to "NATO")
+        val layer = ResultsLayer(units, emptyList(), centres,
+            listOf(ResultMark(listOf("irn", "Move", "pak"), "NATO", "success", false)),
+            emptyList(), startBeside = setOf("irn"))
+        val fit = MapViewport.fitScale(model.width, model.height, 1280f, 600f)
+        val src = assertNotNull(model.unitAnchor("irn")) * fit
+        val dst = assertNotNull(model.unitAnchor("pak")) * fit
+        val axis = dst - src
+        val dir = axis / axis.getDistance()
+        val tokenPx = PieceSizes.TOKEN_DP * 2f
+        for (zoom in listOf(1f, 2f, 4f, 8f)) {
+            val shape = plannedResults(model, layer, fit, zoom, tokenPx, RESULT_LINE_WIDTH.value * 2f, "").single()
+            assertEquals(ResultKind.Retreat, shape.kind, "zoom $zoom")
+            val head = assertNotNull(shape.head)
+            val token = tokenContentPx(tokenPx, zoom)
+            val badgeR = scBadgeRadius(token * PieceSizes.MARK_DP / PieceSizes.TOKEN_DP, false)
+            val tol = 0.04f / zoom
+            val width = RESULT_LINE_WIDTH.value * 2f / zoom
+            val cap = 0.5f * resultLineWidth(width, false) + width * EDGE_SHARE
+            val wantSrc = src + dir * (tokenEdge(false, token, dir) + cap)
+            val wantTip = dst - dir * tokenEdge(false, token, -dir)
+            assertTrue((shape.points.first() - wantSrc).getDistance() < tol, "source contact $zoom ${shape.points.first()} $wantSrc")
+            assertTrue((head.tip - wantTip).getDistance() < tol, "target contact $zoom ${head.tip} $wantTip")
+            for (p in shape.points) {
+                val rel = p - src
+                assertTrue(abs(rel.x * dir.y - rel.y * dir.x) < tol, "collinear $zoom $p")
+                assertTrue(rel.x * dir.x + rel.y * dir.y in 0f..axis.getDistance(), "on axis $zoom $p")
+            }
+            assertTrue((shape.points.first() - scBadgeCentre(src, token)).getDistance() > badgeR, "source badge $zoom")
+        }
+    }
+
+    @Test
+    fun aRetreatUsesTheArrivalCoastAndKeepsItsHeadVisibleAtLowZoom() {
+        fun check(map: String, a: UnitDto, b: UnitDto, zoom: Float) {
+            val board = ShippedMap.modelOf(map)
+            val source = baseOf(a.province)
+            val dest = baseOf(b.province)
+            val order = ResultMark(listOf(source, "Move", b.province), b.nation, "success", true)
+            val centres = listOf(source, dest).filter { it in board.scAnchors() }.associateWith { b.nation }
+            val layer = ResultsLayer(listOf(a, b), emptyList(), centres, listOf(order), emptyList(), startBeside = setOf(source))
+            val fit = MapViewport.fitScale(board.width, board.height, 1280f, 600f)
+            val width = RESULT_LINE_WIDTH.value * 2f
+            val tokenPx = PieceSizes.TOKEN_DP * 2f
+            val shape = plannedResults(board, layer, fit, zoom, tokenPx, width, b.nation).single()
+            val h = assertNotNull(shape.head)
+            assertTrue(h.length * zoom >= width - 0.01f, "visible retreat head at $source")
+            assertEquals(dest, board.provinceAt(h.tip / fit))
+            if ('/' in b.province) {
+                val token = tokenContentPx(tokenPx, planZoom(zoom))
+                val at = assertNotNull(board.unitAnchor(b.province)) * fit
+                val toward = at - h.tip
+                assertTrue((toward / toward.getDistance() - h.direction).getDistance() < 0.001f)
+                assertEquals(tokenEdge(true, token, -h.direction), toward.getDistance(), 0.01f)
+            }
+        }
+        check("civilwar", UnitDto("pan", "Confederacy", "Army"), UnitDto("cri/nc", "Union", "Fleet"), 4.4f)
+        check("coldwar", UnitDto("wge", "USSR", "Fleet"), UnitDto("yug", "NATO", "Army"), 1f)
+    }
+
+    @Test
+    fun aTightRetreatCanPassBesideTheTokensWithoutLosingContact() {
+        val board = ShippedMap.modelOf("civilwar")
+        val units = listOf(UnitDto("nyc", "Confederacy", "Army"), UnitDto("mas", "Union", "Army"))
+        val mark = ResultMark(listOf("nyc", "Move", "mas"), "Union", "success", true)
+        val centres = listOf("nyc", "mas").filter { it in board.scAnchors() }.associateWith { "Union" }
+        val layer = ResultsLayer(units, emptyList(), centres, listOf(mark), emptyList(), startBeside = setOf("nyc"))
+        val fit = MapViewport.fitScale(board.width, board.height, 1280f, 600f)
+        val zoom = 8f
+        val token = tokenContentPx(PieceSizes.TOKEN_DP * 2f, zoom)
+        val width = RESULT_LINE_WIDTH.value * 2f / zoom
+        val shape = planResults(board, layer, fit, token, width, "Union").single()
+        val head = assertNotNull(shape.head)
+        val start = assertNotNull(board.unitAnchor("nyc")) * fit
+        val end = assertNotNull(board.unitAnchor("mas")) * fit
+        val axis = end - start
+        val tail = shape.points.first() - start
+        val cap = resultLineWidth(width, true) / 2f + width * EDGE_SHARE
+        assertEquals(tokenEdge(false, token, tail / tail.getDistance()) + cap, tail.getDistance(), 0.01f)
+        assertTrue(head.direction.x * axis.x + head.direction.y * axis.y > 0f)
+        assertTrue(head.length * zoom >= 5f)
+        assertEquals("mas", board.provinceAt(head.tip / fit))
+        assertTrue((head.tip - end + head.direction * tokenEdge(false, token, -head.direction)).getDistance() < 0.01f)
+    }
+
+    @Test
+    fun aRetreatToAnIslandCoveredByAFleetTouchesBothFleets() {
+        fun check(map: String, from: String, to: String, zoom: Float) {
+            val board = ShippedMap.modelOf(map)
+            val (owner, opponent) = board.json.powers.keys.take(2)
+            val units = listOf(UnitDto(from, opponent, "Fleet"), UnitDto(to, owner, "Fleet"))
+            val mark = ResultMark(listOf(from, "Move", to), owner, "success", true)
+            val centres = listOf(from, to).filter { it in board.scAnchors() }.associateWith { owner }
+            val layer = ResultsLayer(units, emptyList(), centres, listOf(mark), emptyList(), startBeside = setOf(from))
+            val fit = MapViewport.fitScale(board.width, board.height, 1280f, 600f)
+            val token = tokenContentPx(PieceSizes.TOKEN_DP * 2f, zoom)
+            val width = RESULT_LINE_WIDTH.value * 2f / zoom
+            val shapes = planResults(board, layer, fit, token, width, owner)
+            val shape = shapes.single()
+            assertEquals(ResultKind.Retreat, shape.kind)
+            val head = assertNotNull(shape.head)
+            val source = assertNotNull(board.unitAnchor(from)) * fit
+            val target = assertNotNull(board.unitAnchor(to)) * fit
+            val tail = shape.points.first() - source
+            val cap = resultLineWidth(width, true) / 2f + width * EDGE_SHARE
+            assertEquals(tokenEdge(true, token, tail / tail.getDistance()) + cap, tail.getDistance(), 0.01f, map)
+            assertEquals(tokenEdge(true, token, -head.direction), (target - head.tip).getDistance(), 0.01f, map)
+            assertEquals(shape.index, pickResult(board, layer, shapes, emptyList(), head.tip, fit, token, 0f, width))
+        }
+        check("southamerica4", "spa", "ijf", 8f)
+        check("atlanticcolonies", "mat", "ber", 1f)
     }
 }

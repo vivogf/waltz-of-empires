@@ -15,7 +15,7 @@ appId: com.waltzofempires
 - extendedWaitUntil:
     visible:
       id: "phase-label"
-      text: "${PHASE}"
+      text: "^${PHASE.replace(/ Movement$/, '').replace(/^Fall (.* Adjustment)$/, 'Winter $1')}$"
     timeout: 30000
 - assertVisible:
     id: "power-label"

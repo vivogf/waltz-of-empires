@@ -24,6 +24,7 @@ engine can implement the same contract.
 | `bot/search/` | search product bot (level `hard`) built on the heuristic, see "Bots" |
 | `cmd/botgame/` | plays a bot game and writes chosen seasons as the jvmTest fixture `results/am-bot-game.json` (command line in its `main.go` header) |
 | `cmd/corecli/` | terminal driver of the JSON API |
+| [`cmd/friends/`](cmd/friends/README.md) | private two-player server over HTTPS, with a loopback mode for local tests |
 | `cmd/graphdump/` | prints `GraphJSON(<variant>)` for mapgen |
 | `cmd/vdipconv/` | vDiplomacy → godip converter; pinned source cache in `cmd/vdipconv/testdata/vdiplomacy/`; see `cmd/vdipconv/README.md` |
 | `testdata/contract/` | JSON-only contract cases (error cases, golden case list) |
@@ -61,15 +62,21 @@ Every error reads `<code>: <detail>`.
 
 ## Variants
 
-`Variants()` lists 13 maps in menu order: `classical`, `classical-fva`, `classical-gvi`, `coldwar`,
+`Variants()` lists 16 maps in menu order: `classical`, `classical-fva`, `classical-gvi`, `coldwar`,
 `ancientmediterranean`, `civilwar`, `wwii`, `southamerica4`, `northseawars`, `treatyofverdun`, `hundred`,
-`atlanticcolonies`, `pure` (`inPicker` false, tutorial only).
+`atlanticcolonies`, `middleearth`, `veyrnel`, `sengoku8`, `pure` (`inPicker` false, tutorial only).
 
 | Source | ids |
 |---|---|
 | godip package (GPL-3.0), shipped as is | `classical`, `classical-fva` (`franceaustria`), `classical-gvi` (`italygermany`), `coldwar`, `ancientmediterranean`, `northseawars`, `hundred`, `pure` |
 | generated from vDiplomacy (AGPL-3.0-or-later), `variants/gen/<id>` | `civilwar`, `wwii`, `southamerica4`, `treatyofverdun` (build anywhere), `atlanticcolonies` |
+| original boards, `variants/middleearth` and `variants/veyrnel` | `middleearth`, `veyrnel` |
+| godip Sengoku graph with an eight-clan offline scenario, `variants/sengoku8` | `sengoku8` |
 
+- `sengoku8` starts in spring 1570 with 16 clan units, seven neutral garrison armies and 14 vacant centres.
+  The eight-clan setup follows [vDiplomacy Sengoku 5](https://www.vdiplomacy.com/variants.php?variantID=27).
+  A neutral army can receive support while holding and is removed if dislodged. Neutral garrisons do
+  not retreat or rebuild. Sengoku and Veyrnel are available in the offline picker only.
 - Each entry has `name`/`nameRu` and `rules`/`rulesRu` (English and Russian), `createdBy`, `adaptedBy` and
   `attribution` (godip maps name godip and GPL-3.0; converted maps name the vDiplomacy file, the pinned commit
   and AGPL-3.0). `THIRD_PARTY.md` "Map graphs" repeats these fields; `TestThirdPartyCreditsEveryMap` keeps
@@ -80,8 +87,11 @@ Every error reads `<code>: <detail>`.
   its 3 home SCs (army or fleet by the coast rules); the next phase is Spring 1860 Movement, as on vDiplomacy.
   Its `lastYear` is 1890.
 - `treatyofverdun` and `hundred` build on any owned SC (godip `Anywhere` flag).
+- `middleearth` has six powers and starts in Spring 3018 Movement. The 30 centres include three
+  home centres for each power and 12 neutral centres. A solo requires 16 centres. Builds stay
+  in vacant home centres under your control. The last year is 3048.
 - Converted maps colour non-SC land provinces from vDiplomacy's initial owners (`HomeTerritory` of the generated
-  package; seas are skipped, `civilwar` has none); godip maps use the nearest-home-SC rule. Every registered
+  package; seas are skipped, `civilwar` has none). Other maps use the nearest-home-SC rule. Every registered
   home territory passes `Load`'s control check (`TestHomeTerritoryPassesLoadRule`).
 - `TestEveryEngineSaveRoundTrips` also plays one bot game per S6 map to its end, with Save/Load round trip and
   identical continuation at every stop. The continuation is compared byte for byte, `orders[].detail` included:
@@ -119,7 +129,7 @@ Every error reads `<code>: <detail>`.
   phases where only bots act. It stops at the next phase where the human has a legal order, or at game end. With
   `human==""` it resolves exactly one non-empty phase plus the empty phases right after it. Pending orders are cleared
   after every phase.
-- `Replay(gameId, turn)`: turn `turn` (`-1` = the last) of the history, rebuilt from the save's `history` alone
+- `Replay(gameId, turn)`: turn `turn` (`-1` = the last) of the history, rebuilt from the recorded orders and checked against the saved board
   (`internal/game/replay.go`): `{"turn","turns","phases":[PhaseReport…],"before":State|null,"diverged"}`. A turn is what
   one `Advance` resolved (it starts where the human had a legal order; with `human==""` at the next non-empty phase).
   The phases are replayed from the variant's start with the recorded orders (no bots) by the same code as `Advance`,
@@ -131,6 +141,8 @@ Every error reads `<code>: <detail>`.
   turn starts at each Movement phase and at each phase where the human has recorded orders; with `human==""` the turn
   count can then differ from the Advances played. No history: `turns` 0. A turn out of range:
   `bad_config: turn <n> of <turns>`. The game and its save do not change.
+  For `middleearth`, the current 18-army start takes precedence. If it fails, replay tries the former
+  fleets at `dol` and `hav` and accepts them only if all recorded phases and the final board match.
 - PhaseReport (one per resolved phase, sorted lists):
   - `orders`: every applied order incl. godip defaults, sorted by source then nation; `result` priority: `invalid`
     (godip dropped it in validation), `dislodged` (the ordering unit was dislodged), `success`, `bounce`,
@@ -446,7 +458,8 @@ that returns the final resolutions, so the competitor and breaker sets are exact
 `TestExportFixtures` (`contract_fixtures_test.go`) runs a scripted classical game (seed 1, human England,
 `botLevel` random: Spring and Fall 1901 Submit/Advance up to the Fall 1901 Adjustment stop) and a bot-only game (seed 42
 to 1905), and exports `Version`, `Variants`, `NewGame`, `State`, `LegalOrders`, `Submit`, `Advance`, `Save`, `Load` outputs
-plus an error list. Regenerate after an intended contract change:
+plus an error list. It also exports the original Middle-earth board, Lindon's Spring 3018 start, legal orders and save.
+Regenerate after an intended contract change:
 
 ```sh
 cd core && go test ./... -run TestExportFixtures -update

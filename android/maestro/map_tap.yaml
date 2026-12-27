@@ -25,6 +25,8 @@ appId: com.waltzofempires
 - tapOn:
     id: "power:England"
 - tapOn:
+    id: "btn:power-continue"
+- tapOn:
     id: "level:normal"
 - tapOn:
     id: "btn:start"

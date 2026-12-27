@@ -1,12 +1,14 @@
 package io.github.ray.greatpowers.shared.map
 
 import androidx.compose.ui.unit.dp
+import kotlin.math.pow
 
 /**
  * The one source of the sizes of the pieces on the map, in dp at zoom 1. The map draws with
  * them ([MapView], [TurnPieces], [MapStamps]) and [ProvinceLabelLayout] keeps the names clear of
  * them; a second copy of a number would let a piece cover a name unnoticed. Pieces grow with
- * the zoom by `zoom ^` [GROWTH] on screen.
+ * the zoom by `zoom ^` [GROWTH] up to the camera limit. Beyond it the map keeps
+ * growing while pieces stay the same size on screen.
  */
 object PieceSizes {
     /** Width of a unit token. */
@@ -63,7 +65,9 @@ object PieceSizes {
     /** Screen size of a piece = its size here × zoom ^ GROWTH. */
     const val GROWTH = 0.35f
 
-    /** Radius of the red disc under a dislodged unit, in token widths. */
+    fun screenScale(zoom: Float): Float = zoom.coerceAtMost(MapViewport.MAX_ZOOM).pow(GROWTH)
+
+    /** Radius of the pink disc under a dislodged unit, in token widths. */
     const val DISLODGED_RADIUS = 0.58f
 
     /** Width of the ink edge of that disc, in token widths. */

@@ -66,7 +66,7 @@ class MapPickerTest {
     private val expectedPowers = mapOf(
         "classical" to 7, "classical-fva" to 2, "classical-gvi" to 2, "coldwar" to 2, "ancientmediterranean" to 5,
         "civilwar" to 2, "wwii" to 5, "southamerica4" to 4, "northseawars" to 4, "treatyofverdun" to 3,
-        "hundred" to 3, "atlanticcolonies" to 4,
+        "hundred" to 3, "atlanticcolonies" to 4, "veyrnel" to 6, "sengoku8" to 8,
     )
 
     private fun ComposeUiTest.text(tag: String): String {
@@ -93,15 +93,28 @@ class MapPickerTest {
     }
 
     @Test
-    fun pickerListsTwelveMapsInTheCoreOrderWithoutPure() = runAt {
+    fun pickerListsMapsInTheCoreOrderWithoutPure() = runAt {
         setContent { NewGameScreen(VariantsLoad.Loaded(variants), null, onPick = {}, onStart = {}) }
         assertEquals(expectedPowers.keys.toList(), tags("variant:"))
-        assertEquals(12, picker.size)
+        assertEquals(expectedPowers.size, picker.size)
         onNodeWithTag("variant:pure").assertDoesNotExist()
         picker.forEach { v ->
             assertEquals(v.name, text("variant-name:${v.id}"))
             assertEquals("${expectedPowers.getValue(v.id)} powers", text("variant-powers:${v.id}"))
         }
+    }
+
+    @Test
+    fun veyrnelHasItsSixPowersNamesAndMapCounts() {
+        val v = variants.single { it.id == "veyrnel" }
+        assertEquals("Veyrnel", v.name)
+        assertEquals("Вейрнель", v.nameRu)
+        assertEquals(listOf("Avelmar", "Nelvaris", "Orsent", "Seymora", "Tavrenia", "Tulmara"), v.nations)
+        assertEquals(16, v.soloSCs)
+        assertEquals(3048, v.lastYear)
+        val model = runBlocking { MapAssets.load(v.id) }
+        assertEquals(68, model.json.provinces.size)
+        assertEquals(30, model.json.anchors.sc.size)
     }
 
     /** VAL-UI-025: under each map card a strip of dots in the map colours of its powers (shot-newgame-step1.png). */
@@ -153,6 +166,9 @@ class MapPickerTest {
             onNodeWithTag("level:normal").assertDoesNotExist()
             val human = v.nations.last()
             onNodeWithTag("power:$human").tapShown()
+            onNodeWithTag("level:normal").assertDoesNotExist()
+            assertEquals(null, started, v.id)
+            onNodeWithTag("btn:power-continue").tapShown()
             // Step 3: normal is preselected; a level tap alone does not start the game.
             onNodeWithTag("level:normal").assertIsSelected()
             onNodeWithTag("level:hard").tapShown()
@@ -315,11 +331,25 @@ class MapPickerTest {
     }
 
     @Test
-    fun otherMapsUseTheirOwnProvinceNamesNotTheClassicalResources() = runAt(locale = "ru") {
+    fun englishNamesMatchTheOriginalBoard() = runAt(locale = "en") {
         val wwii = runBlocking { MapAssets.load("wwii") }
         var labels: MapLabelTexts? = null
         setContent { labels = rememberMapLabels(wwii) }
         waitForIdle()
         assertEquals(wwii.json.provinces.associate { it.id to it.name }, labels!!.provinces)
+    }
+
+    @Test
+    fun russianNamesBelongToTheSelectedBoardEvenWhenProvinceIdsOverlap() = runAt(locale = "ru") {
+        val wwii = runBlocking { MapAssets.load("wwii") }
+        var labels: MapLabelTexts? = null
+        setContent { labels = rememberMapLabels(wwii) }
+        waitForIdle()
+        val names = labels!!.provinces
+        assertEquals(wwii.json.provinces.map { it.id }.toSet(), names.keys)
+        assertEquals("Барселона", names["bar"])
+        assertEquals("Бремен", names["bre"])
+        assertEquals("Триполи", names["tri"])
+        assertTrue(names.values.all { name -> name.any { it in 'А'..'я' } })
     }
 }

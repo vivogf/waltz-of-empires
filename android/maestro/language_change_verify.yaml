@@ -12,7 +12,7 @@ appId: com.waltzofempires
     commands:
       - assertVisible:
           id: "phase-label"
-          text: "Весна 1901 Ходы"
+          text: "^Весна 1901$"
       - assertVisible:
           id: "power-label"
           text: "Германия"
@@ -27,7 +27,7 @@ appId: com.waltzofempires
     commands:
       - assertVisible:
           id: "phase-label"
-          text: "Spring 1901 Movement"
+          text: "^Spring 1901$"
       - assertVisible:
           id: "power-label"
           text: "Germany"

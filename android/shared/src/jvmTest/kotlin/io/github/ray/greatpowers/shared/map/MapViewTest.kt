@@ -70,9 +70,12 @@ class MapViewTest {
         pinch(1.65f)
         waitForIdle()
         assertEquals(1.65f, viewState().zoom, 0.02f)
-        repeat(3) { pinch(4f) }
+        pinch(4f / 1.65f)
         waitForIdle()
         assertEquals(4f, viewState().zoom, 0.001f)
+        repeat(3) { pinch(4f) }
+        waitForIdle()
+        assertEquals(8f, viewState().zoom, 0.001f)
         repeat(3) { pinch(0.25f) }
         waitForIdle()
         assertEquals(1f, viewState().zoom, 0.001f)
@@ -191,17 +194,23 @@ class MapViewTest {
     }
 
     @Test
-    fun tapSelectsTheRightProvinceAfterZoomAndPan() = runComposeUiTest {
+    fun tapSelectsTheRightProvinceAfterZoomAndPan() = checkTapsAfterZoomAndPan(4f)
+
+    @Test
+    fun tapSelectsTheRightProvinceAfterMaximumManualZoomAndPan() =
+        checkTapsAfterZoomAndPan(MapViewport.MAX_MANUAL_ZOOM)
+
+    private fun checkTapsAfterZoomAndPan(zoom: Float) = runComposeUiTest {
         setContent { SelectableMap() }
         waitForIdle()
         val map = onNodeWithTag(MAP_TAG)
-        repeat(2) {
-            map.performTouchInput {
-                pinch(Offset(center.x - 40, center.y), Offset(center.x - 160, center.y), Offset(center.x + 40, center.y), Offset(center.x + 160, center.y), 300)
-            }
+        map.performTouchInput {
+            val start = Offset(40f, 0f)
+            val end = start * zoom
+            pinch(center - start, center - end, center + start, center + end, 300)
         }
         waitForIdle()
-        assertEquals(4f, viewState().zoom, 0.001f)
+        assertEquals(zoom, viewState().zoom, 0.001f)
         val bel = ShippedMap.model.unitAnchor("bel")!!
         val size = map.fetchSemanticsNode().size.toSize()
         val delta = Offset(size.width / 2f, size.height / 2f) - viewState().mapToView(bel.x, bel.y)

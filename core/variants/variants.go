@@ -6,6 +6,7 @@ import (
 	"sort"
 
 	"github.com/zond/godip"
+	"github.com/zond/godip/state"
 	"github.com/zond/godip/variants/common"
 )
 
@@ -18,6 +19,12 @@ type Entry struct {
 	Order int
 	// InPicker is false for maps that are reachable only from elsewhere (the tutorial map).
 	InPicker bool
+	// OfflineOnly gates creation of networked rooms.
+	OfflineOnly bool
+	// FriendsStart optionally preserves a different opening for the existing online variant.
+	FriendsStart func() (*state.State, error)
+	// NeutralGarrison optionally identifies the sites of stationary neutral armies.
+	NeutralGarrison func(godip.Province) bool
 	// ModeOf names the base map when this entry reuses another map's art (classical modes).
 	ModeOf string
 	// Name and Rules are English; NameRu and RulesRu are the Russian texts.
@@ -34,6 +41,7 @@ type Entry struct {
 	// HomeTerritory optionally fixes the initial owner of non-SC land provinces for the
 	// cosmetic control colouring. Nil means the default nearest-home-SC rule.
 	HomeTerritory map[godip.Province]godip.Nation
+	friends       *Entry
 }
 
 // DefaultYearSpan is the number of years a game may last when a variant sets no LastYear.
@@ -41,6 +49,13 @@ const DefaultYearSpan = 30
 
 func init() {
 	sort.SliceStable(registry, func(i, j int) bool { return registry[i].Order < registry[j].Order })
+	for _, e := range registry {
+		if e.FriendsStart != nil {
+			online := *e
+			online.Variant.Start, online.FriendsStart = e.FriendsStart, nil
+			e.friends = &online
+		}
+	}
 }
 
 // All returns every registered variant in menu order.
@@ -56,6 +71,18 @@ func Get(id string) (*Entry, bool) {
 		}
 	}
 	return nil, false
+}
+
+// GetFriends resolves only variants available for online room creation and restoration.
+func GetFriends(id string) (*Entry, bool) {
+	e, ok := Get(id)
+	if !ok || !e.InPicker || e.OfflineOnly {
+		return nil, false
+	}
+	if e.friends != nil {
+		return e.friends, true
+	}
+	return e, true
 }
 
 // EffectiveLastYear returns LastYear, or the start year plus DefaultYearSpan when unset.

@@ -34,14 +34,34 @@ class MapViewportTest {
     }
 
     @Test
-    fun zoomIsClampedTo1And4() {
+    fun manualZoomIsClampedTo1And8() {
         val v = viewport()
         repeat(3) { v.gesture(Offset(1200f, 540f), Offset.Zero, 3f) }
-        assertEquals(4f, v.zoom)
+        assertEquals(8f, v.zoom)
         repeat(3) { v.gesture(Offset(1200f, 540f), Offset.Zero, 0.2f) }
         assertEquals(1f, v.zoom)
         assertEquals((2400f - v.fitWidth) / 2f, v.offsetX, 0.01f)
         assertEquals(0f, v.offsetY, 0.01f)
+    }
+
+    @Test
+    fun cameraKeepsExtraZoomOnlyWhenThePlayerChoseIt() {
+        val v = viewport()
+        val centre = Offset(1200f, 540f)
+        v.moveTo(8f, -1500f, -800f)
+        assertEquals(4f, v.zoom)
+        val at = v.current().viewToMap(centre)
+        v.gesture(centre, Offset.Zero, 2f)
+        v.settle()
+        assertEquals(8f, v.userZoom)
+        assertEquals(at, v.current().viewToMap(centre))
+
+        v.glide(9f, v.offsetX, v.offsetY)
+        assertEquals(8f, v.zoom)
+        v.fitWhole()
+        assertEquals(1f, v.userZoom)
+        v.moveTo(8f, -1500f, -800f)
+        assertEquals(4f, v.zoom)
     }
 
     @Test

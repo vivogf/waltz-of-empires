@@ -6,9 +6,11 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -68,6 +70,7 @@ import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.ray.greatpowers.shared.map.drawCrossing
 import io.github.ray.greatpowers.shared.model.StateDto
 import io.github.ray.greatpowers.shared.orders.BuildCount
 import io.github.ray.greatpowers.shared.orders.Chips
@@ -118,6 +121,8 @@ import io.github.ray.greatpowers.shared.resources.prompt_support_destination
 import io.github.ray.greatpowers.shared.resources.prompt_support_destination_of
 import io.github.ray.greatpowers.shared.resources.prompt_support_unit
 import io.github.ray.greatpowers.shared.resources.prompt_tap_dislodged
+import io.github.ray.greatpowers.shared.resources.prompt_crossing
+import io.github.ray.greatpowers.shared.resources.prompt_crossing_army
 import io.github.ray.greatpowers.shared.resources.prompt_type
 import io.github.ray.greatpowers.shared.resources.prompt_unit_type
 import io.github.ray.greatpowers.shared.resources.ready
@@ -385,7 +390,15 @@ fun orderLineLines(fontScale: Float, choosingType: Boolean): Int =
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun OrderLine(state: OrdersUiState, actions: OrderPanelActions, modifier: Modifier = Modifier, count: BuildCount? = null, reach: EnemyReach? = null, press: PanelPress? = null) {
+fun OrderLine(
+    state: OrdersUiState,
+    actions: OrderPanelActions,
+    modifier: Modifier = Modifier,
+    count: BuildCount? = null,
+    reach: EnemyReach? = null,
+    press: PanelPress? = null,
+    crossingRoute: String? = null,
+) {
     val draft = state.draft
     val choosingType = draft != null && state.step is Step.ChooseType
     val lines = orderLineLines(LocalDensity.current.fontScale, choosingType)
@@ -396,14 +409,18 @@ fun OrderLine(state: OrdersUiState, actions: OrderPanelActions, modifier: Modifi
     val selection = if (draft == null && state.selected != null && state.entry != null) selectionPrompt(state, reach) else null
     when {
         draft != null -> {
+            val bridge = crossingRoute?.takeIf { choosingType && limitHint == null }
+                ?.let { stringResource(Res.string.prompt_crossing, it) }
             val unitName = nodeName(draft.source)
-            val prompt = limitHint ?: if (state.step is Step.ChooseType) stringResource(Res.string.prompt_type) else promptOf(state)
+            val prompt = limitHint ?: if (choosingType) stringResource(Res.string.prompt_type) else promptOf(state)
+            val spoken = if (bridge == null) "$unitName: $prompt" else "$unitName: $prompt $bridge"
             val desc = stringResource(Res.string.order_cancel)
             val back = if (state.step is Step.Pick) stringResource(Res.string.back) else null
             // An army's Move with convoyed destinations: the switch between them and the plain ones.
             val viaConvoy = state.step is Step.Pick && draft.chip == Chips.MOVE && state.entry?.hasViaConvoy(draft.source) == true
             LineRow(
-                modifier, PROMPT_PILL_TAG, "$unitName: $prompt", draft.chip?.let(::chipIcon) ?: AppIcon.Bulb,
+                modifier, PROMPT_PILL_TAG, spoken, draft.chip?.let(::chipIcon) ?: AppIcon.Bulb,
+                bridgeIcon = bridge != null,
                 onIcon = back?.let { desc -> desc to { if (!state.busy) actions.onBackToTypes(null) } },
                 trailing = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -418,7 +435,15 @@ fun OrderLine(state: OrdersUiState, actions: OrderPanelActions, modifier: Modifi
                     ) { AppIconView(AppIcon.Close, Palette.Text2, Modifier.size(HudGrid.ICON)) }
                 }
             }) {
-                if (wrap) {
+                if (bridge != null) {
+                    Column(Modifier.weight(1f, fill = false)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(HudGrid.GAP), maxLines = 2) {
+                            Text(unitName, style = HudText.bodyBold, color = Palette.Gold, maxLines = 1, modifier = Modifier.testTag("order-unit"))
+                            Text(prompt, style = HudText.body, color = Palette.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("order-prompt"))
+                        }
+                        Text(bridge, style = HudText.small, color = Palette.Text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("bridge-route"))
+                    }
+                } else if (wrap) {
                     // Large text: the prompt goes under the name when they do not fit side by
                     // side, and breaks only between words; two lines at most.
                     FlowRow(Modifier.weight(1f, fill = false), horizontalArrangement = Arrangement.spacedBy(HudGrid.GAP), maxLines = 2) {
@@ -439,8 +464,10 @@ fun OrderLine(state: OrdersUiState, actions: OrderPanelActions, modifier: Modifi
             }
         }
         selection != null -> {
-            LineRow(modifier, HINT_PILL_TAG, selection, AppIcon.Bulb) {
-                Text(selection, style = HudText.body, color = Palette.Text, maxLines = lines, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).testTag("hint-pill-text"))
+            val bridge = crossingRoute?.takeIf { reach == null && limitHint == null }
+            val hint = if (bridge != null) stringResource(Res.string.prompt_crossing_army, bridge) else selection
+            LineRow(modifier, HINT_PILL_TAG, hint, AppIcon.Bulb, bridgeIcon = bridge != null) {
+                Text(hint, style = HudText.body, color = Palette.Text, maxLines = if (bridge != null) 2 else lines, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).testTag("hint-pill-text"))
             }
         }
         count != null -> {
@@ -503,6 +530,7 @@ private fun LineRow(
     tag: String,
     description: String,
     icon: AppIcon,
+    bridgeIcon: Boolean = false,
     onIcon: Pair<String, () -> Unit>? = null,
     trailing: (@Composable () -> Unit)? = null,
     content: @Composable RowScope.() -> Unit,
@@ -541,7 +569,11 @@ private fun LineRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(HudGrid.GAP),
             ) {
-                if (onIcon == null) AppIconView(icon, Palette.Gold, Modifier.size(HudGrid.ICON))
+                if (onIcon == null) {
+                    if (bridgeIcon) Canvas(Modifier.size(HudGrid.ICON)) {
+                        drawCrossing(Offset(0f, size.height * 0.68f), Offset(size.width, size.height * 0.32f), 1f, selected = true)
+                    } else AppIconView(icon, Palette.Gold, Modifier.size(HudGrid.ICON))
+                }
                 content()
             }
         }
@@ -578,45 +610,87 @@ fun UnitColumn(
     val selected = (state.draft?.source ?: state.selected)?.let(::baseOf)
     val perRow = if (sources.size > HudGrid.ONE_COLUMN_UNITS) 2 else 1
     val pad = LocalEdgePad.current
+    val portrait = LocalPortraitHud.current
     Glass(modifier.coversMap(), shape = RectangleShape) {
-        Column(
-            Modifier
-                .padding(PaddingValues.Absolute(left = pad.left, top = pad.top, right = pad.right))
-                .widthIn(min = HudGrid.RAIL)
-                .fillMaxHeight()
-                .hudRect("unit-column")
-                .testTag("unit-column")
-                .padding(HudGrid.TILE_GAP),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            // Spoken with the count, as the sheet's title says it ("Orders 1/3").
-            val spoken = stringResource(Res.string.orders_sheet_title, state.orders.size, OrderSession.expected(state))
-            Box(
+        if (portrait) {
+            Row(
                 Modifier
+                    .padding(PaddingValues.Absolute(left = pad.left, top = pad.top, right = pad.right, bottom = pad.bottom))
                     .fillMaxWidth()
-                    .height(HudGrid.ROW)
-                    .clickable(role = Role.Button, onClick = onOrders)
-                    .semantics(mergeDescendants = true) {
-                        this.selected = sheetOpen
-                        text = AnnotatedString(spoken)
-                    }
-                    .testTag(ORDERS_HANDLE_TAG),
-                contentAlignment = Alignment.Center,
+                    .heightIn(min = HudGrid.ROW)
+                    .hudRect("unit-column")
+                    .testTag("unit-column")
+                    .padding(horizontal = HudGrid.TILE_GAP),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
+                val spoken = stringResource(Res.string.orders_sheet_title, state.orders.size, OrderSession.expected(state))
                 Box(
                     Modifier
-                        .size(HudGrid.TILE)
-                        .background(if (sheetOpen) Palette.Gold.copy(alpha = 0.25f) else Color.Transparent, HudGrid.shape),
+                        .size(HudGrid.ROW)
+                        .clickable(role = Role.Button, onClick = onOrders)
+                        .semantics(mergeDescendants = true) {
+                            this.selected = sheetOpen
+                            text = AnnotatedString(spoken)
+                        }
+                        .testTag(ORDERS_HANDLE_TAG),
                     contentAlignment = Alignment.Center,
-                ) { AppIconView(AppIcon.List, Palette.Gold, Modifier.size(HudGrid.ICON)) }
+                ) {
+                    Box(
+                        Modifier
+                            .size(HudGrid.TILE)
+                            .background(if (sheetOpen) Palette.Gold.copy(alpha = 0.25f) else Color.Transparent, HudGrid.shape),
+                        contentAlignment = Alignment.Center,
+                    ) { AppIconView(AppIcon.List, Palette.Gold, Modifier.size(HudGrid.ICON)) }
+                }
+                if (sources.isNotEmpty()) {
+                    val scroll = rememberScrollState()
+                    Row(Modifier.weight(1f).horizontalScroll(scroll), verticalAlignment = Alignment.CenterVertically) {
+                        sources.forEach { src ->
+                            UnitTile(src, unitIcon(game, src), state.orders[src], src in convoyOnly, src == selected, state.entry?.tree?.phase?.type.orEmpty(), enabled = !state.busy) { onSelect(src) }
+                        }
+                    }
+                }
             }
-            if (sources.isNotEmpty()) {
-                val scroll = rememberScrollState()
-                Column(Modifier.weight(1f, fill = false).verticalScroll(scroll)) {
-                    sources.chunked(perRow).forEach { cells ->
-                        Row {
-                            cells.forEach { src ->
-                                UnitTile(src, unitIcon(game, src), state.orders[src], src in convoyOnly, src == selected, state.entry?.tree?.phase?.type.orEmpty(), enabled = !state.busy) { onSelect(src) }
+        } else {
+            Column(
+                Modifier
+                    .padding(PaddingValues.Absolute(left = pad.left, top = pad.top, right = pad.right))
+                    .widthIn(min = HudGrid.RAIL)
+                    .fillMaxHeight()
+                    .hudRect("unit-column")
+                    .testTag("unit-column")
+                    .padding(HudGrid.TILE_GAP),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                // Spoken with the count, as the sheet's title says it ("Orders 1/3").
+                val spoken = stringResource(Res.string.orders_sheet_title, state.orders.size, OrderSession.expected(state))
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(HudGrid.ROW)
+                        .clickable(role = Role.Button, onClick = onOrders)
+                        .semantics(mergeDescendants = true) {
+                            this.selected = sheetOpen
+                            text = AnnotatedString(spoken)
+                        }
+                        .testTag(ORDERS_HANDLE_TAG),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        Modifier
+                            .size(HudGrid.TILE)
+                            .background(if (sheetOpen) Palette.Gold.copy(alpha = 0.25f) else Color.Transparent, HudGrid.shape),
+                        contentAlignment = Alignment.Center,
+                    ) { AppIconView(AppIcon.List, Palette.Gold, Modifier.size(HudGrid.ICON)) }
+                }
+                if (sources.isNotEmpty()) {
+                    val scroll = rememberScrollState()
+                    Column(Modifier.weight(1f, fill = false).verticalScroll(scroll)) {
+                        sources.chunked(perRow).forEach { cells ->
+                            Row {
+                                cells.forEach { src ->
+                                    UnitTile(src, unitIcon(game, src), state.orders[src], src in convoyOnly, src == selected, state.entry?.tree?.phase?.type.orEmpty(), enabled = !state.busy) { onSelect(src) }
+                                }
                             }
                         }
                     }
@@ -924,64 +998,119 @@ fun ReadyFab(state: OrdersUiState, enabled: Boolean, onReady: () -> Unit, modifi
     // The bottom of the rail, in the screen corner: the gold button inside the rail's glass,
     // which reaches the end and bottom edges.
     val pad = LocalEdgePad.current
+    val portrait = LocalPortraitHud.current
     Glass(modifier.coversMap().testTag("ready-glass"), shape = RectangleShape) {
-        Box(
-            Modifier
-                .padding(PaddingValues.Absolute(left = pad.left, right = pad.right, bottom = pad.bottom))
-                .widthIn(min = HudGrid.RAIL)
-                .fillMaxWidth()
-                .padding(HudGrid.TILE_GAP),
-            contentAlignment = Alignment.Center,
-        ) {
-            // The tap cell is a row square; the gold square in it is [HudGrid.CORNER].
+        if (portrait) {
             Box(
                 Modifier
-                    .sizeIn(minWidth = HudGrid.ROW, minHeight = HudGrid.ROW)
-                    .hudRect("btn:ready")
-                    .clickable(enabled = active, role = Role.Button, onClick = onReady)
-                    .semantics(mergeDescendants = true) { contentDescription = label }
-                    .testTag("btn:ready")
-                    .spotTarget("btn:ready"),
+                    .padding(PaddingValues.Absolute(left = pad.left, right = pad.right, bottom = pad.bottom))
+                    .heightIn(min = HudGrid.ROW)
+                    .padding(horizontal = HudGrid.TILE_GAP),
                 contentAlignment = Alignment.Center,
             ) {
-                if (warm && !busy) {
-                    Box(
-                        Modifier.size(HudGrid.CORNER).graphicsLayer { alpha = 0.01f }.clearAndSetSemantics { }.shimmer(),
-                        contentAlignment = Alignment.Center,
+                Box(
+                    Modifier
+                        .sizeIn(minWidth = HudGrid.ROW, minHeight = HudGrid.ROW)
+                        .hudRect("btn:ready")
+                        .clickable(enabled = active, role = Role.Button, onClick = onReady)
+                        .semantics(mergeDescendants = true) { contentDescription = label }
+                        .testTag("btn:ready")
+                        .spotTarget("btn:ready"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Row(
+                        Modifier
+                            .heightIn(min = HudGrid.CORNER)
+                            .clip(shape)
+                            .background(if (active || busy) Palette.Gold else Palette.Gold.copy(alpha = 0.55f), shape)
+                            .border(BorderStroke(1.5.dp, Palette.Ink), shape)
+                            .then(if (busy) Modifier.shimmer() else Modifier)
+                            .padding(horizontal = 10.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
                     ) {
-                        CircularProgressIndicator(Modifier.size(HudGrid.ICON), color = Palette.GoldInk, strokeWidth = 2.dp)
+                        if (busy) {
+                            val running = stringResource(Res.string.ready_running)
+                            CircularProgressIndicator(
+                                Modifier.size(HudGrid.ICON).semantics { contentDescription = running }.testTag(READY_PROGRESS_TAG),
+                                color = Palette.GoldInk,
+                                strokeWidth = 2.dp,
+                            )
+                            Text(running, style = HudText.bodyBold, color = Palette.GoldInk, maxLines = 1)
+                        } else {
+                            AppIconView(AppIcon.Check, Palette.GoldInk, Modifier.size(HudGrid.ICON))
+                            Text(stringResource(Res.string.ready), style = HudText.bodyBold, color = Palette.GoldInk, maxLines = 1)
+                            Text(
+                                "${state.orders.size}/${OrderSession.expected(state)}",
+                                style = HudText.small,
+                                color = Palette.GoldInk,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.testTag(READY_BADGE_TAG),
+                            )
+                        }
                     }
                 }
-                Column(
+            }
+        } else {
+            Box(
+                Modifier
+                    .padding(PaddingValues.Absolute(left = pad.left, right = pad.right, bottom = pad.bottom))
+                    .widthIn(min = HudGrid.RAIL)
+                    .fillMaxWidth()
+                    .padding(HudGrid.TILE_GAP),
+                contentAlignment = Alignment.Center,
+            ) {
+                // The tap cell is a row square; the gold square in it is [HudGrid.CORNER].
+                Box(
                     Modifier
-                        .sizeIn(minWidth = HudGrid.CORNER, minHeight = HudGrid.CORNER)
-                        .clip(shape)
-                        .background(if (active || busy) Palette.Gold else Palette.Gold.copy(alpha = 0.55f), shape)
-                        // The gold fill alone is too close to light parchment (1.1:1); the dark ring holds 3:1 there.
-                        .border(BorderStroke(1.5.dp, Palette.Ink), shape)
-                        .then(if (busy) Modifier.shimmer() else Modifier)
-                        .padding(horizontal = 4.dp, vertical = 2.dp),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                        .sizeIn(minWidth = HudGrid.ROW, minHeight = HudGrid.ROW)
+                        .hudRect("btn:ready")
+                        .clickable(enabled = active, role = Role.Button, onClick = onReady)
+                        .semantics(mergeDescendants = true) { contentDescription = label }
+                        .testTag("btn:ready")
+                        .spotTarget("btn:ready"),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    if (busy) {
-                        val running = stringResource(Res.string.ready_running)
-                        CircularProgressIndicator(
-                            Modifier.size(HudGrid.ICON).semantics { contentDescription = running }.testTag(READY_PROGRESS_TAG),
-                            color = Palette.GoldInk,
-                            strokeWidth = 2.dp,
-                        )
-                    } else {
-                        AppIconView(AppIcon.Check, Palette.GoldInk, Modifier.size(HudGrid.ICON))
-                        // The count sits inside the button, under the check, never over its edge.
-                        Text(
-                            "${state.orders.size}/${OrderSession.expected(state)}",
-                            style = HudText.small,
-                            color = Palette.GoldInk,
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.testTag(READY_BADGE_TAG),
-                        )
+                    if (warm && !busy) {
+                        Box(
+                            Modifier.size(HudGrid.CORNER).graphicsLayer { alpha = 0.01f }.clearAndSetSemantics { }.shimmer(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            CircularProgressIndicator(Modifier.size(HudGrid.ICON), color = Palette.GoldInk, strokeWidth = 2.dp)
+                        }
+                    }
+                    Column(
+                        Modifier
+                            .sizeIn(minWidth = HudGrid.CORNER, minHeight = HudGrid.CORNER)
+                            .clip(shape)
+                            .background(if (active || busy) Palette.Gold else Palette.Gold.copy(alpha = 0.55f), shape)
+                            // The gold fill alone is too close to light parchment (1.1:1); the dark ring holds 3:1 there.
+                            .border(BorderStroke(1.5.dp, Palette.Ink), shape)
+                            .then(if (busy) Modifier.shimmer() else Modifier)
+                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        if (busy) {
+                            val running = stringResource(Res.string.ready_running)
+                            CircularProgressIndicator(
+                                Modifier.size(HudGrid.ICON).semantics { contentDescription = running }.testTag(READY_PROGRESS_TAG),
+                                color = Palette.GoldInk,
+                                strokeWidth = 2.dp,
+                            )
+                        } else {
+                            AppIconView(AppIcon.Check, Palette.GoldInk, Modifier.size(HudGrid.ICON))
+                            // The count sits inside the button, under the check, never over its edge.
+                            Text(
+                                "${state.orders.size}/${OrderSession.expected(state)}",
+                                style = HudText.small,
+                                color = Palette.GoldInk,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.testTag(READY_BADGE_TAG),
+                            )
+                        }
                     }
                 }
             }

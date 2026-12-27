@@ -18,8 +18,8 @@ func TestRegistryIDsUniqueAndOrdered(t *testing.T) {
 			t.Fatalf("%s: missing metadata", e.ID)
 		}
 	}
-	if len(seen) != 13 || !seen["classical"] || !seen["pure"] {
-		t.Fatalf("registry = %v, want the 13 shipped ids", seen)
+	if len(seen) != 15 || !seen["classical"] || seen["middleearth"] || !seen["veyrnel"] || !seen["sengoku8"] || !seen["pure"] {
+		t.Fatalf("registry = %v, want the 15 public-build ids", seen)
 	}
 }
 

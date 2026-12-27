@@ -97,12 +97,48 @@ internal fun distanceToLine(p: Offset, pts: List<Offset>): Float {
     return best
 }
 
+/** Distance to the visible part of a straight hold-support stroke clipped by its badge. */
+private fun distanceToClippedStroke(p: Offset, pts: List<Offset>, badge: Offset, radius: Float): Float {
+    val a = pts.firstOrNull() ?: return Float.MAX_VALUE
+    val b = pts.last()
+    val span = (b - a).getDistance()
+    val r2 = radius * radius
+    if (span == 0f) return if ((a - badge).getDistanceSquared() >= r2) (p - a).getDistance() else Float.MAX_VALUE
+    val direction = (b - a) / span
+    fun along(at: Offset) = (at - a).let { it.x * direction.x + it.y * direction.y }
+    fun point(at: Float) = a + direction * at
+    val nearest = point(along(p).coerceIn(0f, span))
+    if ((nearest - badge).getDistanceSquared() >= r2) return (nearest - p).getDistance()
+    val at = along(badge)
+    val half = kotlin.math.sqrt((r2 - (point(at) - badge).getDistanceSquared()).coerceAtLeast(0f))
+    return listOf(at - half, at + half).filter { it in 0f..span }
+        .minOfOrNull { (point(it) - p).getDistance() } ?: Float.MAX_VALUE
+}
+
+/** Only direct hits on the head count here. Keep the hollow of a failed move tappable. */
+private fun ResultHead.covers(p: Offset, lineWidth: Float): Boolean {
+    if (length <= 0f) return false
+    val d = tip - p
+    val along = d.x * direction.x + d.y * direction.y
+    val across = kotlin.math.abs(d.x * direction.y - d.y * direction.x)
+    // A filled head also has a round outline. Behind its base the nearest point
+    // is on the base segment, or on one of the arm endpoints outside that span.
+    val edge = lineWidth * EDGE_SHARE
+    if (!open && along in 0f..(length + edge) && across <= minOf(along, length) * 0.6f) return true
+    // Both shapes use the same arms, but an open head also has the line stroke.
+    val radius = if (open) lineWidth * (0.5f + EDGE_SHARE) else edge
+    val nearest = ((along + across * 0.6f) / (1f + 0.6f * 0.6f)).coerceIn(0f, length)
+    val dx = along - nearest
+    val dy = across - nearest * 0.6f
+    return dx * dx + dy * dy <= radius * radius
+}
+
 /**
- * The order a tap at [at] picks in the turn results [layer], or null (nothing there): a token
- * under the finger first (its unit's order, [resultOrderAt]), then the nearest line within
- * [reach] of the finger ([shapes], as drawn), then the nearest token within [reach]. Tokens are
- * the units on the shown board, the dislodged units' discs and the destroyed units ([destroyed]).
- * Content pixels: a map pixel is [fit] of them, a token [token] wide.
+ * A single tip takes priority, then a uniquely hit arrowhead, except at the centre of its own support dot.
+ * Otherwise a sign picks its order and a token picks [resultOrderAt].
+ * Without a direct hit, choose the nearest line, then token within [reach]. Tokens include
+ * units on the shown board, retreating units' discs and [destroyed] units.
+ * Distances are content pixels: one map pixel is [fit] of them, one token is [token] wide.
  */
 fun pickResult(
     model: MapModel,
@@ -113,7 +149,20 @@ fun pickResult(
     fit: Float,
     token: Float,
     reach: Float,
+    lineWidth: Float = reach * (RESULT_LINE_WIDTH / RESULT_TAP_REACH),
 ): Int? {
+    // A pixel-rounded tip can also fall on a token, another head or a crossing line.
+    // A single distinct tip wins. Coincident tips still fall through to the token.
+    val edge = lineWidth * EDGE_SHARE
+    fun heldBadge(shape: ResultShape): Offset? =
+        if (shape.heldBadgeRadius > 0f) shape.held?.let { scBadgeCentre(it, token) } else null
+    val visible = shapes.filterNot { shape ->
+        heldBadge(shape)?.let { (it - at).getDistance() <= shape.heldBadgeRadius } == true
+    }
+    visible.singleOrNull { shape ->
+        val head = shape.head ?: return@singleOrNull false
+        head.length > 0f && (head.tip - at).getDistanceSquared() <= edge * edge
+    }?.let { return it.index }
     // Each token: how far the finger is outside it (negative inside) and the order it stands for.
     class Hit(val gap: Float, val order: Int)
     val tokens = ArrayList<Hit>()
@@ -132,8 +181,57 @@ fun pickResult(
         val order = resultOrderAt(layer.marks, base(u.province), dislodged = true) ?: continue
         tokens += Hit((at - c).getDistance() - disc, order)
     }
-    tokens.filter { it.gap <= 0f }.minByOrNull { it.gap }?.let { return it.order }
-    shapes.map { it.index to distanceToLine(at, it.points) }.filter { it.second <= reach }.minByOrNull { it.second }?.let { return it.first }
+    val tokenHit = tokens.filter { it.gap <= 0f }.minByOrNull { it.gap }
+    val sign = visible.singleOrNull { shape ->
+        val width = resultLineWidth(lineWidth, layer.marks.getOrNull(shape.index)?.own == true)
+        when (shape.kind) {
+            ResultKind.SupportMove -> shape.join?.let {
+                val distance = (it - at).getDistance()
+                val radius = width * 1.1f
+                if (shape.failed) kotlin.math.abs(distance - radius) <= width * 0.35f + edge
+                else distance <= radius
+            }
+            ResultKind.SupportHold -> {
+                val ring = shape.held?.let {
+                    kotlin.math.abs((it - at).getDistance() - token * HOLD_RING_RADIUS) <= width * 0.39f + edge
+                } == true
+                ring || (shape.holdCutRim != null && shape.cross?.let { cross ->
+                    val arm = lineWidth * CROSS_ARM * shape.crossSize
+                    val rim = lineWidth * (CROSS_STROKE + 1f + 2f * EDGE_SHARE) * shape.crossSize / 2f
+                    val down = Offset(arm, arm)
+                    val up = Offset(arm, -arm)
+                    distanceToLine(at, listOf(cross - down, cross + down)) <= rim ||
+                        distanceToLine(at, listOf(cross - up, cross + up)) <= rim
+                } == true)
+            }
+            ResultKind.Retreat -> shape.retreatWings().let { corners ->
+                corners.isNotEmpty() && distanceToLine(at, corners) <= width * 0.85f + edge
+            }
+            ResultKind.Convoy -> shape.convoyIcon?.let { (it - at).getDistance() <= width * CONVOY_ICON_RADIUS * shape.convoyIconScale }
+            else -> null
+        } == true
+    }
+    val heads = visible.filter { it.head?.covers(at, lineWidth) == true }
+    heads.singleOrNull()?.let { head ->
+        // A filled dot is drawn over its own move. Preserve its centre without
+        // taking the head of an unrelated move that may be highlighted above it.
+        if (head.kind == ResultKind.Move && sign?.kind == ResultKind.SupportMove && !sign.failed &&
+            sign.join?.let { (it - at).getDistanceSquared() <= edge * edge } == true) {
+            val supported = layer.marks.getOrNull(sign.index)?.order?.let(::movement)
+            if (supported != null && layer.marks.getOrNull(head.index)?.order?.let(::movement) == supported) {
+                return sign.index
+            }
+        }
+        return head.index
+    }
+    if (sign != null && heads.isEmpty()) return sign.index
+    if (tokenHit != null) return tokenHit.order
+    visible.map { shape ->
+        val badge = heldBadge(shape)
+        val distance = if (badge == null) distanceToLine(at, shape.points)
+        else distanceToClippedStroke(at, shape.points, badge, shape.heldBadgeRadius)
+        shape.index to distance
+    }.filter { it.second <= reach }.minByOrNull { it.second }?.let { return it.first }
     return tokens.filter { it.gap <= reach }.minByOrNull { it.gap }?.order
 }
 

@@ -59,6 +59,8 @@ appId: com.waltzofempires
 # Step 3: level segments, summary, Start.
 - tapOn:
     id: "power:England"
+- tapOn:
+    id: "btn:power-continue"
 - assertVisible:
     id: "level:easy"
 - assertVisible:
@@ -84,13 +86,15 @@ appId: com.waltzofempires
 - tapOn:
     id: "power:England"
 - tapOn:
+    id: "btn:power-continue"
+- tapOn:
     id: "level:easy"
 - tapOn:
     id: "btn:start"
 - extendedWaitUntil:
     visible:
       id: "phase-label"
-      text: "Spring 1901 Movement"
+      text: "^Spring 1901$"
     timeout: 30000
 - assertVisible:
     id: "power-label"
@@ -114,7 +118,7 @@ appId: com.waltzofempires
     id: "sheet:menu"
 - assertVisible:
     id: "phase-label"
-    text: "Spring 1901 Movement"
+    text: "^Spring 1901$"
 # Settings from the menu, closed by its close control.
 - tapOn:
     id: "btn:menu"
@@ -192,7 +196,7 @@ appId: com.waltzofempires
 - extendedWaitUntil:
     visible:
       id: "phase-label"
-      text: "Spring 1901 Movement"
+      text: "^Spring 1901$"
     timeout: 30000
 - back
 - assertVisible:

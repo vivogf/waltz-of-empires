@@ -2,6 +2,7 @@ package io.github.ray.greatpowers
 
 import android.app.ActivityManager
 import android.content.pm.ApplicationInfo
+import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
 import android.view.View
@@ -30,6 +31,9 @@ private val SCENARIO_NAME = Regex("[a-z0-9-]{1,64}")
 
 // Open for the benchmark-only MapFontMainActivity, which runs it under another font scale.
 open class MainActivity : ComponentActivity() {
+    internal lateinit var gameAudio: GameAudio
+        private set
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -46,23 +50,27 @@ open class MainActivity : ComponentActivity() {
         setTaskLabel()
         hideSystemBars()
         val app = application as GreatPowersApplication
+        volumeControlStream = AudioManager.STREAM_MUSIC
+        gameAudio = GameAudio(app)
+        lifecycle.addObserver(gameAudio)
         val navigator = app.navigator
         val home = HomeStateHolder(app.repository, lifecycleScope, app.saveStore, app.settings)
         home.load()
         // The bots-only screen is a debug tool: release and benchmark builds are not debuggable.
         val debuggable = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         val debugBots = if (debuggable) app.debugBots else null
-        // Release-like builds (release, its debug-signed copy, benchmark) offer only the classic
-        // maps for a new game (RELEASE_MAPS); debug builds offer every map. Saves on any map still open.
-        // The benchmark build alone honours a launch extra "allMaps" (true) for the timing runs.
+        val buildType = BuildConfig.BUILD_TYPE
+        val playBuild = buildType == "playFriends" || buildType == "playQa"
+        // Only the benchmark reads the "allMaps" extra. Play always offers the full offline catalog.
         @Suppress("DEPRECATION")
-        val allMaps = allMapsFor(debuggable, BuildConfig.BUILD_TYPE, intent?.extras?.get("allMaps")?.toString())
+        val allMapsExtra = if (buildType == "benchmark") intent?.extras?.get("allMaps")?.toString() else null
+        val allMaps = allMapsFor(debuggable, buildType, allMapsExtra)
         // A launch extra "seed" (e.g. Maestro `launchApp: arguments: {seed: 1}`) fixes the seed of
-        // games started from the New game screen, so test flows are repeatable. Every build type
-        // reads it: the OPPO frame gate replays a fixed position on the release-signed APK
+        // games started from the New game screen, so test flows are repeatable. The local release
+        // accepts it for the OPPO frame gate, which replays a fixed position on the release-signed APK
         // (TurnAnimationBenchmark). It changes only which legal game the bots play.
         @Suppress("DEPRECATION")
-        val fixedSeed = intent?.extras?.get("seed")?.toString()?.toLongOrNull()
+        val fixedSeed = if (playBuild) null else intent?.extras?.get("seed")?.toString()?.toLongOrNull()
         // Debug builds: a launch extra "animSlowdown" (e.g. 4) plays the turn animation that many
         // times slower, so UI flows on a slow emulator can see it.
         @Suppress("DEPRECATION")
@@ -96,10 +104,11 @@ open class MainActivity : ComponentActivity() {
         lifecycleScope.launch { navigator.nav.collect { back.isEnabled = it.mode != AppMode.Home || it.overlays.isNotEmpty() } }
 
         PopupTestTags.modifier = Modifier.semantics { testTagsAsResourceId = true }
+        val friends = friendsScreen(app)
         setContent {
             // Maestro and UiAutomator see Compose test tags as resource ids only with this flag.
             Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
-                GreatPowersApp(home, navigator, debugBots, app.game, fixedSeed = fixedSeed, settings = app.settings, tutorial = app.tutorial, mapOpensAtFit = mapFit, selectionCamera = selectionCamera, allMaps = allMaps)
+                GreatPowersApp(home, navigator, debugBots, app.game, fixedSeed = fixedSeed, settings = app.settings, tutorial = app.tutorial, mapOpensAtFit = mapFit, selectionCamera = selectionCamera, allMaps = allMaps, friends = friends)
             }
         }
         // The app pads its own panels by the insets (overlaySafe), so the framework's content root

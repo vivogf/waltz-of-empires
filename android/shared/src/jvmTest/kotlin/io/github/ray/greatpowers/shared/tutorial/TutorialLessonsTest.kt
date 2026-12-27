@@ -90,4 +90,68 @@ class TutorialLessonsTest {
             assertEquals(s == TutorialLessons.READY, TutorialLessons.readyEnabled(s), "step $s")
         }
     }
+
+    @Test
+    fun classicalScenariosMatchPlansAndEvaluateOutcomes() {
+        assertEquals(5, TutorialScenarios.all.size)
+        assertTrue(TutorialScenarios.hasNext(TutorialScenarios.LESSON_LANDING))
+        assertTrue(TutorialScenarios.hasNext(TutorialScenarios.LESSON_CUT_SUPPORT))
+        assertFalse(TutorialScenarios.hasNext(TutorialScenarios.LESSON_BUILD))
+
+        for (scenario in listOf(TutorialScenarios.moveHold, TutorialScenarios.supportHold)) {
+            assertTrue(TutorialScenarios.hasNext(scenario.lesson))
+            assertFalse(scenario.canRun(emptyMap()))
+            assertEquals(null, TutorialScenarios.matchPlanId(scenario, emptyMap()))
+            for (plan in listOf(scenario.plan1, scenario.plan2)) {
+                val explicit = plan.orders.associateBy { it.first() }
+                assertTrue(scenario.canRun(explicit))
+                assertEquals(plan.id, TutorialScenarios.matchPlanId(scenario, explicit))
+            }
+        }
+
+        // Landing plan matching ignores explicit Hold defaults.
+        assertEquals(
+            TutorialScenarios.PLAN_1,
+            TutorialScenarios.matchPlanId(TutorialScenarios.landing, mapOf("eng" to listOf("eng", "Move", "bre"), "lon" to listOf("lon", "Hold"))),
+        )
+        assertEquals(
+            TutorialScenarios.PLAN_2,
+            TutorialScenarios.matchPlanId(
+                TutorialScenarios.landing,
+                mapOf(
+                    "lon" to listOf("lon", "Move", "bre"),
+                    "eng" to listOf("eng", "Convoy", "lon", "bre"),
+                    "mid" to listOf("mid", "Support", "lon", "bre"),
+                ),
+            ),
+        )
+        // Cut Support plan matching ignores bre Hold in Plan 1.
+        assertEquals(
+            TutorialScenarios.PLAN_1,
+            TutorialScenarios.matchPlanId(
+                TutorialScenarios.cutSupport,
+                mapOf(
+                    "bel" to listOf("bel", "Move", "pic"),
+                    "eng" to listOf("eng", "Support", "bel", "pic"),
+                ),
+            ),
+        )
+        assertEquals(
+            TutorialScenarios.PLAN_2,
+            TutorialScenarios.matchPlanId(
+                TutorialScenarios.cutSupport,
+                mapOf(
+                    "bre" to listOf("bre", "Move", "par"),
+                    "bel" to listOf("bel", "Move", "pic"),
+                    "eng" to listOf("eng", "Support", "bel", "pic"),
+                ),
+            ),
+        )
+        // All five scenarios are classical Europe with valid pinned saves.
+        for (s in TutorialScenarios.all) {
+            assertEquals("classical", s.variant)
+            assertTrue(s.saveJson.contains("\"variant\":\"classical\""), "lesson ${s.lesson}")
+            assertTrue(s.saveJson.contains("\"human\":\"England\""), "lesson ${s.lesson}")
+        }
+    }
 }

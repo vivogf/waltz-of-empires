@@ -11,12 +11,14 @@ import io.github.ray.greatpowers.shared.testing.Scenarios
 import io.github.ray.greatpowers.shared.ui.ResultsFilter
 import io.github.ray.greatpowers.shared.ui.ResultsView
 import io.github.ray.greatpowers.shared.ui.TurnResultsModel
+import io.github.ray.greatpowers.shared.ui.resultCameraRequest
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** What the turn results draw on the map for each part and filter (variant A, step 1). */
@@ -80,7 +82,7 @@ class ResultsViewTest {
         val last = busy.copy(part = 2)
         assertEquals(finalUnits.toSet(), last.after.units.toSet())
         assertEquals(emptyList(), last.retreating)
-        // The retreat part: the dislodged unit has moved on (or been disbanded); its arrow still starts beside its old province.
+        // Keep each retreat's origin after the displaced unit has moved on or disbanded.
         val retreat = busy.copy(part = 1)
         assertEquals(emptyList(), retreat.retreating)
         assertEquals(retreat.board.dislodged.map { it.province }.toSet(), retreat.retreatStarts)
@@ -102,6 +104,21 @@ class ResultsViewTest {
         assertEquals(setOf("apu", "ven", "tyr", "rom", "tri"), ven.focus.toSet())
         // Past the last conflict nothing is drawn.
         assertEquals(emptyList(), v.copy(conflict = v.conflicts.size).marks)
+    }
+
+    @Test
+    fun onlyAnExplicitCompletedRetreatRequestsRoomBetweenItsTokens() {
+        val orders = busy.copy(part = 1, filter = ResultsFilter.All)
+        val index = orders.marks.indexOfFirst { it.result == "success" && it.order.getOrNull(1) == "Move" }
+        assertTrue(index >= 0)
+        val selected = orders.copy(selected = index)
+        val pair = selected.selectedFocus
+        val request = resultCameraRequest(pair, 1, selected)
+        assertTrue(request.retreat)
+        assertEquals(pair, request.provinces.map(::baseOf))
+        assertFalse(resultCameraRequest(pair, 0, selected).retreat)
+        assertFalse(resultCameraRequest(pair, 1, orders).retreat)
+        assertFalse(resultCameraRequest(pair, 1, busy).retreat)
     }
 
     @Test
@@ -156,5 +173,35 @@ class ResultsViewTest {
         assertTrue(!adjustment.phaseEmpty)
         val quiet = busy.copy(reports = busy.reports.mapIndexed { i, r -> if (i == 2) r.copy(orders = emptyList(), scChanges = emptyList()) else r }, part = 2)
         assertTrue(quiet.phaseEmpty)
+    }
+
+    // The report of an allied convoy still carries the route when a power filter hides the fleets.
+    @Test
+    fun filteredArmyRetainsItsConvoyRoute() {
+        val before = CoreJson.decodeFromJsonElement(
+            StateDto.serializer(),
+            Json.parseToJsonElement(Scenarios.read("f-convoy-sc.load.json")).jsonObject.getValue("state"),
+        )
+        val src = CoreJson.decodeFromString(AdvanceDto.serializer(), Scenarios.advance("f-convoy-sc")).phases.first()
+        val plain = src.copy(orders = src.orders.map {
+            when {
+                it.order.getOrNull(1) == "Convoy" -> it.copy(nation = "France")
+                it.order.firstOrNull() == "wal" -> it.copy(order = listOf("wal", "Move", "nwy"))
+                else -> it
+            }
+        })
+        assertTrue(!plain.moves.single { it.from == "wal" }.via.isNullOrEmpty())
+        fun filtered(report: PhaseReportDto) = ResultsView.of(
+            TurnResultsModel.from(listOf(report), "England", classical), listOf(report), before, "England",
+        ).copy(filter = ResultsFilter.Power("England"))
+        val sailed = filtered(plain)
+        assertTrue(sailed.copy(filter = ResultsFilter.All).marks.any { it.order.getOrNull(1) == "Convoy" })
+        assertTrue(sailed.marks.none { it.order.getOrNull(1) == "Convoy" })
+        val army = listOf("wal", "Move", "nwy")
+        assertTrue(sailed.marks.single { it.order == army }.sailed)
+        assertTrue(sailed.copy(filter = ResultsFilter.Mine).marks.single { it.order == army }.sailed)
+        val unused = plain.copy(moves = plain.moves.map { if (it.from == "wal") it.copy(via = null) else it })
+        assertFalse(filtered(unused).marks.single { it.order == army }.sailed)
+        assertFalse(filtered(unused).copy(filter = ResultsFilter.All).marks.single { it.order == army }.sailed)
     }
 }

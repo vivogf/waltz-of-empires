@@ -2,6 +2,7 @@ package io.github.ray.greatpowers
 
 import android.content.Context
 import io.github.ray.greatpowers.shared.ui.AppSettings
+import io.github.ray.greatpowers.shared.ui.MapLabelLanguage
 import io.github.ray.greatpowers.shared.ui.TextSize
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -22,6 +23,22 @@ class PrefAppSettings(context: Context) : AppSettings {
         _animation.value = on
     }
 
+    private val _music = MutableStateFlow(prefs.getBoolean(KEY_MUSIC, true))
+    override val music: StateFlow<Boolean> = _music.asStateFlow()
+
+    override fun setMusic(on: Boolean) {
+        prefs.edit().putBoolean(KEY_MUSIC, on).commit()
+        _music.value = on
+    }
+
+    private val _soundEffects = MutableStateFlow(prefs.getBoolean(KEY_SOUND_EFFECTS, true))
+    override val soundEffects: StateFlow<Boolean> = _soundEffects.asStateFlow()
+
+    override fun setSoundEffects(on: Boolean) {
+        prefs.edit().putBoolean(KEY_SOUND_EFFECTS, on).commit()
+        _soundEffects.value = on
+    }
+
     private val _colorBlind = MutableStateFlow(prefs.getBoolean(KEY_COLOR_BLIND, false))
     override val colorBlind: StateFlow<Boolean> = _colorBlind.asStateFlow()
 
@@ -36,6 +53,14 @@ class PrefAppSettings(context: Context) : AppSettings {
     override fun setTextSize(size: TextSize) {
         prefs.edit().putString(KEY_TEXT_SIZE, size.id).commit()
         _textSize.value = size
+    }
+
+    private val _mapLabelLanguage = MutableStateFlow(MapLabelLanguage.fromId(prefs.getString(KEY_MAP_LABEL_LANGUAGE, null)))
+    override val mapLabelLanguage: StateFlow<MapLabelLanguage> = _mapLabelLanguage.asStateFlow()
+
+    override fun setMapLabelLanguage(language: MapLabelLanguage) {
+        prefs.edit().putString(KEY_MAP_LABEL_LANGUAGE, language.id).commit()
+        _mapLabelLanguage.value = language
     }
 
     private val _orderLabels = MutableStateFlow(prefs.getBoolean(KEY_ORDER_LABELS, true))
@@ -73,8 +98,11 @@ class PrefAppSettings(context: Context) : AppSettings {
     private companion object {
         const val NAME = "greatpowers"
         const val KEY_ANIMATION = "animation"
+        const val KEY_MUSIC = "music"
+        const val KEY_SOUND_EFFECTS = "sound_effects"
         const val KEY_COLOR_BLIND = "colour_blind"
         const val KEY_TEXT_SIZE = "text_size"
+        const val KEY_MAP_LABEL_LANGUAGE = "map_label_language"
         const val KEY_ORDER_LABELS = "order_labels"
         const val KEY_LEFT_HANDED = "left_handed"
         const val KEY_RESULTS_OPEN = "results_open:"

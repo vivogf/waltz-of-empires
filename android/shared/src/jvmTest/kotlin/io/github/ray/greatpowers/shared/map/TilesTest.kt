@@ -52,6 +52,14 @@ class TilesTest {
     }
 
     @Test
+    fun veyrnelUsesItsOwnTilePyramid() {
+        val paper = TileKey("B", 0, 2, 1)
+        val relief = TileKey("A", 2, 8, 4)
+        assertEquals("files/maps/veyrnel/tiles/B/0/2_1.webp", TilePlanner.tilePath("veyrnel", paper))
+        assertEquals("files/maps/veyrnel/tiles/A/2/8_4.webp", TilePlanner.tilePath("veyrnel", relief))
+    }
+
+    @Test
     fun cacheEvictsLeastRecentlyUsedButKeepsWantedAndPinned() = runTest {
         val loads = mutableListOf<TileKey>()
         // Each 512² tile is 1 MiB; the budget holds 3.

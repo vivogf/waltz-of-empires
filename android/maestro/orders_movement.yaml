@@ -31,6 +31,8 @@ appId: com.waltzofempires
 - tapOn:
     id: "power:England"
 - tapOn:
+    id: "btn:power-continue"
+- tapOn:
     id: "level:normal"
 - tapOn:
     id: "btn:start"
@@ -40,7 +42,7 @@ appId: com.waltzofempires
     timeout: 30000
 - assertVisible:
     id: "phase-label"
-    text: "Spring 1901 Movement"
+    text: "^Spring 1901$"
 - assertVisible:
     id: "power-label"
     text: "England"
@@ -330,7 +332,7 @@ appId: com.waltzofempires
 - extendedWaitUntil:
     visible:
       id: "phase-label"
-      text: "Fall 1901 Movement"
+      text: "^Fall 1901$"
     timeout: 60000
 # VAL-ORD-019 end to end: the submitted order was the last one, lon Move eng.
 - assertVisible:

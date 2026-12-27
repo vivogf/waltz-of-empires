@@ -17,7 +17,11 @@ import io.github.ray.greatpowers.shared.orders.baseOf
  * One order drawn by the turn results on the map: its tokens, its power, the result shown
  * ([shownResult]) and whether it is the player's.
  */
-data class ResultMark(val order: List<String>, val nation: String, val result: String, val own: Boolean) {
+data class ResultMark(
+    val order: List<String>, val nation: String, val result: String, val own: Boolean,
+    /** A plain Move can also have crossed by sea. The report lists its actual convoy route. */
+    val sailed: Boolean = false,
+) {
     val failed: Boolean get() = result != "success" && result != "convoyUnused"
 }
 
@@ -73,6 +77,11 @@ data class ResultsView(
     val report: PhaseReportDto get() = reports[index]
     val board: Board get() = boards[index]
 
+    /** Successful winter builds on the visible after-board, independent of the order filter. */
+    val builtProvinces: Set<String>
+        get() = if (before || diverged || report.phase.type != "Adjustment") emptySet()
+        else report.built.mapTo(linkedSetOf()) { it.province }
+
 
     /**
      * The board after the chosen part: where the map shows the units, so they stay where the turn
@@ -82,8 +91,8 @@ data class ResultsView(
     val after: Board by lazy { ResultsBoard.after(board, listOf(report)) }
 
     /**
-     * The provinces whose unit waited, dislodged, when the chosen part began: a retreat order
-     * starts beside its province, though the unit is no longer there on [after].
+     * Provinces with a dislodged unit at the beginning of this part. These identify retreats
+     * even after the retreating unit has left its disc and arrived at the destination.
      */
     val retreatStarts: Set<String> get() = board.dislodged.mapTo(HashSet()) { it.province }
 
@@ -121,7 +130,17 @@ data class ResultsView(
         }
     }
 
-    val marks: List<ResultMark> by lazy { orders.map { ResultMark(it.order, it.nation, shownResult(it, report), it.nation == human) } }
+    val marks: List<ResultMark> by lazy {
+        // An allied convoy can be hidden by the selected filter. Read the unfiltered routes.
+        val sailed = report.moves.filter { it.type == "Army" && !it.via.isNullOrEmpty() }
+            .mapTo(HashSet()) { Triple(it.nation, baseOf(it.from), baseOf(it.to)) }
+        orders.map { o ->
+            val order = o.order
+            val sailedMove = order.size >= 3 && (order[1] == "Move" || order[1] == "MoveViaConvoy") &&
+                Triple(o.nation, baseOf(order[0]), baseOf(order[2])) in sailed
+            ResultMark(order, o.nation, shownResult(o, report), o.nation == human, sailedMove)
+        }
+    }
 
     /**
      * The nodes (coast included, as on [board]) of the units dislodged in the chosen part that a
@@ -202,6 +221,10 @@ data class ResultsView(
     fun tap(index: Int?): ResultsView =
         if (index == null || index == selected || index !in marks.indices) copy(selected = null) else copy(selected = index, before = false)
 
+    /** Chooses a named row in the shown orders, keeping the same pick if that row was selected. */
+    fun chooseOrder(index: Int): ResultsView =
+        if (index in marks.indices) copy(selected = index, before = false) else this
+
     /**
      * ‹ ([step] -1) / › (1): the previous or next order in [marks], wrapping around; from no pick
      * › starts at the first and ‹ at the last. Returns from «До хода» to the results.
@@ -211,7 +234,7 @@ data class ResultsView(
         if (k == 0) return this
         val s = selected
         val next = if (s == null) (if (step > 0) 0 else k - 1) else ((s + step) % k + k) % k
-        return copy(selected = next, before = false)
+        return chooseOrder(next)
     }
 
     /** The provinces the camera frames for the picked order: its unit, the unit it serves, its target. */

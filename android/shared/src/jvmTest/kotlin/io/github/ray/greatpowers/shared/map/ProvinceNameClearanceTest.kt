@@ -10,7 +10,7 @@ import kotlin.test.assertTrue
 /**
  * Architecture §2.4 rules 9 and 10 with the board at rest of android spec §2 (queue 8): no shown
  * province name touches a unit token, its colour-blind mark, a supply-centre badge, a dislodged
- * unit's red disc or an empty centre's dot at any zoom from where names show to 4× ([SEEN_ALPHA]);
+ * unit's pink disc or an empty centre's dot at any zoom from where names show to 4× ([SEEN_ALPHA]);
  * a name with no such place stays under the pieces ([NamePlace.Covered]); a name its province's unit or empty
  * centre seats ([NamePlace.Seated]) stands on that piece's axis just below or above it.
  *
@@ -136,8 +136,9 @@ class ProvinceNameClearanceTest {
             val half = (PieceSizes.DISLODGED_RADIUS + PieceSizes.DISLODGED_STROKE / 2f) * t
             assertTrue(!box.overlapsSquare(disc, half), "at ${z}x the disc at $disc covers the name at ${moved.center}")
         }
-        // With the disc gone the name is back at its place.
-        assertEquals(placed, ProvinceLabelLayout.atRest(placed, emptyList(), 5000f, 5000f, fitDp))
+        // With the disc gone the name returns to its place and can use the spare space.
+        val back = ProvinceLabelLayout.atRest(placed, emptyList(), 5000f, 5000f, fitDp).single()
+        assertEquals(p.copy(size = p.size * ProvinceLabelLayout.FREE_GROWTH, beforeGrowth = p), back)
     }
 
     @Test

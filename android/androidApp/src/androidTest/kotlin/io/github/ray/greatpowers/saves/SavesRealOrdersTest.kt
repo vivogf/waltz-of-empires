@@ -76,7 +76,7 @@ class SavesRealOrdersTest {
                 d.click("btn:start")
                 rule.waitUntil(20_000) { d.tags("phase-label").isNotEmpty() && d.tags("btn:ready").isNotEmpty() }
                 MapTestDriver(rule).waitReady(fitWhole = true)
-                assertEquals("Spring 1901 Movement", d.text("phase-label"))
+                assertEquals("Spring 1901", d.text("phase-label"))
                 rule.waitUntil(20_000) { saveFiles().size == 1 }
                 val initial = parseSaveJson(saveFiles().single().readText())!!
                 assertEquals("England", initial.human)

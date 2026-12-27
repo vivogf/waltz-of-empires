@@ -3,6 +3,7 @@
 bots/bin/
 core/bin/
 android/androidApp/libs/*.aar
+/android/androidApp/src/main/res/raw/*.ogg
 .DS_Store
 **/build/
 .gradle/

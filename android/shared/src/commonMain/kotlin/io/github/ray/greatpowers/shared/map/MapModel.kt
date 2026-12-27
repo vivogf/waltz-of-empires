@@ -13,9 +13,16 @@ import org.jetbrains.compose.resources.MissingResourceException
 
 /** A parsed map with cached province paths and colours, shared by all screens. */
 class MapModel(val json: MapJson, val mapId: String = json.variant) {
+    /**
+     * Illustration styling (light rule over dark borders, light label ink, reduced fill alpha).
+     * Currently off for every board so all maps share the standard staff-map style.
+     */
+    internal val painted: Boolean get() = false
+
     val width: Int get() = json.width
     val height: Int get() = json.height
     val geometry = MapGeometry(json)
+    val crossings: List<MapCrossingJson> get() = json.crossings
 
     /**
      * Logical path per province (map pixels, even-odd so holes stay holes). Hit tests, selection and
@@ -54,7 +61,13 @@ class MapModel(val json: MapJson, val mapId: String = json.variant) {
 
     private val hitTester = ProvinceHitTester(geometry.provinceRings)
 
-    fun unitAnchor(node: String): Offset? = json.anchors.unit[node]?.toOffset()
+    // Use one position for a province throughout a turn. Coast nodes keep the side of the
+    // province the fleet can use. A departing unit reveals the dot at exactly the same point.
+    internal val unitAnchors = json.anchors.unit.mapValues { (node, at) ->
+        (json.anchors.sc[node] ?: at).toOffset()
+    }
+
+    fun unitAnchor(node: String): Offset? = unitAnchors[node]
 
     /**
      * Unit vector (map axes) from the unit anchor of [node] towards its dislodged anchor: a
@@ -62,7 +75,8 @@ class MapModel(val json: MapJson, val mapId: String = json.variant) {
      * screen-sized distance ([dislodgedCenter]). Up-right when the map has no separate anchor.
      */
     fun dislodgedDirection(node: String): Offset {
-        val at = unitAnchor(node)
+        // The two exported positions describe a direction, relative to their original origin.
+        val at = json.anchors.unit[node]?.toOffset()
         val d = json.anchors.dislodged[node]?.toOffset()
         if (at != null && d != null) {
             val v = d - at
@@ -75,7 +89,12 @@ class MapModel(val json: MapJson, val mapId: String = json.variant) {
     /** The province (base id, never a coast) under map point [p] in map pixels, or null. */
     fun provinceAt(p: Offset): String? = hitTester.hit(p.x, p.y)
 
-    fun scAnchors(): Map<String, Offset> = json.anchors.sc.mapValues { (_, v) -> v.toOffset() }
+    // The board changes ownership and units, but the map's centre positions never move.
+    private val centreAnchors = buildMap(json.anchors.sc.size) {
+        for ((id, coords) in json.anchors.sc) put(id, unitAnchors[id] ?: coords.toOffset())
+    }
+
+    fun scAnchors(): Map<String, Offset> = centreAnchors
 
     /**
      * Where a game of [power] opens (architecture §13): the centroid of the supply-centre anchors
@@ -127,7 +146,7 @@ class MapModel(val json: MapJson, val mapId: String = json.variant) {
     }
 }
 
-private fun List<Float>.toOffset() = Offset(this[0], this[1])
+internal fun List<Float>.toOffset() = Offset(this[0], this[1])
 
 /** `#RRGGBB` → opaque colour. */
 fun parseHexColor(hex: String): Color {

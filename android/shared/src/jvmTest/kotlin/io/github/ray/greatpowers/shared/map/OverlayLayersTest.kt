@@ -24,7 +24,7 @@ class OverlayLayersTest {
         assertEquals(
             listOf(
                 MapContentLayer.PaperTiles, MapContentLayer.ReliefTiles, MapContentLayer.Overlay, MapContentLayer.Borders,
-                MapContentLayer.Pieces, MapContentLayer.TurnPieces, MapContentLayer.Targets, MapContentLayer.Selection, MapContentLayer.Results, MapContentLayer.Orders,
+                MapContentLayer.Crossings, MapContentLayer.Pieces, MapContentLayer.TurnPieces, MapContentLayer.Targets, MapContentLayer.Selection, MapContentLayer.Results, MapContentLayer.Orders,
             ),
             mapContentLayers(),
         )

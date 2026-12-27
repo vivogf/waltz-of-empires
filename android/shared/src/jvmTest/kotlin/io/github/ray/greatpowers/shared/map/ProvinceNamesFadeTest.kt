@@ -19,18 +19,9 @@ class ProvinceNamesFadeTest {
         Font(FontMgr.default.makeFromData(Data.makeFromBytes(File("src/commonMain/composeResources/font/ebgaramond_regular.ttf").readBytes()))!!, 100f)
     }
 
-    private fun strings(file: String): Map<String, String> =
-        Regex("<string name=\"([^\"]+)\">(.*?)</string>", RegexOption.DOT_MATCHES_ALL)
-            .findAll(File(file).readText()).associate { it.groupValues[1] to it.groupValues[2].replace("\\'", "'") }
+    private val en get() = NameInk.en
+    private val ru get() = NameInk.ru
 
-    private val en by lazy { strings("src/commonMain/composeResources/values/strings.xml") }
-    private val ru by lazy { en + strings("src/commonMain/composeResources/values-ru/strings.xml") }
-
-    private fun text(mapId: String, p: MapProvinceJson, lang: Map<String, String>): String {
-        val full = (if (mapId in PROVINCE_NAMES_MAPS) lang[provinceNameKey(p.id)] else null) ?: p.name
-        val short = lang[provinceShortKey(mapId, p.id)]?.let { mapOf(p.id to it) }.orEmpty()
-        return drawnProvinceLabel(p, full, short)
-    }
 
     private fun widthEm(t: String, sea: Boolean) = font.measureTextWidth(t) / 100f + provinceLetterSpacingEm(sea) * t.length
 
@@ -48,7 +39,7 @@ class ProvinceNamesFadeTest {
             val model = ShippedMap.modelOf(mapId)
             val fitDp = minOf(806f / model.width, 360f / model.height)
             for ((lang, strs) in listOf("en" to en, "ru" to ru)) {
-                val reqs = provinceLabelRequests(model, { text(mapId, it, strs) }, ::widthEm)
+                val reqs = provinceLabelRequests(model, { NameInk.text(mapId, it, strs) }, ::widthEm)
                 val placed = ProvinceLabelLayout.place(reqs, provinceLabelObstacles(model), model.width.toFloat(), model.height.toFloat(), fitDp)
                 assertEquals(model.json.provinces.size, placed.size, "$mapId $lang: every province has a name")
                 for (p in placed) for (z in low) {
@@ -58,7 +49,7 @@ class ProvinceNamesFadeTest {
             }
         }
         println(report)
-        assertEquals(11, maps.size, "maps: $maps")
+        assertEquals(13, maps.size, "maps: $maps")
         assertTrue("pure" in maps)
     }
 
@@ -83,9 +74,9 @@ class ProvinceNamesFadeTest {
     }
 
     @Test
-    fun fullOpacityIsSixtyPercentAt4x() {
-        assertEquals(0.6f, ProvinceLabelLayout.NAME_OPACITY)
-        assertEquals(0.6f, ProvinceLabelLayout.alpha(4f), 1e-6f)
+    fun paperNamesHaveStrongerContrastAt4x() {
+        assertEquals(0.78f, ProvinceLabelLayout.NAME_OPACITY)
+        assertEquals(0.78f, ProvinceLabelLayout.alpha(4f), 1e-6f)
         assertTrue(ProvinceLabelLayout.alpha(3.7f) in 0.2f..0.4f, "alpha at 3.7x: ${ProvinceLabelLayout.alpha(3.7f)}")
     }
 

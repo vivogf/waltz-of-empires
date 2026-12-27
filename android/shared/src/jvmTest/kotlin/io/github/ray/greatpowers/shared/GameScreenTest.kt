@@ -1,6 +1,8 @@
 package io.github.ray.greatpowers.shared
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -8,6 +10,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasTestTag
@@ -21,6 +25,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilExactlyOneExists
 import androidx.compose.runtime.getValue
@@ -50,6 +55,8 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import io.github.ray.greatpowers.shared.map.MAP_TAG
 import io.github.ray.greatpowers.shared.map.MapViewStateKey
 import io.github.ray.greatpowers.shared.map.MapViewport
@@ -65,6 +72,7 @@ import io.github.ray.greatpowers.shared.ui.GameStateHolder
 import io.github.ray.greatpowers.shared.ui.GameUiState
 import io.github.ray.greatpowers.shared.ui.GreatPowersApp
 import io.github.ray.greatpowers.shared.ui.HomeStateHolder
+import io.github.ray.greatpowers.shared.ui.LocalTestInsets
 import io.github.ray.greatpowers.shared.ui.hudRect
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -77,6 +85,52 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class GameScreenTest {
     @Test
+    fun portraitMenuUsesSafeTopCornerWithoutAnEmptyBottomRail() {
+        val layouts = listOf(false to LayoutDirection.Ltr, true to LayoutDirection.Ltr, false to LayoutDirection.Rtl)
+        for ((mirrored, direction) in layouts) runSkikoComposeUiTest(Size(360f, 720f), Density(1f)) {
+            val anchorOnLeft = mirrored != (direction == LayoutDirection.Rtl)
+            var selected = ""
+            setContent {
+                CompositionLocalProvider(
+                    LocalTestInsets provides WindowInsets(left = 12, top = 30, right = 20, bottom = 28),
+                    LocalLayoutDirection provides direction,
+                ) {
+                    GameScreen(
+                        GameUiState.Ready("g1", ShippedMap.start),
+                        Modifier.fillMaxSize(),
+                        mirrored = mirrored,
+                        onHome = { selected = "home" },
+                        onRules = { selected = "rules" },
+                        onSettings = { selected = "settings" },
+                        onHistory = { selected = "history" },
+                    )
+                }
+            }
+            waitUntilAtLeastOneExists(hasTestTag("btn:menu"), 10_000)
+            val button = onNodeWithTag("btn:menu")
+            val anchor = button.fetchSemanticsNode().boundsInRoot
+            val bar = onNodeWithTag("top-bar").fetchSemanticsNode().boundsInRoot
+            assertTrue(anchor.top >= 29f && anchor.bottom <= bar.bottom + 1f, "Menu outside top bar: $anchor, bar $bar")
+            assertTrue(anchor.width >= 48f && anchor.height >= 48f, "Menu tap target: $anchor")
+            assertEquals(if (anchorOnLeft) 12f else 340f, if (anchorOnLeft) anchor.left else anchor.right, 1f)
+            onNodeWithTag("rail").assertDoesNotExist()
+
+            button.performClick()
+            waitForIdle()
+            val panel = onNodeWithTag("sheet:menu").fetchSemanticsNode().boundsInRoot
+            assertTrue(panel.top >= anchor.bottom - 1f && panel.bottom <= 693f, "Menu panel outside the safe space below the button: $panel")
+            assertEquals(if (anchorOnLeft) anchor.left else anchor.right, if (anchorOnLeft) panel.left else panel.right, 1f)
+            for (tag in listOf("menu:home", "menu:history", "btn:rules", "menu:settings")) {
+                onNodeWithTag(tag).assertExists()
+            }
+            onNodeWithTag("menu:history").performClick()
+            waitForIdle()
+            onNodeWithTag("sheet:menu").assertDoesNotExist()
+            runOnIdle { assertEquals("history", selected) }
+        }
+    }
+
+    @Test
     fun newGameOpensTheMapWithTheStartState() = runComposeUiTest {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val repo = GameRepository(FakeCoreEngine())
@@ -87,6 +141,7 @@ class GameScreenTest {
         waitUntilAtLeastOneExists(hasTestTag("variant:classical"), 10_000)
         onNodeWithTag("variant:classical").performClick()
         onNodeWithTag("power:England").performClick()
+        onNodeWithTag("btn:power-continue").performClick()
         onNodeWithTag("level:normal").performClick()
         onNodeWithTag("btn:start").performClick()
         waitUntilAtLeastOneExists(hasTestTag(MAP_TAG), 10_000)
@@ -235,12 +290,18 @@ class GameScreenTest {
         waitUntilAtLeastOneExists(hasTestTag("variant:classical"), 10_000)
         onNodeWithTag("variant:classical").performClick()
         onNodeWithTag("power:England").performClick()
+        onNodeWithTag("btn:power-continue").performClick()
         onNodeWithTag("level:normal").performClick()
         onNodeWithTag("btn:start").performClick()
         waitUntilAtLeastOneExists(hasTestTag(MAP_TAG), 10_000)
         awaitCentres("3 из 18")
         // The mark of a supply centre, not the crown.
-        waitUntilExactlyOneExists(hasTestTag("icon:sc-mark") and hasAnyAncestor(hasTestTag("bar-centres")), 1_000)
+        waitUntil(timeoutMillis = 1_000) {
+            onAllNodes(
+                hasTestTag("icon:sc-mark") and hasAnyAncestor(hasTestTag("bar-centres")),
+                useUnmergedTree = true,
+            ).fetchSemanticsNodes().size == 1
+        }
         // Spring 1901 → Fall 1901 Movement: no centre changes hands.
         endTurn(game)
         waitUntilExactlyOneExists(hasTestTag("phase-label") and hasText("1901", substring = true) and hasText("Осень", substring = true), 10_000)
@@ -288,14 +349,14 @@ class GameScreenTest {
     }
 
     /**
-     * VAL-TOP-003: every one of the 13 maps of `core/testdata/golden/variants.json` counts
+     * VAL-TOP-003: every one of the 15 variants of `core/testdata/golden/variants.json` counts
      * against that file's `soloSCs`; the holder asks the core for its variants once.
      */
     @Test
     fun everyVariantGetsItsGoldenSoloTarget() {
         val golden = Json.parseToJsonElement(File("../../core/testdata/golden/variants.json").readText())
             .jsonObject.getValue("variants").jsonArray.map { it.jsonObject }
-        assertEquals(13, golden.size)
+        assertEquals(15, golden.size)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val engine = AnyVariantEngine(centres = 2)
         val game = GameStateHolder(GameRepository(engine), scope, settings = MemoryAppSettings(false))
@@ -370,8 +431,14 @@ class GameScreenTest {
         scope.cancel()
     }
 
-    private fun ComposeUiTest.awaitCentres(text: String) =
-        waitUntilExactlyOneExists(hasText(text) and hasAnyAncestor(hasTestTag("bar-centres")), 10_000)
+    private fun ComposeUiTest.awaitCentres(text: String) {
+        waitUntil(timeoutMillis = 10_000) {
+            onAllNodes(
+                hasText(text) and hasAnyAncestor(hasTestTag("bar-centres")),
+                useUnmergedTree = true,
+            ).fetchSemanticsNodes().size == 1
+        }
+    }
 
     /** Ready, then waits until the turn is resolved, closes the results panel: the next phase's orders are open. */
     private fun ComposeUiTest.endTurn(game: GameStateHolder) {

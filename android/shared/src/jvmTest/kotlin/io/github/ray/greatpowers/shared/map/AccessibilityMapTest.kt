@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.ray.greatpowers.shared.testing.TestScreen
+import io.github.ray.greatpowers.shared.testing.fixtureVariants
 import io.github.ray.greatpowers.shared.testing.runAt
 import java.io.File
 import kotlin.math.abs
@@ -39,7 +40,8 @@ class AccessibilityMapTest {
     @Test
     fun everyShippedMapHasOneDistinctDrawablePatternPerPower() {
         val dirs = File("src/commonMain/composeResources/files/maps").listFiles()!!.filter { File(it, "map.json").isFile }.sortedBy { it.name }
-        assertEquals(11, dirs.size)
+        assertEquals(fixtureVariants().map { it.modeOf ?: it.id }.distinct().sorted(), dirs.map { it.name })
+        assertEquals(13, dirs.size)
         for (d in dirs) {
             val json = ShippedMap.decode(d.name)
             val pats = json.powers.values.map { it.pattern }

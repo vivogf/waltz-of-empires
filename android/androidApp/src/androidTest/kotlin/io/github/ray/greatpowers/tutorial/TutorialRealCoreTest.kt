@@ -1,7 +1,6 @@
 package io.github.ray.greatpowers.tutorial
 
 import android.util.Log
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -13,8 +12,6 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
@@ -26,16 +23,14 @@ import io.github.ray.greatpowers.MainActivity
 import io.github.ray.greatpowers.map.MapTestDriver
 import io.github.ray.greatpowers.map.TestOutput
 import io.github.ray.greatpowers.map.withAppLocale
-import io.github.ray.greatpowers.shared.tutorial.TutorialLessons
-import io.github.ray.greatpowers.shared.ui.GameUiState
 import io.github.ray.greatpowers.shared.map.MAP_TAG
+import io.github.ray.greatpowers.shared.tutorial.TutorialScenarios
 import io.github.ray.greatpowers.shared.ui.AppMode
 import io.github.ray.greatpowers.shared.ui.COACH_MARK_TAG
-import io.github.ray.greatpowers.shared.ui.COACH_SPOTLIGHT_TAG
+import io.github.ray.greatpowers.shared.ui.GameUiState
 import io.github.ray.greatpowers.shared.ui.ORDERS_HANDLE_TAG
 import io.github.ray.greatpowers.shared.ui.ORDERS_SHEET_TAG
 import io.github.ray.greatpowers.shared.ui.Overlay
-import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -64,9 +59,7 @@ class TutorialRealCoreTest {
         waitForIdle()
     }
 
-    /** Clicks [tag]; a target dot gets a real touch on the map (or its accessibility click when covered). */
     private fun ComposeTestRule.click(tag: String) {
-        if (tag.startsWith("target:")) return MapTestDriver(this).tapNode(tag)
         val n = onNodeWithTag(tag)
         runCatching { n.performScrollTo() }
         n.performClick()
@@ -75,11 +68,8 @@ class TutorialRealCoreTest {
 
     private fun ComposeTestRule.tapMap(tag: String) = MapTestDriver(this).tapNode(tag)
 
-    /** The text of [tag]; an order row is read from the orders sheet, opened for it. */
-    private fun ComposeTestRule.text(tag: String): String {
-        if (tag.startsWith("order-row:") && !has(ORDERS_SHEET_TAG)) click(ORDERS_HANDLE_TAG)
-        return onNodeWithTag(tag).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Text)?.joinToString(" ").orEmpty()
-    }
+    private fun ComposeTestRule.text(tag: String): String =
+        onNodeWithTag(tag).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Text)?.joinToString(" ").orEmpty()
 
     private fun ComposeTestRule.tags(prefix: String): Set<String> =
         onAllNodes(SemanticsMatcher("tag starts with $prefix") { it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(prefix) == true }, useUnmergedTree = true)
@@ -162,119 +152,97 @@ class TutorialRealCoreTest {
 
     private fun Rect.holds(r: Rect) = left <= r.left + 0.5f && top <= r.top + 0.5f && right >= r.right - 0.5f && bottom >= r.bottom - 0.5f
 
-    /**
-     * VAL-UI-019 b, c: the spotlight cut-out holds the whole element [tag] within [ms] ms, at most
-     * 32 dp beyond each side, and the coach-mark card lies off it, inside the window.
-     */
-    private fun ComposeTestRule.spot(tag: String, log: StringBuilder, ms: Long = 5_000) {
-        val t0 = System.nanoTime()
-        waitUntil(ms) { has(COACH_SPOTLIGHT_TAG) && has(tag) && bounds(COACH_SPOTLIGHT_TAG).holds(bounds(tag)) }
-        val took = (System.nanoTime() - t0) / 1_000_000
-        val spot = bounds(COACH_SPOTLIGHT_TAG)
-        val el = bounds(tag)
-        val card = bounds(COACH_MARK_TAG)
-        val root = onRoot().fetchSemanticsNode().boundsInRoot
-        val limit = 32f * density.density + 1f
-        val margins = listOf(el.left - spot.left, el.top - spot.top, spot.right - el.right, spot.bottom - el.bottom)
-        log.append("spot $tag after $took ms: element $el spot $spot margins $margins (limit $limit) card $card\n")
-        margins.forEach { assertTrue("spotlight $spot reaches $it px beyond $tag $el", it <= limit) }
-        assertTrue("card $card over the spotlight $spot", !card.overlaps(spot))
-        assertTrue("card $card outside $root", root.holds(card))
-        cardClear("spot $tag", log)
+    private fun ComposeTestRule.touchMap(tag: String) {
+        waitTag(tag)
+        val mapBounds = bounds(MAP_TAG)
+        val point = bounds(tag).center - mapBounds.topLeft
+        assertTrue("$tag is covered at $point", MapTestDriver(this).reachesMap(point))
+        onNodeWithTag(MAP_TAG).performTouchInput { click(point) }
+        waitForIdle()
     }
 
     @Test
     fun completeTutorialFinishAndRestart() = withApp("tutorial-$name") { app, _, log ->
-        TestOutput.screenshot("tutorial-$name-home")
-        // VAL-UI-034 b: the selection camera never starts in Tutorial mode.
         val cameraStarts = io.github.ray.greatpowers.shared.ui.SelectionCameraLog.starts
-        log.append("btn:tutorial '${rule.text("btn:tutorial")}'\n")
-        val t0 = System.nanoTime()
-        rule.click("btn:tutorial")
-        rule.waitTag("tutorial:step-1", 3_000)
-        log.append("tutorial step 1 after ${(System.nanoTime() - t0) / 1_000_000} ms\n")
-        rule.waitUntil(20_000) { app.tutorial.game.orders.value.entry != null }
-        MapTestDriver(rule).waitReady(fitWhole = true)
-        rule.step(1, log)
-        assertTrue("a spotlight on step 1", !rule.has(COACH_SPOTLIGHT_TAG))
-        log.append("step 1 progress '${rule.text("tutorial:progress")}' title '${rule.text("tutorial:title")}'\n")
+        val tutorial = app.tutorial
+        val game = tutorial.game
 
-        // VAL-TUT-002: the map is pure, with exactly its 7 provinces and 7 start units.
-        val graph = runBlocking { app.repository.graph("pure") }
-        val provinces = graph.nodes.map { it.province }.toSet()
-        val units = graph.startUnits.map { it.province }.toSet()
-        log.append("graph provinces ${provinces.sorted()} units ${units.sorted()}\n")
-        log.append("province nodes ${rule.tags("province:").sorted()} unit nodes ${rule.tags("unit:").sorted()}\n")
-        assertEquals(provinces, rule.tags("province:"))
-        assertEquals(units, rule.tags("unit:"))
-        assertEquals("pure", (app.tutorial.game.state.value as GameUiState.Ready).game.variant)
-        rule.onNodeWithTag("btn:ready").assertIsNotEnabled()
-        rule.click("tutorial:next")
-
-        rule.step(2, log)
-        rule.spot("unit:lon", log)
-        // VAL-UI-019 e: zoom in around London; the spotlight follows within 500 ms.
-        val map = rule.bounds(MAP_TAG)
-        val lon = rule.bounds("unit:lon").center - map.topLeft
-        rule.onNodeWithTag(MAP_TAG).performTouchInput {
-            pinch(Offset(lon.x - 60, lon.y), Offset(lon.x - 120, lon.y), Offset(lon.x + 60, lon.y), Offset(lon.x + 120, lon.y), 300)
+        fun waitForOrders() {
+            rule.waitUntil(20_000) { game.orders.value.entry != null && !tutorial.resolved.value }
+            MapTestDriver(rule).waitReady()
         }
-        rule.spot("unit:lon", log, 500)
-        TestOutput.screenshot("tutorial-$name-step-2-zoomed")
-        rule.tapMap("unit:lon")
-        rule.spot("order-type:Move", log)
-        TestOutput.screenshot("tutorial-$name-step-2-arc")
-        rule.click("order-type:Move")
-        rule.spot("target:par", log)
-        TestOutput.screenshot("tutorial-$name-step-2-target")
-        rule.click("target:par")
-        rule.waitUntil(5_000) { "lon" in app.tutorial.game.orders.value.orders }
-        log.append("Move row '${rule.text("order-row:lon")}'\n")
-        assertEquals(TutorialLessons.MOVE_ORDER, app.tutorial.game.orders.value.orders["lon"])
-        rule.step(3, log)
 
-        rule.spot("unit:lon", log); rule.tapMap("unit:lon")
-        rule.spot("order-type:Hold", log); rule.click("order-type:Hold")
-        log.append("Hold row '${rule.text("order-row:lon")}'\n")
-        assertEquals(TutorialLessons.HOLD_ORDER, app.tutorial.game.orders.value.orders["lon"])
-        rule.step(4, log)
+        fun order(province: String, type: String, vararg targets: String) {
+            rule.touchMap("unit:$province")
+            rule.waitTag("order-type:$type")
+            rule.onNodeWithTag("order-type:$type").performTouchInput { click() }
+            for (target in targets) rule.touchMap("target:$target")
+            val expected = listOf(province, type) + targets
+            rule.waitUntil(5_000) { game.orders.value.orders[province] == expected }
+        }
 
-        rule.spot("unit:lon", log); rule.tapMap("unit:lon")
-        rule.spot("order-type:Support", log); rule.click("order-type:Support")
-        rule.spot("target:par", log); rule.click("target:par")
-        rule.spot("target:ber", log); rule.click("target:ber")
-        log.append("Support row '${rule.text("order-row:lon")}'\n")
-        assertEquals(TutorialLessons.SUPPORT_ORDER, app.tutorial.game.orders.value.orders["lon"])
-        rule.step(5, log)
+        fun resolve(expected: String) {
+            rule.onNodeWithTag("btn:ready").assertIsEnabled().performClick()
+            rule.waitTag("tutorial:retry", 60_000)
+            assertEquals(null, game.readyConfirm.value)
+            assertTrue(game.lastSubmit!!.results.all { it.ok })
+            assertEquals(expected, tutorial.attempts.value[tutorial.step.value]!!.last().summaryKey)
+        }
 
-        rule.spot("btn:ready", log)
-        val before = rule.text("phase-label")
-        rule.onNodeWithTag("btn:ready").assertIsEnabled()
-        rule.click("btn:ready")
-        // The tutorial's single order is complete: Ready never asks (no Ready confirmation card).
-        assertEquals(null, app.tutorial.game.readyConfirm.value)
-        rule.waitTag("tutorial:step-6", 60_000)
-        val after = rule.text("phase-label")
-        log.append("phase-label before '$before' after '$after'; submit ${app.tutorial.game.lastSubmit}\n")
-        assertNotEquals(before, after)
-        assertEquals(TutorialLessons.START_PHASE, app.tutorial.game.lastAdvance!!.phases.first().phase)
-        assertTrue(app.tutorial.game.lastSubmit!!.results.all { it.ok })
-        rule.step(6, log)
-        assertTrue("a spotlight on step 6", !rule.has(COACH_SPOTLIGHT_TAG))
-        val tutorialStarts = io.github.ray.greatpowers.shared.ui.SelectionCameraLog.starts - cameraStarts
-        log.append("selection camera starts over the 6 steps: $tutorialStarts\n")
-        assertEquals(0, tutorialStarts)
+        rule.click("btn:tutorial")
+        rule.step(TutorialScenarios.LESSON_MOVE_HOLD, log)
+        waitForOrders()
+        assertEquals("classical", (game.state.value as GameUiState.Ready).game.variant)
+        rule.onNodeWithTag("btn:ready").assertIsNotEnabled()
+        assertTrue(game.orders.value.orders.isEmpty())
+        order("lon", "Move", "wal")
+        resolve("tutorial_move_hold_arrived")
+        assertTrue(game.lastAdvance!!.phases.first().moves.any { it.from == "lon" && it.to == "wal" })
+
+        rule.click("tutorial:retry")
+        waitForOrders()
+        order("lon", "Hold")
+        resolve("tutorial_move_hold_stayed")
+
+        rule.click("tutorial:next")
+        rule.step(TutorialScenarios.LESSON_SUPPORT_HOLD, log)
+        waitForOrders()
+        order("bel", "Hold")
+        rule.onNodeWithTag("btn:ready").assertIsNotEnabled()
+        order("eng", "Hold")
+        resolve("tutorial_support_hold_lost")
+        assertTrue(game.lastAdvance!!.phases.first().dislodged.any { it.province == "bel" && it.nation == "England" })
+
+        rule.click("tutorial:retry")
+        waitForOrders()
+        assertEquals(TutorialScenarios.SPRING_1901, (game.state.value as GameUiState.Ready).game.phase)
+        rule.click("tutorial:plan-2")
+        order("bel", "Hold")
+        order("eng", "Support", "bel", "bel")
+        resolve("tutorial_support_hold_defended")
+        assertTrue(game.lastAdvance!!.state.units.any { it.province == "bel" && it.nation == "England" })
+
+        for (lesson in TutorialScenarios.LESSON_LANDING..TutorialScenarios.LESSON_BUILD) {
+            rule.click("tutorial:next")
+            rule.step(lesson, log)
+            waitForOrders()
+            rule.click("tutorial:plan-2")
+            rule.click("tutorial:run")
+            rule.waitTag("tutorial:retry", 60_000)
+            assertTrue(tutorial.attempts.value[lesson]!!.single().succeeded)
+        }
+        assertNotEquals(TutorialScenarios.FALL_1901_ADJ, game.lastAdvance!!.state.phase)
+        assertEquals(cameraStarts, io.github.ray.greatpowers.shared.ui.SelectionCameraLog.starts)
 
         rule.click("tutorial:exit")
         rule.waitTag("btn:new-game")
         assertEquals(AppMode.Home, app.navigator.shown)
-        TestOutput.screenshot("tutorial-$name-home-after")
 
         rule.click("btn:tutorial")
         rule.waitTag("tutorial:step-1")
-        rule.waitUntil(20_000) { (app.tutorial.game.state.value as? GameUiState.Ready)?.game?.phase == TutorialLessons.START_PHASE }
-        log.append("second run: step 1 '${rule.text("tutorial:step-1")}', phase '${rule.text("phase-label")}'\n")
-        assertTrue(app.tutorial.game.orders.value.orders.isEmpty())
+        waitForOrders()
+        assertTrue(game.orders.value.orders.isEmpty())
+        assertTrue(tutorial.attempts.value.isEmpty())
     }
 
     /** With the Tutorial button, every Home button of the debug build is fully visible without scrolling. */
@@ -302,7 +270,8 @@ class TutorialRealCoreTest {
         rule.click("tutorial:next")
         rule.waitTag("tutorial:step-2")
         // The first Back closes the open arc only; the second one leaves the tutorial.
-        rule.tapMap("unit:lon")
+        rule.waitTag("unit:bel")
+        rule.tapMap("unit:bel")
         rule.waitTag("order-type:Move")
         scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         rule.waitUntil(3_000) { !rule.has("order-type:Move") }

@@ -13,12 +13,14 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
@@ -119,6 +121,41 @@ class ResultSelectionUiTest {
         waitUntil(timeoutMillis = 10_000) { game.resultsView.value != null }
         waitForIdle()
         return game
+    }
+
+    @Test
+    fun theOrderListChoosesARowAndKeepsAnExistingPick() = runAt(TestScreen.SHORT, "ru", 2f) {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val game = open(scope)
+            val index = assertNotNull(game.resultsView.value).marks.indexOfLast { it.order[1] == "Support" }
+            assertTrue(index > 0)
+            val listButton = onNodeWithTag("btn:results-orders")
+            fun selectRow() {
+                listButton.assertIsDisplayed().performTouchInput { click() }
+                onNodeWithTag("results-order-list").performScrollToIndex(index)
+                onNodeWithTag("results-order-choice:$index").assertIsDisplayed().performClick()
+                waitUntil(timeoutMillis = 10_000) {
+                    game.resultsView.value?.let { it.selected == index && !it.before } == true
+                }
+                onNodeWithTag("results-order-picker").assertDoesNotExist()
+            }
+
+            selectRow()
+            assertEquals(index, mapConfig[MapResultFocusKey].first())
+            runOnIdle { game.toggleResultsBefore() }
+            assertTrue(assertNotNull(game.resultsView.value).before)
+            selectRow()
+            assertFalse(assertNotNull(game.resultsView.value).before)
+            assertEquals(index, game.resultsView.value?.selected)
+
+            listButton.performClick()
+            onNodeWithTag("btn:results-orders-close").performClick()
+            onNodeWithTag("results-order-picker").assertDoesNotExist()
+            assertEquals(index, game.resultsView.value?.selected)
+        } finally {
+            scope.cancel()
+        }
     }
 
     /** Which strips of table past the map's edges [v] shows on [screen], in px; empty when none. */
@@ -229,6 +266,23 @@ class ResultSelectionUiTest {
         tapMap(emptyAt(game.resultsView.value!!, settled()))
         assertNull(game.resultsView.value!!.selected)
         scope.cancel()
+    }
+
+    @Test
+    fun pickingAnOrderFromTheMapReplacesTheLegend() = runAt(TestScreen.SMALL) {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val game = open(scope)
+            onNodeWithTag("btn:results-legend").performClick()
+            onNodeWithTag("results-legend").assertExists()
+            onNodeWithTag("province:tyr", useUnmergedTree = true).performSemanticsAction(SemanticsActions.OnClick)
+            waitForIdle()
+            assertEquals(game.resultsView.value!!.index("tyr", "Move", "ven"), game.resultsView.value!!.selected)
+            onNodeWithTag("results-legend").assertDoesNotExist()
+            assertTrue("Tyrolia" in text("order-title"), text("order-title"))
+        } finally {
+            scope.cancel()
+        }
     }
 
     @Test
@@ -502,14 +556,14 @@ class ResultSelectionUiTest {
         settled()
         repeat(3) { onNodeWithTag(MAP_TAG).performTouchInput { pinch(Offset(760f, 360f), Offset(300f, 360f), Offset(840f, 360f), Offset(1300f, 360f), 300) } }
         val pinched = settled()
-        assertEquals(MapViewport.MAX_ZOOM, pinched.zoom, 0.01f, "the pinch in the results")
+        assertEquals(MapViewport.MAX_MANUAL_ZOOM, pinched.zoom, 0.01f, "the pinch in the results")
         runOnIdle { game.dismissResults() }
         val closed = settled()
         assertEquals(pinched.zoom, closed.zoom, 0.01f, "the pinch after the results: $closed")
         assertEquals("", tableShown(closed), "the table after the results at $closed")
         runOnIdle { game.select("edi") }
         val first = settled()
-        assertTrue(first.zoom >= floor - 0.01f, "Edinburgh framed at ${first.zoom}×, below the default $floor×")
+        assertEquals(pinched.zoom, first.zoom, 0.01f, "the player keeps their zoom when framing a unit")
         assertEquals("", tableShown(first), "the table when Edinburgh is framed at $first")
         // Back to the results, pinched out onto the table; then the results close and Edinburgh is
         // selected at once: that first request frames it from the pinched-out view.

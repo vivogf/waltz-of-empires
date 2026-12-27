@@ -364,7 +364,7 @@ private fun into(lo: Float, hi: Float, min: Float, max: Float): Float = when {
 }
 
 /** Radius of a unit token on screen at [zoom] (tokens grow slowly with zoom). */
-private fun tokenRadius(zoom: Float, tokenPx: Float): Float = tokenPx * zoom.pow(PieceSizes.GROWTH) / 2f
+private fun tokenRadius(zoom: Float, tokenPx: Float): Float = tokenPx * PieceSizes.screenScale(zoom) / 2f
 
 /**
  * One fan button: a [FAN_DISC] disc in a [FAN_HIT] square tap area and, with [labels], its label

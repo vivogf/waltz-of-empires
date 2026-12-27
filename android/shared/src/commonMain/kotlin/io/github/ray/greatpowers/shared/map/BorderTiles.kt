@@ -3,6 +3,7 @@ package io.github.ray.greatpowers.shared.map
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.StrokeCap
@@ -189,10 +190,28 @@ internal fun DrawScope.drawBorderLevel(paths: BorderPaths, fit: Float, index: In
     scale(fit, fit, pivot = Offset.Zero) {
         for (kind in BORDER_ORDER) {
             val width = BorderTiles.strokeMapPx(kind, fit, index, density)
-            val stroke = Stroke(width = width, cap = StrokeCap.Round, join = StrokeJoin.Round)
-            val colour = borderColour(kind)
-            val reach = mapRect.inflate(width)
-            for (c in paths.chunks(kind, bucket)) if (c.bounds.overlaps(reach)) drawPath(c.path, colour, style = stroke)
+            val chunks = paths.chunks(kind, bucket)
+            fun line(thickness: Float, colour: Color) {
+                val stroke = Stroke(width = thickness, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                val reach = mapRect.inflate(thickness)
+                for (c in chunks) if (c.bounds.overlaps(reach)) drawPath(c.path, colour, style = stroke)
+            }
+            if (!paths.painted) {
+                line(width, borderColour(kind))
+                continue
+            }
+            // A fine light rule above a dark outline stays visible over snow, forest and sea.
+            when (kind) {
+                BorderKind.Sea -> line(width, Color(0x9AD0E8DB))
+                BorderKind.Province -> {
+                    line(width * 1.75f, Color(0xC71A1511))
+                    line(width * 0.64f, Color(0xB3FFF1CB))
+                }
+                BorderKind.Power -> {
+                    line(width * 0.90f, Color(0xEA1F1610))
+                    line(width * 0.36f, Color(0xFFFFD38A))
+                }
+            }
         }
     }
 }

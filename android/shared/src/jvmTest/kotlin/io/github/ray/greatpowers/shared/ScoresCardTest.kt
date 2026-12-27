@@ -45,7 +45,7 @@ import io.github.ray.greatpowers.shared.model.StateDto
 import io.github.ray.greatpowers.shared.testing.ScenarioFakeEngine
 import io.github.ray.greatpowers.shared.testing.Scenarios
 import io.github.ray.greatpowers.shared.testing.TestScreen
-import io.github.ray.greatpowers.shared.testing.TutorialFakeEngine
+import io.github.ray.greatpowers.shared.testing.ClassicalTutorialFakeEngine
 import io.github.ray.greatpowers.shared.testing.fixtureVariants
 import io.github.ray.greatpowers.shared.testing.runAt
 import io.github.ray.greatpowers.shared.ui.AppMode
@@ -168,7 +168,7 @@ class ScoresCardTest {
 
     @Test fun theCountIsA48dpButtonOverTheBar() = countButton(rtl = false)
 
-    /** Right to left the bar starts on the right: the tap cell still lies over the count. */
+    /** Right to left the bar starts on the right: the count still has a full tap target. */
     @Test fun theCountIsA48dpButtonOverTheBarRightToLeft() = countButton(rtl = true)
 
     private fun countButton(rtl: Boolean) = runAt(TestScreen.PHONE) {
@@ -181,8 +181,9 @@ class ScoresCardTest {
             assertEquals(Role.Button, button.config[SemanticsProperties.Role])
             assertTrue(button.config[SemanticsProperties.ContentDescription].single().contains("3 of 18"), "${button.config[SemanticsProperties.ContentDescription]}")
             val count = bounds("bar-centres")
-            assertTrue(cell.left <= count.left + 0.5f && cell.right >= count.right - 0.5f, "cell $cell does not cover the count $count")
-            assertEquals(bounds("top-bar-glass").top, cell.top, 0.5f)
+            assertTrue(cell.left <= count.left + 0.5f && cell.right >= count.right - 0.5f &&
+                cell.top <= count.top + 0.5f && cell.bottom >= count.bottom - 0.5f,
+                "cell $cell does not cover the count $count")
             assertFalse(cell.overlaps(bounds("btn:hide-hud")), "the cell $cell takes the hide button's ${bounds("btn:hide-hud")}")
         }
     }
@@ -430,7 +431,7 @@ class ScoresCardTest {
     @Test
     fun theTutorialHasNoScoresButton() = runAt(TestScreen.PHONE) {
         scoped { scope ->
-            val repo = GameRepository(TutorialFakeEngine())
+            val repo = GameRepository(ClassicalTutorialFakeEngine())
             val home = HomeStateHolder(repo, scope)
             val settings = MemoryAppSettings(false)
             val tutorial = TutorialStateHolder(repo, scope, settings).apply { game.pickGuardMs = 0 }

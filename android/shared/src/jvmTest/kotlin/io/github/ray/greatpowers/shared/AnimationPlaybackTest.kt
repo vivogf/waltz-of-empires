@@ -104,7 +104,7 @@ class AnimationPlaybackTest {
         onNodeWithTag(RESULTS_NEXT_TAG).performClick()
         mainClock.advanceTimeByFrame()
         onNodeWithTag("btn:ready").assertExists()
-        onNodeWithTag("phase-label").assertTextEquals("Fall 1901 Movement")
+        onNodeWithTag("phase-label").assertTextEquals("Fall 1901")
         o.scope.cancel()
     }
 
@@ -131,10 +131,11 @@ class AnimationPlaybackTest {
         assertEquals(legal + 1, o.engine.legalCalls)
         assertEquals(states, o.engine.stateCalls)
         assertEquals(saves, o.engine.saveCalls)
-        onNodeWithTag("phase-label").assertTextEquals("Fall 1901 Adjustment")
+        onNodeWithTag("phase-label").assertTextEquals("Fall 1901")
         // The turn results draw on the board the phase started on; «Дальше» shows the new one.
         onNodeWithTag(io.github.ray.greatpowers.shared.ui.RESULTS_NEXT_TAG).performClick()
         mainClock.advanceTimeBy(100)
+        onNodeWithTag("phase-label").assertTextEquals("Winter 1901 Adjustment")
         onNodeWithTag("unit:nwy").assertExists()
         val after = (o.game.state.value as io.github.ray.greatpowers.shared.ui.GameUiState.Ready).game
         assertEquals("England", after.control["nwy"])
@@ -183,10 +184,11 @@ class AnimationPlaybackTest {
         waitUntil(timeoutMillis = 10_000) { (o.game.state.value as? io.github.ray.greatpowers.shared.ui.GameUiState.Ready)?.game?.phase?.type == "Movement" && (o.game.state.value as io.github.ray.greatpowers.shared.ui.GameUiState.Ready).game.phase.season == "Fall" }
         onNodeWithTag("btn:skip-anim").assertDoesNotExist()
         assertNull(o.game.playback.value)
-        onNodeWithTag("phase-label").assertTextEquals("Fall 1901 Movement")
+        onNodeWithTag("phase-label").assertTextEquals("Spring 1901")
         // The turn results draw on the board the phase started on; «Дальше» shows the new one.
         onNodeWithTag(io.github.ray.greatpowers.shared.ui.RESULTS_NEXT_TAG).performClick()
         mainClock.advanceTimeBy(100)
+        onNodeWithTag("phase-label").assertTextEquals("Fall 1901")
         onNodeWithTag("unit:wal").assertExists()
         o.scope.cancel()
     }
@@ -204,13 +206,25 @@ class AnimationPlaybackTest {
         waitUntilExactlyOneExists(hasTestTag("btn:settings"), 10_000)
         onNodeWithTag("btn:settings").performClick()
         onNodeWithTag("setting:animation-value").assertTextEquals("On")
-        // The sheet scrolls; the switch sits at its bottom edge.
         onNodeWithTag("setting:animation").performScrollTo().performClick()
         onNodeWithTag("setting:animation-value").assertTextEquals("Off")
         assertEquals(false, settings.animation.value)
         onNodeWithTag("btn:back").performClick()
         onNodeWithTag("btn:settings").assertExists()
         scope.cancel()
+    }
+
+    @Test
+    fun audioSwitchesAreIndependent() = runAt {
+        val settings = MemoryAppSettings()
+        setContent { MaterialTheme { Surface { SettingsScreen(settings, onBack = {}, Modifier.fillMaxSize()) } } }
+        onNodeWithTag("setting:music").performScrollTo().performClick()
+        assertEquals(false, settings.music.value)
+        assertEquals(true, settings.soundEffects.value)
+        onNodeWithTag("setting:sound-effects").performScrollTo().performClick()
+        onNodeWithTag("setting:music").performScrollTo().performClick()
+        assertEquals(true, settings.music.value)
+        assertEquals(false, settings.soundEffects.value)
     }
 
     /** The landscape Settings screen keeps its title on one line beside the switch. */

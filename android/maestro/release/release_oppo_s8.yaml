@@ -64,13 +64,15 @@ appId: com.waltzofempires
 - tapOn:
     id: "power:England"
 - tapOn:
+    id: "btn:power-continue"
+- tapOn:
     id: "level:normal"
 - tapOn:
     id: "btn:start"
 - extendedWaitUntil:
     visible:
       id: "phase-label"
-      text: "(Spring 1901 Movement|Весна 1901 Ходы)"
+      text: "^(Spring 1901|Весна 1901)$"
     timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: s8-oppo-04-game
@@ -107,7 +109,7 @@ appId: com.waltzofempires
 - extendedWaitUntil:
     visible:
       id: "phase-label"
-      text: "(Fall 1901 Movement|Осень 1901 Ходы)"
+      text: "^(Fall 1901|Осень 1901)$"
     timeout: 180000
 - waitForAnimationToEnd
 - assertVisible:

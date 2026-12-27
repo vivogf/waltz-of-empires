@@ -47,6 +47,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -99,7 +100,7 @@ object Motion {
     fun <T> exit(): FiniteAnimationSpec<T> = tween(EXIT_MS, easing = FastOutSlowInEasing)
 }
 
-val GlassBorder = BorderStroke(1.dp, Palette.Text.copy(alpha = 0.18f))
+val GlassBorder = BorderStroke(1.dp, Palette.Gold.copy(alpha = 0.42f))
 
 /**
  * Makes a glass surface the target of every pointer event inside its bounds, so a tap or drag
@@ -190,6 +191,9 @@ fun GlassChip(selected: Boolean, onClick: () -> Unit, label: String, modifier: M
 
 enum class SheetSide { Right, Bottom }
 
+/** Reserve at the top-end of a [GlassSheet] so [SheetHeader] clears its close button. */
+internal val LocalSheetCloseReserve = compositionLocalOf { 0.dp }
+
 /**
  * A glass sheet over the map, tagged [tag] (`sheet:<name>`). It has a close control
  * (`btn:close-sheet`) and closes when dragged towards its edge by more than a third of its size.
@@ -226,7 +230,9 @@ fun GlassSheet(
                 },
             ),
         )
-        content()
+        CompositionLocalProvider(LocalSheetCloseReserve provides 52.dp) {
+            content()
+        }
         RoundFab(
             onClick = onClose,
             icon = AppIcon.Close,
@@ -394,8 +400,10 @@ fun SheetHeader(
     val backLabel = stringResource(Res.string.back)
     val style = MaterialTheme.typography.headlineSmall
     val measurer = rememberTextMeasurer()
+    val closeReserve = LocalSheetCloseReserve.current
     SubcomposeLayout(modifier.fillMaxWidth().heightIn(min = 56.dp)) { c ->
         val gap = 12.dp.roundToPx()
+        val firstRowWidth = (c.maxWidth - closeReserve.roundToPx()).coerceAtLeast(0)
         val loose = c.copy(minWidth = 0, minHeight = 0)
         val back = if (onBack != null) {
             subcompose("back") {
@@ -417,8 +425,8 @@ fun SheetHeader(
         }
         val backW = back?.let { it.width + gap } ?: 0
         val tailW = tail?.let { it.width + gap } ?: 0
-        val oneRow = tail == null || backW + widestWord(measurer, title, style) + tailW <= c.maxWidth
-        val titleMax = (c.maxWidth - backW - if (oneRow) tailW else 0).coerceAtLeast(0)
+        val oneRow = tail == null || backW + widestWord(measurer, title, style) + tailW <= firstRowWidth
+        val titleMax = (firstRowWidth - backW - if (oneRow) tailW else 0).coerceAtLeast(0)
         val fitted = wordFitStyle(measurer, title, style, titleMax)
         val head = subcompose("title") {
             Text(
@@ -435,7 +443,7 @@ fun SheetHeader(
             back?.placeRelative(0, (rowH - back.height) / 2)
             head.placeRelative(backW, (rowH - head.height) / 2)
             if (tail != null) {
-                if (oneRow) tail.placeRelative(c.maxWidth - tail.width, (rowH - tail.height) / 2) else tail.placeRelative(0, rowH)
+                if (oneRow) tail.placeRelative(firstRowWidth - tail.width, (rowH - tail.height) / 2) else tail.placeRelative(0, rowH)
             }
         }
     }
@@ -607,12 +615,13 @@ fun GoldButton(
     enabled: Boolean = true,
     textStyle: TextStyle = MaterialTheme.typography.titleMedium,
 ) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(24.dp)
     Row(
         modifier
             .heightIn(min = 52.dp)
             .clip(shape)
             .background(if (enabled) Palette.Gold else Palette.Gold.copy(alpha = 0.4f), shape)
+            .border(BorderStroke(1.dp, Palette.Gold2.copy(alpha = if (enabled) 0.65f else 0.25f)), shape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -626,13 +635,13 @@ fun GoldButton(
 /** A secondary glass button with a 3:1 outline. */
 @Composable
 fun GlassButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: AppIcon? = null) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(24.dp)
     Row(
         modifier
             .heightIn(min = 52.dp)
             .clip(shape)
             .background(Palette.Text.copy(alpha = 0.06f), shape)
-            .border(BorderStroke(1.dp, Palette.Line), shape)
+            .border(BorderStroke(1.dp, Palette.Line.copy(alpha = 0.55f)), shape)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -646,12 +655,12 @@ fun GlassButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
 /** A rounded tile inside a sheet (map card, save card, settings group). */
 @Composable
 fun SheetTile(modifier: Modifier = Modifier, selected: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(16.dp)
     Column(
         modifier
             .clip(shape)
             .background(Palette.Text.copy(alpha = if (selected) 0.10f else 0.05f), shape)
-            .border(if (selected) BorderStroke(2.dp, Palette.Gold) else BorderStroke(1.dp, Palette.Line.copy(alpha = 0.7f)), shape),
+            .border(if (selected) BorderStroke(2.dp, Palette.Gold) else BorderStroke(1.dp, Palette.Line.copy(alpha = 0.50f)), shape),
         content = content,
     )
 }

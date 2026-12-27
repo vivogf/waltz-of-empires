@@ -5,7 +5,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /** What lies on the full-screen map (architecture §13): the Home card, a game, the tutorial or the debug bots. */
-enum class AppMode { Home, Game, Tutorial, DebugBots }
+enum class AppMode { Home, Game, Tutorial, DebugBots, Friends }
 
 /**
  * Sheets and cards drawn over the mode, in a stack; system back closes the top one first.

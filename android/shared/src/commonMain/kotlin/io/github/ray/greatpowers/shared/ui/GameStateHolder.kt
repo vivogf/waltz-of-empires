@@ -7,6 +7,9 @@ import io.github.ray.greatpowers.shared.model.AdvanceDto
 import io.github.ray.greatpowers.shared.model.GameHandleDto
 import io.github.ray.greatpowers.shared.model.GraphDto
 import io.github.ray.greatpowers.shared.model.NewGameConfig
+import io.github.ray.greatpowers.shared.model.OrderTreeDto
+import io.github.ray.greatpowers.shared.model.PhaseReportDto
+import io.github.ray.greatpowers.shared.model.ReplayDto
 import io.github.ray.greatpowers.shared.model.StateDto
 import io.github.ray.greatpowers.shared.model.SubmitResultDto
 import io.github.ray.greatpowers.shared.model.VariantDto
@@ -20,15 +23,29 @@ import io.github.ray.greatpowers.shared.orders.baseOf
 import io.github.ray.greatpowers.shared.anim.TurnTimeline
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalForInheritanceCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.FlowCollector
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.time.TimeSource
+
+/** One server phase. Never register its id in the local core or the save store. */
+class RemoteTurn(
+    val state: StateDto,
+    val legal: OrderTreeDto,
+    val last: ReplayDto?,
+    val editable: Boolean,
+    val awaitingConfirmation: Boolean = false,
+    val submit: (List<List<String>>) -> Unit,
+)
 
 sealed interface GameUiState {
     data object Idle : GameUiState
@@ -53,6 +70,40 @@ data class Playback(
 )
 
 /**
+ * Atomic snapshot of the board-level UI state that must transition together so collectors never
+ * observe a torn frame (for example [playback] becoming null while [state] is still pre-turn
+ * and [results] is not yet open).
+ */
+data class BoardSnapshot(
+    val state: GameUiState = GameUiState.Idle,
+    val playback: Playback? = null,
+    val results: TurnResultsModel? = null,
+    val resultsView: ResultsView? = null,
+    val resultsFocus: List<String>? = null,
+)
+
+@OptIn(ExperimentalForInheritanceCoroutinesApi::class)
+private class BoardFieldFlow<T>(
+    private val source: StateFlow<BoardSnapshot>,
+    private val pick: (BoardSnapshot) -> T,
+) : StateFlow<T> {
+    override val value: T get() = pick(source.value)
+    override val replayCache: List<T> get() = listOf(value)
+    override suspend fun collect(collector: FlowCollector<T>): Nothing {
+        var hasLast = false
+        var last: T? = null
+        source.collect { snapshot ->
+            val next = pick(snapshot)
+            if (!hasLast || next != last) {
+                hasLast = true
+                last = next
+                collector.emit(next)
+            }
+        }
+    }
+}
+
+/**
  * The game shown on the Game screen and the human's orders for the current phase. Starting or
  * loading a game deletes the previous one from the core. Every core call runs through the
  * repository (the engine's single core thread), so the UI thread never waits for Go.
@@ -65,7 +116,10 @@ class GameStateHolder(
     private val store: SaveStore? = null,
     /** False (the tutorial) never opens the results panel after a turn. */
     val turnResults: Boolean = true,
+    private val remote: RemoteTurn? = null,
 ) {
+    internal val isRemote: Boolean get() = remote != null
+
     /**
      * The saved-game file the current game writes to (a UUID created at New game and kept for the
      * life of the game; architecture §9). Null for a transient game (a debug scenario) or when
@@ -90,8 +144,15 @@ class GameStateHolder(
      */
     private var pickOpenedBy: Pair<Long, PanelTap>? = null
 
-    private val _state = MutableStateFlow<GameUiState>(GameUiState.Idle)
-    val state: StateFlow<GameUiState> = _state.asStateFlow()
+    private val _board = MutableStateFlow(BoardSnapshot())
+
+    /**
+     * Single atomic source of truth for board state, playback, turn results, and newly-built
+     * highlights. Collecting [board] guarantees coherent multi-field transitions with no split frames.
+     */
+    val board: StateFlow<BoardSnapshot> = _board.asStateFlow()
+
+    val state: StateFlow<GameUiState> = BoardFieldFlow(board) { it.state }
 
     private val _orders = MutableStateFlow(OrdersUiState())
 
@@ -109,10 +170,13 @@ class GameStateHolder(
     var lastAdvance: AdvanceDto? = null
         private set
 
-    private val _playback = MutableStateFlow<Playback?>(null)
-
     /** The PhaseReports currently playing, or null when the map shows [state]. */
-    val playback: StateFlow<Playback?> = _playback.asStateFlow()
+    val playback: StateFlow<Playback?> = BoardFieldFlow(board) { it.playback }
+
+    private val _turnCues = MutableSharedFlow<CompletedTurn>(extraBufferCapacity = 1)
+
+    /** No replay: loading a game or opening past results is not a new turn. */
+    val turnCues = _turnCues.asSharedFlow()
 
     /**
      * When non-null, the overlay shows this time and the running clock pauses.
@@ -148,8 +212,6 @@ class GameStateHolder(
     private var job: Job? = null
     private var animJob: Job? = null
 
-    private val _results = MutableStateFlow<TurnResultsModel?>(null)
-
     /**
      * The results panel's content after a resolved turn (architecture §4.6), or null while it is
      * closed. Set when the turn animation ends or is skipped, or right after the Advance with the
@@ -157,23 +219,22 @@ class GameStateHolder(
      * does nothing and the orders sheet stays closed. A saved game remembers that they were open
      * ([AppSettings.resultsOpenAt]) until they are closed, so a restart opens them again.
      */
-    val results: StateFlow<TurnResultsModel?> = _results.asStateFlow()
-
-    private val _resultsView = MutableStateFlow<ResultsView?>(null)
+    val results: StateFlow<TurnResultsModel?> = BoardFieldFlow(board) { it.results }
 
     /**
      * What the map draws while the results are open (the chosen phase, filter and conflict), or
      * null while they are closed; set and cleared together with [results].
      */
-    val resultsView: StateFlow<ResultsView?> = _resultsView.asStateFlow()
-
-    private val _resultsFocus = MutableStateFlow<List<String>?>(null)
+    val resultsView: StateFlow<ResultsView?> = BoardFieldFlow(board) { it.resultsView }
 
     /**
      * The provinces the camera frames after the player chose a phase, a filter or a conflict, or
      * null (the results opened and nothing was chosen yet: the camera stays where it is).
      */
-    val resultsFocus: StateFlow<List<String>?> = _resultsFocus.asStateFlow()
+    val resultsFocus: StateFlow<List<String>?> = BoardFieldFlow(board) { it.resultsFocus }
+
+    private fun updateBoard(transform: (BoardSnapshot) -> BoardSnapshot): BoardSnapshot =
+        _board.updateAndGet(transform)
 
     private val _resultsPicks = MutableStateFlow(0)
 
@@ -204,15 +265,18 @@ class GameStateHolder(
      * Ignored under «До хода», whose map draws no orders. A new pick frames its order.
      */
     fun tapResult(index: Int?) {
-        if (_resultsView.value?.before == true) return
+        if (_board.value.resultsView?.before == true) return
         changeSelection { it.tap(index) }
     }
 
     /** A province of the results map chosen by its accessible node: the order of the unit shown there. */
     fun tapResultProvince(province: String?) {
-        val v = _resultsView.value ?: return
+        val v = _board.value.resultsView ?: return
         tapResult(province?.let { resultOrderAt(v.marks, it) })
     }
+
+    /** A row of the results order list chooses its order and returns to the after-board. */
+    fun chooseResultOrder(index: Int) = changeSelection { it.chooseOrder(index) }
 
     /** ‹ ([step] -1) / › (1) on the results panel: the previous or next order, framed ([ResultsView.stepOrder]). */
     fun stepResultOrder(step: Int) = changeSelection { it.stepOrder(step) }
@@ -223,30 +287,42 @@ class GameStateHolder(
      */
     fun toggleResultsBefore() {
         if (historyJob?.isActive == true) return
-        val v = _resultsView.value ?: return
-        _resultsView.value = v.copy(before = !v.before)
+        updateBoard { cur ->
+            val v = cur.resultsView ?: return@updateBoard cur
+            cur.copy(resultsView = v.copy(before = !v.before))
+        }
     }
 
     /** Changes the picked order; the camera frames a new pick and stays where it is when the pick is dropped. */
     private fun changeSelection(change: (ResultsView) -> ResultsView) {
         if (historyJob?.isActive == true) return
-        val v = _resultsView.value ?: return
-        val next = change(v)
-        _resultsView.value = next
-        if (next.selected != null && next.selected != v.selected) {
-            _resultsPicks.value++
-            _resultsFocus.value = next.selectedFocus.ifEmpty { null }
+        var picked = false
+        updateBoard { cur ->
+            picked = false
+            val v = cur.resultsView ?: return@updateBoard cur
+            val next = change(v)
+            picked = next.selected != null && next.selected != v.selected
+            if (picked) {
+                cur.copy(resultsView = next, resultsFocus = next.selectedFocus.ifEmpty { null })
+            } else {
+                cur.copy(resultsView = next)
+            }
         }
+        if (picked) _resultsPicks.value++
     }
 
     private fun changeResults(change: (ResultsView) -> ResultsView) {
         // A change made now would be undone when the turn being loaded lands.
         if (historyJob?.isActive == true) return
-        val v = _resultsView.value ?: return
-        val next = change(v)
-        _resultsView.value = next
-        // A pick kept through the change stays framed.
-        _resultsFocus.value = (if (next.selected != null) next.selectedFocus else next.focus).ifEmpty { null }
+        updateBoard { cur ->
+            val v = cur.resultsView ?: return@updateBoard cur
+            val next = change(v)
+            // A pick kept through the change stays framed.
+            cur.copy(
+                resultsView = next,
+                resultsFocus = (if (next.selected != null) next.selectedFocus else next.focus).ifEmpty { null },
+            )
+        }
     }
 
     /** When «Дальше» was tapped last: the second tap of a double tap must not reach the map under it. */
@@ -258,7 +334,7 @@ class GameStateHolder(
      * [tapped]: a tap on the button, so a map tap within [pickGuardMs] after it is dropped.
      */
     fun dismissResults(tapped: Boolean = false) {
-        if (tapped && _results.value != null) resultsTappedAt = clockMs()
+        if (tapped && _board.value.results != null) resultsTappedAt = clockMs()
         saveId?.let { settings.setResultsOpenAt(it, null) }
         closeResults()
     }
@@ -266,9 +342,7 @@ class GameStateHolder(
     private fun closeResults() {
         historyJob?.cancel()
         historyJob = null
-        _results.value = null
-        _resultsView.value = null
-        _resultsFocus.value = null
+        updateBoard { it.copy(results = null, resultsView = null, resultsFocus = null) }
     }
 
     private var historyJob: Job? = null
@@ -279,8 +353,20 @@ class GameStateHolder(
      * runs or plays, nor in the tutorial; a game with no turn yet opens nothing.
      */
     fun openHistory() {
-        val ready = _state.value as? GameUiState.Ready ?: return
-        if (!turnResults || locked || _orders.value.busy || _playback.value != null || historyJob?.isActive == true) return
+        val snapshot = _board.value
+        val ready = snapshot.state as? GameUiState.Ready ?: return
+        if (!turnResults || snapshot.results != null || _orders.value.busy || snapshot.playback != null || historyJob?.isActive == true) return
+        if (remote != null) {
+            val replay = remote.last ?: return
+            cancelOrder()
+            closeSheet()
+            cancelReady()
+            // The server provides only the latest turn, not a local replay archive.
+            val view = ResultsView.of(replay.copy(turn = 0, turns = 1), ready.game.human,
+                powerOrder(ready.game.variant, replay.phases), atEnd = false) ?: return
+            updateBoard { it.copy(results = view.model, resultsView = view) }
+            return
+        }
         showTurn(ready, -1, atEnd = false, keep = null)
     }
 
@@ -289,8 +375,9 @@ class GameStateHolder(
      * past its ends the last part of the previous turn or the first part of the next one.
      */
     fun stepResults(step: Int) {
-        val v = _resultsView.value ?: return
-        val ready = _state.value as? GameUiState.Ready ?: return
+        val snapshot = _board.value
+        val v = snapshot.resultsView ?: return
+        val ready = snapshot.state as? GameUiState.Ready ?: return
         if (historyJob?.isActive == true) return
         val part = v.part + step
         if (part in v.model.parts.indices) {
@@ -321,15 +408,19 @@ class GameStateHolder(
                 var view = ResultsView.of(replay, human, powerOrder(ready.game.variant, replay.phases), atEnd) ?: return@launch
                 if (keep != null) view = view.copy(filter = keep).withPart(view.part)
                 // Closed meanwhile, another game, or a turn started: the answer is stale.
-                if (_state.value !== ready || (!opening && !locked) || (opening && (locked || _orders.value.busy))) return@launch
+                if (_board.value.state !== ready || (!opening && !locked) || (opening && (locked || _orders.value.busy))) return@launch
                 if (opening) {
                     updateOrders { OrderSession.cancel(it) }
                     closeSheet()
                     _readyConfirm.value = null
                 }
-                _resultsFocus.value = view.focus.ifEmpty { null }
-                _resultsView.value = view
-                _results.value = view.model
+                updateBoard {
+                    it.copy(
+                        results = view.model,
+                        resultsView = view,
+                        resultsFocus = view.focus.ifEmpty { null },
+                    )
+                }
             } catch (e: CoreException) {
                 // The history stays as it was; nothing to show for this turn.
             }
@@ -338,18 +429,21 @@ class GameStateHolder(
 
     private fun nextJustTapped(): Boolean = resultsTappedAt?.let { clockMs() - it < pickGuardMs } == true
 
-    private val locked: Boolean get() = _results.value != null
+    private val locked: Boolean get() = _board.value.results != null
 
     /**
-     * Opens the turn results for [phases], played from [before] into [after]; the tutorial and an
-     * empty Advance open none.
+     * Builds the turn results for [phases], played from [before] into [after]; the tutorial and an
+     * empty Advance return null.
      */
-    private fun openResults(phases: List<io.github.ray.greatpowers.shared.model.PhaseReportDto>, before: StateDto, after: StateDto) {
-        if (!turnResults || phases.isEmpty()) return
+    private fun buildResults(
+        phases: List<PhaseReportDto>,
+        before: StateDto,
+        after: StateDto,
+    ): Pair<TurnResultsModel, ResultsView>? {
+        if (!turnResults || phases.isEmpty()) return null
         val model = TurnResultsModel.from(phases, after.human, powerOrder(after.variant, phases))
-        _resultsFocus.value = null
-        _resultsView.value = ResultsView.of(model, phases, before, after.human, earlier = hasHistory(before))
-        _results.value = model
+        val view = ResultsView.of(model, phases, before, after.human, earlier = hasHistory(before))
+        return model to view
     }
 
     /**
@@ -357,7 +451,8 @@ class GameStateHolder(
      * variants are not known (the history then opens nothing when there is none).
      */
     fun hasHistory(state: StateDto): Boolean =
-        variantTable?.get(state.variant)?.startPhase?.let { it != state.phase } ?: true
+        if (remote != null) remote.last != null
+        else variantTable?.get(state.variant)?.startPhase?.let { it != state.phase } ?: true
 
     /** The powers of [variant] in the core's order (the order of the power filters). */
     fun powerOrder(variant: String, phases: List<io.github.ray.greatpowers.shared.model.PhaseReportDto>): List<String> =
@@ -383,6 +478,7 @@ class GameStateHolder(
     }
 
     private fun updateOrders(f: (OrdersUiState) -> OrdersUiState) {
+        if (readOnly) return
         val next = _orders.updateAndGet(f)
         _selected.value = next.selected
     }
@@ -488,7 +584,8 @@ class GameStateHolder(
      * confirmation card instead. Nothing is submitted until [confirmReady].
      */
     fun requestReady() {
-        val shown = _state.value as? GameUiState.Ready ?: return
+        if (readOnly) return
+        val shown = _board.value.state as? GameUiState.Ready ?: return
         if (_readyConfirm.value != null || locked) return
         val s = _orders.value
         if (s.busy) return
@@ -649,19 +746,19 @@ class GameStateHolder(
     private fun start(restore: Boolean = false, open: suspend () -> GameHandleDto) {
         job?.cancel()
         stopClock()
-        _playback.value = null
+        historyJob?.cancel()
+        historyJob = null
+        val previous = (_board.value.state as? GameUiState.Ready)?.gameId
         // Nothing of the previous game's UI survives into the next one.
+        updateBoard { BoardSnapshot(state = GameUiState.Loading) }
         updateOrders { OrdersUiState() }
         closeSheet()
         _readyConfirm.value = null
-        closeResults()
         resultsTappedAt = null
         lastPanelTap = null
         pickOpenedBy = null
         lastSubmit = null
         lastAdvance = null
-        val previous = (_state.value as? GameUiState.Ready)?.gameId
-        _state.value = GameUiState.Loading
         job = scope.launch {
             if (previous != null) runCatching { repository.deleteGame(previous) }
             try {
@@ -670,12 +767,12 @@ class GameStateHolder(
                 autosave(game.gameId)
                 val open = saveId?.let { settings.resultsOpenAt(it) }
                 if (restore && turnResults && open != null && open == phaseKey(game.state)) {
-                    (_state.value as? GameUiState.Ready)?.let { showTurn(it, -1, atEnd = false, keep = null) }
+                    (_board.value.state as? GameUiState.Ready)?.let { showTurn(it, -1, atEnd = false, keep = null) }
                 }
                 // After the game shows and is saved: the graph only adds the moves of other powers' units.
                 loadGraph(game.state.variant)
             } catch (e: CoreException) {
-                _state.value = GameUiState.Failed(e.message.orEmpty())
+                updateBoard { it.copy(state = GameUiState.Failed(e.message.orEmpty())) }
             }
         }
     }
@@ -683,13 +780,18 @@ class GameStateHolder(
     /**
      * Shows [state], then its order tree. The game state goes first: whoever sees the new tree
      * or [OrdersUiState.busy] cleared (the Ready button, tests) also sees the new phase.
-     * [beforeShow] runs right before the new state shows, with no core call in between.
+     * [updateSnapshot] transforms the published [BoardSnapshot] atomically right before it shows,
+     * with no core call in between.
      */
-    private suspend fun publish(gameId: String, state: StateDto, beforeShow: () -> Unit = {}) {
+    private suspend fun publish(
+        gameId: String,
+        state: StateDto,
+        updateSnapshot: (BoardSnapshot) -> BoardSnapshot = { it },
+    ) {
         val entry = treeFor(gameId, state)
         val soloScs = soloScsOf(state.variant)
-        beforeShow()
-        _state.value = GameUiState.Ready(gameId, state, soloScs, variantTable?.get(state.variant)?.nations.orEmpty())
+        val nextState = GameUiState.Ready(gameId, state, soloScs, variantTable?.get(state.variant)?.nations.orEmpty())
+        updateBoard { cur -> updateSnapshot(cur.copy(state = nextState)) }
         updateOrders { OrderSession.withEntry(entry, state.pendingOrders[state.human].orEmpty()) }
     }
 
@@ -703,14 +805,18 @@ class GameStateHolder(
      * called, so the player can fix the order first.
      */
     fun ready() {
-        if (locked) return
-        val ready = _state.value as? GameUiState.Ready ?: return
+        if (locked || readOnly) return
+        val ready = _board.value.state as? GameUiState.Ready ?: return
         var started = false
         updateOrders { s ->
             if (s.busy) s else s.copy(busy = true, draft = null, selected = null, error = null, lastEntered = null, limitFull = null).also { started = true }
         }
         if (!started) return
         _sheetOpen.value = false
+        if (remote != null) {
+            remote.submit(OrderSession.submitList(_orders.value))
+            return
+        }
         job = scope.launch {
             try {
                 val human = ready.game.human
@@ -737,13 +843,21 @@ class GameStateHolder(
                     autosave(ready.gameId)
                     // The board stays on the pre-Advance state until the animation ends. No
                     // State, LegalOrders or Save call runs in that gap (VAL-ANIM-018).
-                    _playback.value = Playback(adv.phases, adv.state, ready.gameId, ready.game)
+                    updateBoard { it.copy(playback = Playback(adv.phases, adv.state, ready.gameId, ready.game)) }
                     startClock(TurnTimeline.durationOf(adv.phases))
                 } else {
                     // On disk before the panel opens. The panel opens together with the new
                     // phase (never over the old board) and before its order entry.
                     autosave(ready.gameId)
-                    publish(ready.gameId, adv.state) { openResults(adv.phases, ready.game, adv.state) }
+                    publish(ready.gameId, adv.state) { cur ->
+                        val opened = buildResults(adv.phases, ready.game, adv.state)
+                        cur.copy(
+                            results = opened?.first ?: cur.results,
+                            resultsView = opened?.second ?: cur.resultsView,
+                            resultsFocus = if (opened != null) null else cur.resultsFocus,
+                        )
+                    }
+                    if (adv.phases.isNotEmpty()) emitTurnCue(ready.gameId, adv.state, adv.phases)
                 }
             } catch (e: CoreException) {
                 updateOrders { it.copy(busy = false, error = e.message.orEmpty()) }
@@ -765,7 +879,7 @@ class GameStateHolder(
             var elapsedBase = 0
             var segmentStart = clockMs()
             fun since(start: Long) = ((clockMs() - start) / slow).toInt().coerceAtLeast(0)
-            while (isActive && _playback.value != null) {
+            while (isActive && _board.value.playback != null) {
                 if (manualAnimTimeVolatile != null) {
                     if (segmentStart >= 0L) {
                         elapsedBase += since(segmentStart)
@@ -791,14 +905,32 @@ class GameStateHolder(
      * order tree arrives afterwards, and Ready stays busy until it does.
      */
     fun finishAnimation() {
-        val play = _playback.value ?: return
-        _playback.value = null
-        stopClock()
+        val play = _board.value.playback ?: return
         // From memory only: no core call runs between the Advance and the end of the animation (VAL-ANIM-018).
-        openResults(play.reports, play.before, play.after)
+        val opened = buildResults(play.reports, play.before, play.after)
         // The game's first Ready state loaded the table; the variant does not change within a game.
         val variant = variantTable?.get(play.after.variant)
-        _state.value = GameUiState.Ready(play.gameId, play.after, variant?.soloSCs, variant?.nations.orEmpty())
+        val nextState = GameUiState.Ready(play.gameId, play.after, variant?.soloSCs, variant?.nations.orEmpty())
+        var won = false
+        updateBoard { cur ->
+            if (cur.playback != play) {
+                won = false
+                cur
+            } else {
+                won = true
+                cur.copy(
+                    state = nextState,
+                    playback = null,
+                    results = opened?.first ?: cur.results,
+                    resultsView = opened?.second ?: cur.resultsView,
+                    resultsFocus = if (opened != null) null else cur.resultsFocus,
+                )
+            }
+        }
+        if (!won) return
+        stopClock()
+        updateOrders { it.copy(orders = emptyMap(), lastEntered = null, limitFull = null, rowErrors = emptyMap()) }
+        emitTurnCue(play.gameId, play.after, play.reports)
         job = scope.launch {
             try {
                 val entry = treeFor(play.gameId, play.after)
@@ -807,6 +939,10 @@ class GameStateHolder(
                 updateOrders { it.copy(busy = false, error = e.message.orEmpty()) }
             }
         }
+    }
+
+    private fun emitTurnCue(gameId: String, after: StateDto, reports: List<PhaseReportDto>) {
+        _turnCues.tryEmit(CompletedTurn(gameId, TurnCue.of(after, reports)))
     }
 
     /**
@@ -825,6 +961,36 @@ class GameStateHolder(
             throw e
         } catch (e: Exception) {
             // The save file keeps the last complete state; the game and the UI continue.
+        }
+    }
+
+    private val paused = androidx.compose.runtime.mutableStateOf(false)
+
+    fun setRemotePaused(value: Boolean) {
+        if (remote != null) paused.value = value
+    }
+
+    val readOnly: Boolean get() = paused.value || remote?.editable == false
+
+    fun remoteRejected() {
+        if (remote != null) updateOrders { it.copy(busy = false) }
+    }
+
+    init {
+        if (remote != null) {
+            require(store == null)
+            val remoteState = remote.state
+            updateBoard { it.copy(state = GameUiState.Ready(remoteState.gameId, remoteState)) }
+            _orders.value = OrderSession.withEntry(OrderEntry(remote.legal), remoteState.pendingOrders[remoteState.human].orEmpty())
+                .copy(busy = remote.awaitingConfirmation)
+            if (!remote.awaitingConfirmation) openHistory()
+            scope.launch {
+                val solo = soloScsOf(remoteState.variant)
+                updateBoard { cur ->
+                    cur.copy(state = GameUiState.Ready(remoteState.gameId, remoteState, solo, variantTable?.get(remoteState.variant)?.nations.orEmpty()))
+                }
+                loadGraph(remoteState.variant)
+            }
         }
     }
 

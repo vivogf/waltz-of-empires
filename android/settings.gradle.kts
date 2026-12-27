@@ -18,3 +18,7 @@ rootProject.name = "greatpowers"
 include(":shared")
 include(":androidApp")
 include(":benchmark")
+
+if (providers.gradleProperty("waltzDesktop").orNull == "true") {
+    include(":desktopApp")
+}

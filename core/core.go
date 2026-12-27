@@ -91,22 +91,23 @@ func Version() (string, error) {
 }
 
 type variantView struct {
-	ID          string         `json:"id"`
-	Name        string         `json:"name"`
-	NameRu      string         `json:"nameRu"`
-	Nations     []string       `json:"nations"`
-	SoloSCs     int            `json:"soloSCs"`
-	TotalSCs    int            `json:"totalSCs"`
-	Provinces   int            `json:"provinces"`
-	ModeOf      string         `json:"modeOf,omitempty"`
-	Rules       string         `json:"rules"`
-	RulesRu     string         `json:"rulesRu"`
-	CreatedBy   string         `json:"createdBy"`
-	AdaptedBy   string         `json:"adaptedBy"`
-	Attribution string         `json:"attribution"`
-	StartPhase  game.PhaseView `json:"startPhase"`
-	LastYear    int            `json:"lastYear"`
-	InPicker    bool           `json:"inPicker"`
+	StartControl map[string]string `json:"startControl"`
+	ID           string            `json:"id"`
+	Name         string            `json:"name"`
+	NameRu       string            `json:"nameRu"`
+	Nations      []string          `json:"nations"`
+	SoloSCs      int               `json:"soloSCs"`
+	TotalSCs     int               `json:"totalSCs"`
+	Provinces    int               `json:"provinces"`
+	ModeOf       string            `json:"modeOf,omitempty"`
+	Rules        string            `json:"rules"`
+	RulesRu      string            `json:"rulesRu"`
+	CreatedBy    string            `json:"createdBy"`
+	AdaptedBy    string            `json:"adaptedBy"`
+	Attribution  string            `json:"attribution"`
+	StartPhase   game.PhaseView    `json:"startPhase"`
+	LastYear     int               `json:"lastYear"`
+	InPicker     bool              `json:"inPicker"`
 }
 
 // Variants lists every registered map in menu order.
@@ -119,22 +120,27 @@ func Variants() (string, error) {
 				return nil, err
 			}
 			g := e.Variant.Graph()
+			control := e.HomeTerritory
+			if control == nil {
+				control = game.DefaultHomeTerritory(g)
+			}
 			v := variantView{
-				ID:          e.ID,
-				Name:        e.Name,
-				NameRu:      e.NameRu,
-				SoloSCs:     e.Variant.SoloSCCount(s),
-				TotalSCs:    len(g.AllSCs()),
-				Provinces:   len(game.BaseProvinces(g)),
-				ModeOf:      e.ModeOf,
-				Rules:       e.Rules,
-				RulesRu:     e.RulesRu,
-				CreatedBy:   e.CreatedBy,
-				AdaptedBy:   e.AdaptedBy,
-				Attribution: e.Attribution,
-				StartPhase:  game.PhaseOf(s.Phase()),
-				LastYear:    e.EffectiveLastYear(s.Phase().Year()),
-				InPicker:    e.InPicker,
+				StartControl: game.ControlView(g, control, s),
+				ID:           e.ID,
+				Name:         e.Name,
+				NameRu:       e.NameRu,
+				SoloSCs:      e.Variant.SoloSCCount(s),
+				TotalSCs:     len(g.AllSCs()),
+				Provinces:    len(game.BaseProvinces(g)),
+				ModeOf:       e.ModeOf,
+				Rules:        e.Rules,
+				RulesRu:      e.RulesRu,
+				CreatedBy:    e.CreatedBy,
+				AdaptedBy:    e.AdaptedBy,
+				Attribution:  e.Attribution,
+				StartPhase:   game.PhaseOf(s.Phase()),
+				LastYear:     e.EffectiveLastYear(s.Phase().Year()),
+				InPicker:     e.InPicker,
 			}
 			for _, n := range e.SortedNations() {
 				v.Nations = append(v.Nations, string(n))

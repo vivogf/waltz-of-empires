@@ -19,6 +19,7 @@ class NewGameRandomBotTest {
         var started: NewGameConfig? = null
         setContent { NewGameScreen(variants, "classical", onPick = {}, seed = 1, onStart = { started = it }) }
         onNodeWithTag("power:Italy").performClick()
+        onNodeWithTag("btn:power-continue").performClick()
         listOf("easy", "normal", "hard").forEach { onNodeWithTag("level:$it").assertExists() }
         onNodeWithTag("level:$level").performClick()
         assertEquals(null, started)
@@ -34,6 +35,7 @@ class NewGameRandomBotTest {
     fun productionPickerDoesNotOfferRandom() = runAt {
         setContent { NewGameScreen(variants, "classical", onPick = {}, onStart = {}) }
         onNodeWithTag("power:England").performClick()
+        onNodeWithTag("btn:power-continue").performClick()
         onNodeWithTag("level:easy").assertExists()
         onNodeWithTag("level:random").assertDoesNotExist()
     }
@@ -43,6 +45,7 @@ class NewGameRandomBotTest {
         var started: NewGameConfig? = null
         setContent { NewGameScreen(variants, "classical", onPick = {}, seed = 1, includeRandom = true, onStart = { started = it }) }
         onNodeWithTag("power:England").performClick()
+        onNodeWithTag("btn:power-continue").performClick()
         onNodeWithTag("level:random").performClick()
         onNodeWithTag("btn:start").performClick()
         assertEquals(NewGameConfig("classical", 1, "England", "random"), started)

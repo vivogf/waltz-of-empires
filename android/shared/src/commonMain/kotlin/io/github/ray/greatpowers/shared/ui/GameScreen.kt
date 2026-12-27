@@ -10,14 +10,19 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,6 +31,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,6 +42,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
@@ -55,6 +62,7 @@ import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -62,6 +70,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.luminance
@@ -76,6 +85,7 @@ import io.github.ray.greatpowers.shared.map.MapAssets
 import io.github.ray.greatpowers.shared.map.MapBackdrop
 import io.github.ray.greatpowers.shared.map.MapModel
 import io.github.ray.greatpowers.shared.map.MapView
+import io.github.ray.greatpowers.shared.map.MapViewState
 import io.github.ray.greatpowers.shared.map.PieceSizes
 import io.github.ray.greatpowers.shared.map.drawScMark
 import io.github.ray.greatpowers.shared.map.MapViewport
@@ -111,6 +121,24 @@ import org.jetbrains.compose.resources.stringResource
  */
 val LocalMapOpensAtFit = staticCompositionLocalOf { false }
 
+/** True while [GameScreen] renders its portrait stacked HUD (`maxHeight > maxWidth`). */
+val LocalPortraitHud = staticCompositionLocalOf { false }
+
+internal const val PORTRAIT_HEADER_RECT = "portrait-header"
+internal val PORTRAIT_LESSON_GAP = 8.dp
+
+/** Leave room for the map and the order controls under the lesson, even on a short screen. */
+internal fun portraitLessonMaxHeight(safeHeight: Dp, headerHeight: Dp): Dp {
+    val mapAndCard = (safeHeight - headerHeight - PORTRAIT_LESSON_GAP - HudGrid.ROW - 24.dp).coerceAtLeast(0.dp)
+    return minOf((safeHeight * 0.48f).coerceIn(220.dp, 380.dp), mapAndCard * 0.58f)
+}
+
+/** Focus province ids used to frame the tutorial map clear of its lesson card. */
+internal val LocalTutorialFocusProvinces = compositionLocalOf<List<String>> { emptyList() }
+
+/** Upper auto-zoom cap for tutorial framing so manual pinch gestures keep >2x zoom headroom. */
+private const val TUTORIAL_MAX_ZOOM = 3.5f
+
 internal sealed interface MapLoad {
     data object Loading : MapLoad
     data class Ready(val model: MapModel) : MapLoad
@@ -138,6 +166,7 @@ internal fun rememberMapLoad(variant: String): MapLoad {
  * at the default view (cover-width on the human's home centres). The HUD: the 32 dp top bar at the top start
  * (`top-bar`: the power badge, its supply centres and units, the date `phase-label` inside
  * `phase-pill`, the menu button `btn:menu` with the menu `sheet:menu`: Home, Turn history, Rules, Settings),
+ * [topAction] in the top row beside the menu in landscape, or below the top bar in portrait,
  * [side] on the end edge under the bar (the unit column and Ready), [sidePanel] beside it (the
  * orders sheet), [bottomLine] at the bottom start (the order line; the skip button during a
  * turn animation; it gives way to an open fan of [fanRows] rows that does not fit above it, one
@@ -161,6 +190,8 @@ internal fun rememberMapLoad(variant: String): MapLoad {
  * [coach] (the tutorial's coach mark and spotlight) lies over everything. [results] are the
  * turn results drawn on the map ([io.github.ray.greatpowers.shared.map.ResultMarks]); a tap on
  * them goes to [onResultTap] with the order it hit, and [resultFocus] is the picked one.
+ * In portrait the menu sits at the top end and opens below [topAction]. The unit and Ready
+ * controls have their own bottom row while [side] is present.
  */
 @Composable
 fun GameScreen(
@@ -210,6 +241,8 @@ fun GameScreen(
     coach: (@Composable () -> Unit)? = null,
     results: io.github.ray.greatpowers.shared.map.ResultsLayer? = null,
     resultFocus: io.github.ray.greatpowers.shared.map.ResultFocus? = null,
+    topAction: (@Composable () -> Unit)? = null,
+    resultPhase: PhaseDto? = null,
     onResultTap: ((Int?) -> Unit)? = null,
 ) {
     var localMenu by remember { mutableStateOf(false) }
@@ -226,7 +259,7 @@ fun GameScreen(
         if (it && scoresShown) setScores(false)
         if (menuOpen == null) localMenu = it else onMenuOpen(it)
     }
-    // The menu and the side sheet open in the same corner: one closes the other.
+    // The menu and the orders sheet close one another.
     LaunchedEffect(sheetShown) { if (sheetShown && menuShown) setMenu(false) }
     LaunchedEffect(menuShown) { if (menuShown && sheetShown) onMenuShown() }
     // The scores card takes turns with them the same way; hidden, the HUD takes it along.
@@ -267,11 +300,136 @@ fun GameScreen(
                     is MapLoad.Ready -> {
                         // A new viewport per game: each game opens at its own default view.
                         val atFit = LocalMapOpensAtFit.current
-                        val viewport = remember(l.model, state.game.gameId, state.game.human, atFit) {
-                            MapViewport(l.model.width, l.model.height, if (atFit) null else l.model.defaultFocus(state.game.human), table = true)
-                        }
                         val spots = LocalSpotTargets.current
+                        val tutorialFocus = LocalTutorialFocusProvinces.current
+                        val tutorialCamera = spots != null || tutorialFocus.isNotEmpty()
+                        val viewport = remember(l.model, state.game.gameId, state.game.human, atFit) {
+                            MapViewport(
+                                l.model.width, l.model.height, if (atFit) null else l.model.defaultFocus(state.game.human),
+                                table = true, adaptToRotation = !tutorialCamera,
+                            )
+                        }
                         if (spots != null) SideEffect { spots.viewport = viewport }
+                        val density = LocalDensity.current
+                        val layoutDirection = LocalLayoutDirection.current
+                        val safeInsets = WindowInsets.overlaySafe
+                        val viewportWidth = viewport.viewWidth
+                        val viewportHeight = viewport.viewHeight
+                        val portraitWindow = viewportHeight > viewportWidth
+                        val portraitHeader = hudRects.rects[PORTRAIT_HEADER_RECT]?.height
+                        val portraitRail = hudRects.rects["rail"]?.height
+                        val openingRotation = viewport.openingRotation
+                        var framedOpening by remember(viewport) { mutableStateOf<Long?>(null) }
+                        val pieces = remember(l.model, state.game.units, state.game.dislodged) {
+                            (state.game.units.map { it.province } + state.game.dislodged.map { it.province })
+                                .mapNotNull(l.model::unitAnchor)
+                        }
+                        val openingPieces = remember(l.model, state.game.units, state.game.human) {
+                            state.game.units.filter { it.nation == state.game.human }.mapNotNull { l.model.unitAnchor(it.province) }
+                        }
+                        LaunchedEffect(viewport, viewportWidth, viewportHeight, portraitHeader, portraitRail, openingRotation,
+                            hudHidden, tutorialCamera, pieces, openingPieces, density, safeInsets, side != null) {
+                            // A layout can run before this effect. Use the same measured size
+                            // for orientation and readiness, then wait for its HUD.
+                            if (viewportWidth <= 0f || viewportHeight <= 0f ||
+                                viewportWidth != viewport.viewWidth || viewportHeight != viewport.viewHeight
+                            ) return@LaunchedEffect
+                            if (!portraitWindow || tutorialCamera || hudHidden) {
+                                viewport.setPortraitPan(0f, 0f, emptyList(), 0f)
+                                if (!portraitWindow) framedOpening = openingRotation
+                                return@LaunchedEffect
+                            }
+                            if (portraitHeader == null || (side != null && portraitRail == null)) return@LaunchedEffect
+                            val bottom = portraitRail ?: safeInsets.getBottom(density).toFloat()
+                            val reach = with(density) {
+                                (PieceSizes.TOKEN_DP * maxOf(PieceSizes.REACH_MARK, PieceSizes.REACH_BADGE) + 2f).dp.toPx()
+                            }
+                            viewport.setPortraitPan(portraitHeader, bottom, pieces, reach)
+                            if (framedOpening != openingRotation) {
+                                framedOpening = openingRotation
+                                if (!atFit) viewport.clearPortraitOpening(openingPieces)
+                            }
+                        }
+                        val tutorialHeaderHeight = if (tutorialFocus.isNotEmpty() && portraitWindow) {
+                            hudRects.rects[PORTRAIT_HEADER_RECT]?.height
+                        } else null
+                        LaunchedEffect(tutorialFocus, viewport, viewport.viewWidth, viewport.viewHeight, tutorialHeaderHeight) {
+                            if (tutorialFocus.isEmpty() || viewport.viewWidth <= 0f || viewport.viewHeight <= 0f) return@LaunchedEffect
+                            if (portraitWindow && tutorialHeaderHeight == null) return@LaunchedEffect
+                            val model = l.model
+                            val scAnchors = model.scAnchors()
+                            val points = buildList {
+                                for (raw in tutorialFocus) {
+                                    val id = raw.lowercase()
+                                    val base = id.substringBefore('/')
+                                    val unit = model.unitAnchor(id)
+                                    val sc = scAnchors[base]
+                                    if (unit != null) add(unit)
+                                    if (sc != null) add(sc)
+                                    if (unit == null && sc == null) {
+                                        model.provincePaths.entries
+                                            .firstOrNull { it.key.equals(base, ignoreCase = true) }
+                                            ?.value?.getBounds()?.center?.let(::add)
+                                    }
+                                }
+                            }
+                            if (points.isEmpty()) return@LaunchedEffect
+                            var minX = Float.MAX_VALUE
+                            var maxX = Float.MIN_VALUE
+                            var minY = Float.MAX_VALUE
+                            var maxY = Float.MIN_VALUE
+                            for (p in points) {
+                                if (p.x < minX) minX = p.x
+                                if (p.x > maxX) maxX = p.x
+                                if (p.y < minY) minY = p.y
+                                if (p.y > maxY) maxY = p.y
+                            }
+                            val rawW = (maxX - minX).coerceAtLeast(1f)
+                            val rawH = (maxY - minY).coerceAtLeast(1f)
+                            val bboxW = rawW * 1.4f
+                            val bboxH = rawH * 1.4f
+                            val focusX = (minX + maxX) / 2f
+                            val focusY = (minY + maxY) / 2f
+                            val viewW = viewport.viewWidth
+                            val viewH = viewport.viewHeight
+                            val fit = viewport.fitScale
+                            if (fit <= 0f) return@LaunchedEffect
+                            val insetLeft = safeInsets.getLeft(density, layoutDirection).toFloat()
+                            val insetRight = safeInsets.getRight(density, layoutDirection).toFloat()
+                            val insetTop = safeInsets.getTop(density).toFloat()
+                            val insetBottom = safeInsets.getBottom(density).toFloat()
+                            val safeLeft: Float
+                            val safeRight: Float
+                            val safeTop: Float
+                            val safeBottom: Float
+                            with(density) {
+                                if (tutorialHeaderHeight != null) {
+                                    val safeHeightDp = (viewH - insetTop - insetBottom).toDp()
+                                    val header = (tutorialHeaderHeight - insetTop).coerceAtLeast(0f).toDp()
+                                    val cardMaxH = portraitLessonMaxHeight(safeHeightDp, header)
+                                    safeLeft = insetLeft + 12.dp.toPx()
+                                    safeRight = (viewW - insetRight - 12.dp.toPx()).coerceAtLeast(safeLeft + 1f)
+                                    safeTop = tutorialHeaderHeight + (PORTRAIT_LESSON_GAP + cardMaxH + 8.dp).toPx()
+                                    safeBottom = (viewH - insetBottom - HudGrid.ROW.toPx() - 12.dp.toPx()).coerceAtLeast(safeTop + 1f)
+                                } else {
+                                    safeLeft = (insetLeft + (12.dp + 330.dp + 12.dp).toPx()).coerceAtMost(viewW * 0.6f)
+                                    safeRight = (viewW - insetRight - HudGrid.RAIL.toPx() - 12.dp.toPx()).coerceAtLeast(safeLeft + 1f)
+                                    safeTop = (insetTop + (HudGrid.BAR + 12.dp).toPx()).coerceAtMost(viewH * 0.3f)
+                                    safeBottom = (viewH - insetBottom - 12.dp.toPx()).coerceAtLeast(safeTop + 1f)
+                                }
+                            }
+                            val freeW = (safeRight - safeLeft).coerceAtLeast(1f)
+                            val freeH = (safeBottom - safeTop).coerceAtLeast(1f)
+                            val targetZoom = minOf(freeW / (bboxW * fit), freeH / (bboxH * fit), TUTORIAL_MAX_ZOOM)
+                                .coerceIn(viewport.minZoom, MapViewport.MAX_ZOOM)
+                            val scale = fit * targetZoom
+                            val targetX = (safeLeft + safeRight) / 2f - focusX * scale
+                            val targetY = (safeTop + safeBottom) / 2f - focusY * scale
+                            val needed = viewport.slackUsed(MapViewState(targetZoom, targetX, targetY, fit))
+                            viewport.slack = needed
+                            viewport.moveTo(targetZoom, targetX, targetY)
+                            viewport.settle()
+                        }
                         // A tap on the map outside the scores card closes it alone.
                         val mapTap by rememberUpdatedState({ at: androidx.compose.ui.geometry.Offset -> if (scoresShown) { setScores(false); true } else onMapTap(at) })
                         // Kept across recompositions: a new `composed` chain would recompose the whole map.
@@ -318,6 +476,8 @@ fun GameScreen(
                     } else {
                         null
                     },
+                    topAction = topAction,
+                    resultPhase = resultPhase,
                 )
                 modal?.invoke()
                 // The coach mark fades in and out (VAL-UI-026); while it leaves it shows its last content.
@@ -357,6 +517,8 @@ private fun Hud(
     mirrored: Boolean,
     onScores: (() -> Unit)? = null,
     scoresCard: (@Composable (Modifier) -> Unit)? = null,
+    topAction: (@Composable () -> Unit)? = null,
+    resultPhase: PhaseDto?,
 ) {
     // The compact frame on the screen edges: the rail on the end edge (menu, unit column, Ready)
     // from the top edge to the bottom edge, the top bar at the start of the top edge, the order
@@ -385,11 +547,138 @@ private fun Hud(
     BoxWithConstraints(Modifier.fillMaxSize()) {
     val screenWidth = maxWidth
     val screenHeight = maxHeight
+    val portrait = screenHeight > screenWidth
     /** [startPad] where a cutout lies in the rows from [from] to [to], else the bars' inset alone. */
     fun startPadIn(from: Dp, to: Dp): EdgePad = with(density) {
         if (cutouts.inBand(from.toPx(), to.toPx(), left = !mirrored, width = screenWidth.toPx())) startPad
         else if (mirrored) EdgePad(right = minOf(barRight, right)) else EdgePad(left = minOf(barLeft, left))
     }
+    if (portrait) {
+        val hasBottomBar = !hidden && side != null
+        val sidePanelBelow = !hidden && sidePanel != null
+        val endOnLeft = mirrored != (LocalLayoutDirection.current == LayoutDirection.Rtl)
+        val portraitEndPad = if (endOnLeft) EdgePad(left = left) else EdgePad(right = right)
+        CompositionLocalProvider(LocalPortraitHud provides true) {
+            Column(Modifier.fillMaxSize()) {
+                // Top band: TopBar + optional topAction stacked cleanly below it so neither is crushed.
+                if (!hidden) {
+                    Column(Modifier.fillMaxWidth().hudRect(PORTRAIT_HEADER_RECT)) {
+                        PortraitTopBar(
+                            game, soloScs, powerColor, mirrored, EdgePad(left = left, top = top, right = right),
+                            onHide = if (skip == null) onHide?.let { { it(true) } } else null,
+                            onScores = onScores,
+                            resultPhase = resultPhase,
+                            onMenu = onHome?.let { { setMenu(!menuShown) } },
+                        )
+                        if (topAction != null) {
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(PaddingValues.Absolute(
+                                        left = left + HudGrid.GAP,
+                                        right = right + HudGrid.GAP,
+                                        top = 4.dp,
+                                    ))
+                                    .hudRect("top-action")
+                                    .coversMap(),
+                            ) { topAction() }
+                        }
+                    }
+                }
+                // The menu opens at the top of the map band, below the header and chat.
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                    val mapPad = EdgePad(
+                        left = left,
+                        right = right,
+                        top = if (hidden) top else 0.dp,
+                        bottom = if (hasBottomBar || sidePanelBelow) 0.dp else bottom,
+                    )
+                    val cardMaxW = minOf(340.dp, (maxWidth - left - right - 16.dp).coerceAtLeast(0.dp))
+                    val cardMaxH = (maxHeight * 0.55f).coerceAtLeast(0.dp)
+                    if (!hidden) {
+                        if (cardMaxW >= 80.dp) {
+                            Box(Modifier.fillMaxSize().padding(PaddingValues.Absolute(left = left, right = right))) {
+                                if (startCard != null) {
+                                    val atEnd = cardAtEnd != mirrored
+                                    Box(
+                                        Modifier
+                                            .align(if (atEnd) Alignment.TopEnd else Alignment.TopStart)
+                                            .padding(HudGrid.GAP)
+                                            .widthIn(max = cardMaxW)
+                                            .heightIn(max = cardMaxH)
+                                            .hudRect("start-card")
+                                            .coversMap(),
+                                    ) { startCard() }
+                                }
+                                scoresCard?.invoke(
+                                    Modifier
+                                        .align(if (mirrored) Alignment.TopEnd else Alignment.TopStart)
+                                        .padding(HudGrid.GAP)
+                                        .widthIn(max = cardMaxW)
+                                        .heightIn(max = cardMaxH)
+                                        .reportOverlayBounds(Overlay.Scores)
+                                        .hudRect("scores-card")
+                                        .coversMap(),
+                                )
+                            }
+                        }
+                    } else if (onHide != null) {
+                        RestoreButton(portraitEndPad.copy(top = top), mirrored, Modifier.align(end)) { onHide(false) }
+                    }
+                    val line: (@Composable () -> Unit)? = if (skip != null) {
+                        { SkipButton(skip, mirrored) }
+                    } else {
+                        bottomLine
+                    }
+                    if (line != null) {
+                        val linePad = EdgePad(left = mapPad.left, right = mapPad.right, bottom = mapPad.bottom)
+                        Box(
+                            Modifier
+                                .align(bottomStart)
+                                .fillMaxWidth()
+                                .heightIn(max = (maxHeight * 0.65f).coerceAtLeast(0.dp)),
+                            contentAlignment = bottomStart,
+                        ) {
+                            CompositionLocalProvider(LocalEdgePad provides linePad) { line() }
+                        }
+                    }
+                    if (!hidden && onHome != null) {
+                        Box(Modifier.fillMaxSize().padding(mapPad.values())) {
+                            MenuPopup(
+                                menuShown,
+                                Modifier.align(end).padding(top = HudGrid.GAP),
+                                endOnLeft,
+                                portrait = true,
+                                onHome = { setMenu(false); onHome() },
+                                onRules = onRules?.let { { setMenu(false); it(game.variant) } },
+                                onSettings = onSettings?.let { { setMenu(false); it() } },
+                                onHistory = onHistory?.let { { setMenu(false); it() } },
+                            )
+                        }
+                    }
+                }
+                // Dock the orders sheet above the unit and Ready controls.
+                if (!hidden && sidePanel != null) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(PaddingValues.Absolute(left = left, right = right, bottom = if (hasBottomBar) 0.dp else bottom))
+                            .heightIn(max = (screenHeight * 0.42f).coerceAtLeast(0.dp))
+                            .hudRect("side-panel")
+                            .coversMap(),
+                    ) { sidePanel() }
+                }
+                if (!hidden && side != null) {
+                    Box(
+                        Modifier.fillMaxWidth().heightIn(min = HudGrid.ROW).hudRect("rail").coversMap().testTag("rail"),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CompositionLocalProvider(LocalEdgePad provides EdgePad(left = left, right = right, bottom = bottom)) { side() }
+                    }
+                }
+            }
+        }
+    } else {
     Row(Modifier.fillMaxSize()) {
         val rail: @Composable () -> Unit = {
             if (!hidden && (onHome != null || side != null)) {
@@ -407,8 +696,9 @@ private fun Hud(
         // The map side: its far edge, top and bottom are screen edges; its rail side is not.
         val farPad = startPad.copy(top = top, bottom = bottom)
         BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
-            // The top row's height (the bar, or the hide button's tap cell below it), inset included.
+            // The top row's height (the bar, the top action, or the hide button's tap cell below it), inset included.
             var topRow by remember { mutableStateOf(0.dp) }
+            val actionRoom = if (topAction == null) 0.dp else minOf(maxWidth * .30f, 168.dp)
             // The bottom line's height (two lines of text at large sizes, or its tabs), inset included.
             var lineRow by remember { mutableStateOf(0.dp) }
             if (!hidden) {
@@ -417,8 +707,17 @@ private fun Hud(
                     // Not during a turn animation: hidden, its skip button would be gone too.
                     onHide = if (skip == null) onHide?.let { { it(true) } } else null,
                     onScores = onScores,
-                    modifier = Modifier.align(start).widthIn(max = maxWidth).onSizeChanged { topRow = with(density) { it.height.toDp() } },
+                    resultPhase = resultPhase,
+                    modifier = Modifier.align(start).widthIn(max = (maxWidth - actionRoom).coerceAtLeast(0.dp))
+                        .onSizeChanged { topRow = with(density) { it.height.toDp() } },
                 )
+                if (topAction != null) {
+                    Box(
+                        Modifier.align(end).widthIn(max = actionRoom)
+                            .padding(top = top, end = if (mirrored) 0.dp else HudGrid.GAP, start = if (mirrored) HudGrid.GAP else 0.dp)
+                            .hudRect("top-action").coversMap(),
+                    ) { topAction() }
+                }
                 // Floating parts keep inside the overlay-safe area, the menu and the orders sheet
                 // under the top row (the bar and its hide button's tap cell).
                 BoxWithConstraints(Modifier.fillMaxSize().padding(farPad.values())) {
@@ -517,6 +816,7 @@ private fun Hud(
         if (!mirrored) rail()
     }
     }
+    }
 }
 
 /** Widest the orders sheet beside the rail gets. */
@@ -554,31 +854,155 @@ private fun SkipButton(onClick: () -> Unit, mirrored: Boolean) {
     }
 }
 
-/**
- * The top bar at the start of the top edge, as wide as its content: the human's power badge,
- * its supply centres «N of M» ([soloScs] = M, the centres a solo win needs; N alone while it is
- * unknown) beside the map's supply-centre mark, its armies/fleets and the date in serif,
- * [HudGrid.BAR] tall below the inset [pad]; the date ends in an ellipsis when it does not fit. With [onHide] the eye at its
- * map-side end hides the frame: the glyph is inside the bar, its [HudGrid.ROW] square tap cell
- * reaches below the bar unseen.
- */
+/** The phase and facts sit in one column. Their height is independent of the menu and eye cells. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TopBar(game: StateDto, soloScs: Int?, powerColor: Color?, mirrored: Boolean, pad: EdgePad, onHide: (() -> Unit)?, onScores: (() -> Unit)?, modifier: Modifier) {
-    // Where the centre count lies in the bar (root x and width, px): the scores tap cell lies over it.
+private fun PortraitTopBar(
+    game: StateDto,
+    soloScs: Int?,
+    powerColor: Color?,
+    mirrored: Boolean,
+    pad: EdgePad,
+    onHide: (() -> Unit)?,
+    onScores: (() -> Unit)?,
+    resultPhase: PhaseDto?,
+    onMenu: (() -> Unit)?,
+) {
+    val hasCounts = game.human.isNotEmpty() && !game.finished
+    val centresText = if (hasCounts) centreCountText(game, soloScs) else ""
+    val label = topBarPhaseText(game, resultPhase)
+    val controls: @Composable () -> Unit = {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            val menu: @Composable () -> Unit = {
+                if (onMenu != null) {
+                    PortraitTopControl("btn:menu", stringResource(Res.string.menu), onMenu) {
+                        AppIconView(AppIcon.Menu, Palette.Text, Modifier.size(24.dp))
+                    }
+                }
+            }
+            val eye: @Composable () -> Unit = {
+                if (onHide != null) {
+                    PortraitTopControl("btn:hide-hud", stringResource(Res.string.hud_hide), onHide) {
+                        PortraitHideIcon()
+                    }
+                }
+            }
+            if (mirrored) menu()
+            eye()
+            if (!mirrored) menu()
+        }
+    }
+    Glass(Modifier.fillMaxWidth().coversMap().testTag("top-bar-glass"), shape = RectangleShape) {
+        Row(
+            Modifier.fillMaxWidth().padding(pad.values()).heightIn(min = 64.dp)
+                .hudRect("top-bar").testTag("top-bar"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val hasControls = onHide != null || onMenu != null
+            if (mirrored && hasControls) {
+                controls()
+                PortraitTopDivider()
+            }
+            Column(
+                Modifier.weight(1f).padding(horizontal = HudGrid.GAP, vertical = 2.dp)
+                    .hudRect("phase-pill").testTag("phase-pill"),
+            ) {
+                Text(
+                    label, style = HudText.date, color = Palette.Text,
+                    modifier = Modifier.fillMaxWidth().testTag("phase-label"),
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    PowerBadge(game, powerColor, wrap = true)
+                    if (hasCounts) {
+                        val centres: @Composable () -> Unit = {
+                            BarCount(centresText, "bar-centres") {
+                                ScMarkIcon(powerColor, Modifier.size(HudGrid.ICON).testTag("icon:sc-mark"))
+                            }
+                        }
+                        if (onScores != null) {
+                            val desc = stringResource(Res.string.scores_open, centresText)
+                            Box(
+                                Modifier.sizeIn(minWidth = HudGrid.ROW, minHeight = HudGrid.ROW)
+                                    .hudRect("btn:scores")
+                                    .clickable(role = Role.Button, onClick = onScores)
+                                    .semantics { contentDescription = desc }
+                                    .testTag("btn:scores"),
+                                contentAlignment = Alignment.Center,
+                            ) { centres() }
+                        } else centres()
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            itemVerticalAlignment = Alignment.CenterVertically,
+                        ) { UnitCounts(game) }
+                    }
+                }
+            }
+            if (!mirrored && hasControls) {
+                PortraitTopDivider()
+                controls()
+            }
+        }
+    }
+}
+
+@Composable
+private fun PortraitTopDivider() {
+    Box(Modifier.width(1.dp).height(48.dp).background(Palette.Line.copy(alpha = 0.28f)))
+}
+
+@Composable
+private fun PortraitTopControl(tag: String, description: String, onClick: () -> Unit, icon: @Composable () -> Unit) {
+    Box(
+        Modifier.size(HudGrid.ROW).hudRect(tag)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description }
+            .testTag(tag),
+        contentAlignment = Alignment.Center,
+    ) { icon() }
+}
+
+@Composable
+private fun PortraitHideIcon() {
+    Canvas(Modifier.size(24.dp)) {
+        val path = Path().apply {
+            moveTo(size.width * 0.04f, center.y)
+            quadraticTo(size.width * 0.5f, -size.height * 0.16f, size.width * 0.96f, center.y)
+            quadraticTo(size.width * 0.5f, size.height * 1.16f, size.width * 0.04f, center.y)
+            close()
+        }
+        drawPath(path, Palette.Text)
+        drawCircle(Palette.Ink, radius = size.width * 0.17f, center = center)
+    }
+}
+
+/** The single-row landscape bar. Its scores and hide tap cells extend below the glass. */
+@Composable
+private fun TopBar(
+    game: StateDto,
+    soloScs: Int?,
+    powerColor: Color?,
+    mirrored: Boolean,
+    pad: EdgePad,
+    onHide: (() -> Unit)?,
+    onScores: (() -> Unit)?,
+    modifier: Modifier,
+    resultPhase: PhaseDto?,
+) {
     var barX by remember { mutableStateOf(0f) }
     var countX by remember { mutableStateOf(0f) }
     var countWidth by remember { mutableStateOf(0) }
-    val centresText = if (game.human.isNotEmpty() && !game.finished) {
-        val centres = game.scCounts[game.human] ?: 0
-        if (soloScs != null) stringResource(Res.string.bar_centres_of, centres, soloScs) else centres.toString()
-    } else {
-        ""
-    }
-    Box(modifier.onGloballyPositioned { barX = it.positionInRoot().x }, contentAlignment = if (mirrored) Alignment.TopEnd else Alignment.TopStart) {
-        Glass(
-            Modifier.coversMap().testTag("top-bar-glass"),
-            shape = innerCorner(top = true, mirrored),
-        ) {
+    val hasCounts = game.human.isNotEmpty() && !game.finished
+    val centresText = if (hasCounts) centreCountText(game, soloScs) else ""
+    val label = topBarPhaseText(game, resultPhase)
+    Box(
+        modifier.onGloballyPositioned { barX = it.positionInRoot().x },
+        contentAlignment = if (mirrored) Alignment.TopEnd else Alignment.TopStart,
+    ) {
+        Glass(Modifier.coversMap().testTag("top-bar-glass"), shape = innerCorner(top = true, mirrored)) {
             Row(
                 Modifier.padding(pad.values()).heightIn(min = HudGrid.BAR).hudRect("top-bar").testTag("top-bar"),
                 verticalAlignment = Alignment.CenterVertically,
@@ -592,31 +1016,22 @@ private fun TopBar(game: StateDto, soloScs: Int?, powerColor: Color?, mirrored: 
                 }
                 if (mirrored) eye()
                 Row(
-                    Modifier
-                        .weight(1f, fill = false)
+                    Modifier.weight(1f, fill = false)
                         .padding(start = HudGrid.GAP, end = if (onHide == null) HudGrid.GAP else 0.dp)
-                        .hudRect("phase-pill")
-                        .testTag("phase-pill"),
+                        .hudRect("phase-pill").testTag("phase-pill"),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(HudGrid.GAP),
                 ) {
                     PowerBadge(game, powerColor)
-                    if (game.human.isNotEmpty() && !game.finished) {
-                        BarCount(
-                            centresText,
-                            "bar-centres",
-                            Modifier.onGloballyPositioned { countX = it.positionInRoot().x; countWidth = it.size.width },
-                        ) { ScMarkIcon(powerColor, Modifier.size(HudGrid.ICON).testTag("icon:sc-mark")) }
-                        BarCount(game.units.count { it.nation == game.human && it.type == "Army" }.toString(), "bar-armies") {
-                            AppIconView(AppIcon.Swords, Palette.Gold, Modifier.size(HudGrid.ICON))
-                        }
-                        BarCount(game.units.count { it.nation == game.human && it.type == "Fleet" }.toString(), "bar-fleets") {
-                            AppIconView(AppIcon.Ship, Palette.Gold, Modifier.size(HudGrid.ICON))
+                    if (hasCounts) {
+                        UnitCounts(game)
+                        BarCount(centresText, "bar-centres", Modifier.onGloballyPositioned {
+                            countX = it.positionInRoot().x
+                            countWidth = it.size.width
+                        }) {
+                            ScMarkIcon(powerColor, Modifier.size(HudGrid.ICON).testTag("icon:sc-mark"))
                         }
                     }
-                    // A finished game's state names the phase after the end (e.g. the spring after the year
-                    // cap), which is never played: the bar says the game is over instead.
-                    val label = if (game.finished) stringResource(Res.string.game_over_title) else phaseText(game.phase)
                     Text(
                         label,
                         style = HudText.date,
@@ -632,12 +1047,10 @@ private fun TopBar(game: StateDto, soloScs: Int?, powerColor: Color?, mirrored: 
         if (onHide != null) {
             val desc = stringResource(Res.string.hud_hide)
             Box(
-                Modifier
-                    .align(if (mirrored) Alignment.TopStart else Alignment.TopEnd)
+                Modifier.align(if (mirrored) Alignment.TopStart else Alignment.TopEnd)
                     .padding(top = pad.top)
                     .size(HudGrid.ROW)
                     .blockMapGestures()
-                    // Its unseen part below the bar takes taps too: the fan and the camera keep clear of it.
                     .coversMap()
                     .hudRect("btn:hide-hud")
                     .clickable(role = Role.Button, onClick = onHide)
@@ -645,20 +1058,15 @@ private fun TopBar(game: StateDto, soloScs: Int?, powerColor: Color?, mirrored: 
                     .testTag("btn:hide-hud"),
             )
         }
-        // Not before the count is measured: on the first frame it would lie at the bar's left end.
+        // Anchor the landscape scores target to the measured count, including on right-to-left screens.
         if (onScores != null && centresText.isNotEmpty() && countWidth > 0) {
-            // A [HudGrid.ROW] square tap cell (wider for a wide count) centred on the count, like
-            // the hide button's: its unseen part below the bar takes taps too. Placed from the
-            // left in root terms (as measured), so right to left it still lies over the count.
             val desc = stringResource(Res.string.scores_open, centresText)
             val density = LocalDensity.current
             val width = maxOf(HudGrid.ROW, with(density) { countWidth.toDp() })
             val x = with(density) { (countX - barX + countWidth / 2f).toDp() } - width / 2
             Box(
-                Modifier
-                    .align(AbsoluteAlignment.TopLeft)
-                    .absoluteOffset(x = x)
-                    .padding(top = pad.top)
+                Modifier.align(AbsoluteAlignment.TopLeft)
+                    .absoluteOffset(x = x, y = pad.top)
                     .size(width, HudGrid.ROW)
                     .blockMapGestures()
                     .coversMap()
@@ -668,6 +1076,30 @@ private fun TopBar(game: StateDto, soloScs: Int?, powerColor: Color?, mirrored: 
                     .testTag("btn:scores"),
             )
         }
+    }
+}
+
+@Composable
+private fun centreCountText(game: StateDto, soloScs: Int?): String {
+    val centres = game.scCounts[game.human] ?: 0
+    return if (soloScs != null) stringResource(Res.string.bar_centres_of, centres, soloScs) else centres.toString()
+}
+
+@Composable
+private fun topBarPhaseText(game: StateDto, resultPhase: PhaseDto?): String {
+    // A completed game may already point at the next, unplayed phase.
+    if (game.finished) return stringResource(Res.string.game_over_title)
+    val phase = (resultPhase ?: game.phase).forResultsDisplay()
+    return if (phase.type == "Movement") seasonYearText(phase) else phaseText(phase)
+}
+
+@Composable
+private fun UnitCounts(game: StateDto) {
+    BarCount(game.units.count { it.nation == game.human && it.type == "Army" }.toString(), "bar-armies") {
+        AppIconView(AppIcon.Swords, Palette.Gold, Modifier.size(HudGrid.ICON))
+    }
+    BarCount(game.units.count { it.nation == game.human && it.type == "Fleet" }.toString(), "bar-fleets") {
+        AppIconView(AppIcon.Ship, Palette.Gold, Modifier.size(HudGrid.ICON))
     }
 }
 
@@ -717,7 +1149,7 @@ private fun RestoreButton(pad: EdgePad, mirrored: Boolean, modifier: Modifier, o
     }
 }
 
-/** The menu button at the top of the rail: a [HudGrid.ROW] tall cell as wide as the rail, its glass on the top and end edges. */
+/** A menu cell as wide as the landscape rail. */
 @Composable
 private fun MenuButton(pad: EdgePad, onClick: () -> Unit) {
     val desc = stringResource(Res.string.menu)
@@ -725,9 +1157,7 @@ private fun MenuButton(pad: EdgePad, onClick: () -> Unit) {
         Box(
             Modifier
                 .padding(pad.values())
-                .widthIn(min = HudGrid.RAIL)
-                .fillMaxWidth()
-                .height(HudGrid.ROW)
+                .widthIn(min = HudGrid.RAIL).fillMaxWidth().height(HudGrid.ROW)
                 .hudRect("btn:menu")
                 .clickable(role = Role.Button, onClick = onClick)
                 .semantics { contentDescription = desc }
@@ -788,26 +1218,27 @@ private class HudRectNode(var name: String) : Modifier.Node(), GlobalPositionAwa
 }
 
 @Composable
-private fun MenuPopup(shown: Boolean, modifier: Modifier, mirrored: Boolean, onHome: () -> Unit, onRules: (() -> Unit)?, onSettings: (() -> Unit)?, onHistory: (() -> Unit)?) {
+private fun MenuPopup(shown: Boolean, modifier: Modifier, anchorOnLeft: Boolean, portrait: Boolean = false, onHome: () -> Unit, onRules: (() -> Unit)?, onSettings: (() -> Unit)?, onHistory: (() -> Unit)?) {
     // It grows out of the corner by the menu button.
-    val origin = TransformOrigin(if (mirrored) 0f else 1f, 0f)
+    val origin = TransformOrigin(if (anchorOnLeft) 0f else 1f, 0f)
     AnimatedVisibility(
         shown,
         modifier = modifier,
         enter = fadeIn(Motion.enter()) + scaleIn(Motion.enter(), initialScale = 0.92f, transformOrigin = origin),
         exit = fadeOut(Motion.exit()) + scaleOut(Motion.exit(), targetScale = 0.92f, transformOrigin = origin),
-    ) { GameMenu(onHome, onRules, onSettings, onHistory) }
+    ) { GameMenu(onHome, onRules, onSettings, onHistory, scrollable = portrait) }
 }
 
 @Composable
-private fun GameMenu(onHome: () -> Unit, onRules: (() -> Unit)?, onSettings: (() -> Unit)?, onHistory: (() -> Unit)?) {
+private fun GameMenu(onHome: () -> Unit, onRules: (() -> Unit)?, onSettings: (() -> Unit)?, onHistory: (() -> Unit)?, scrollable: Boolean) {
     val title = stringResource(Res.string.menu)
     Glass(
         Modifier.width(MENU_WIDTH).reportOverlayBounds(Overlay.Menu).hudRect("sheet:menu").semantics { paneTitle = title }.testTag("sheet:menu"),
         shape = HudGrid.shape,
         high = true,
     ) {
-        Column(Modifier.padding(vertical = HudGrid.TILE_GAP)) {
+        val scroll = if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier
+        Column(scroll.padding(vertical = HudGrid.TILE_GAP)) {
             MenuItem(AppIcon.Home, stringResource(Res.string.menu_home), "menu:home", onHome)
             if (onHistory != null) MenuItem(AppIcon.List, stringResource(Res.string.menu_history), "menu:history", onHistory)
             if (onRules != null) MenuItem(AppIcon.Book, stringResource(Res.string.rules), "btn:rules", onRules)
@@ -840,13 +1271,13 @@ private fun MenuItem(icon: AppIcon, text: String, tag: String, onClick: () -> Un
  * ([powerColor]) and a shield; "Bots only" in a game without a human.
  */
 @Composable
-private fun PowerBadge(game: StateDto, powerColor: Color?) {
+private fun PowerBadge(game: StateDto, powerColor: Color?, wrap: Boolean = false) {
     if (game.human.isEmpty()) {
         Text(
             stringResource(Res.string.bots_only),
             style = HudText.small,
             color = Palette.Gold,
-            maxLines = 1,
+            maxLines = if (wrap) Int.MAX_VALUE else 1,
             modifier = Modifier.testTag("power-label"),
         )
         return
@@ -864,7 +1295,10 @@ private fun PowerBadge(game: StateDto, powerColor: Color?) {
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         AppIconView(AppIcon.Shield, ink.copy(alpha = 0.85f), Modifier.size(14.dp))
-        Text(powerName(game.human), style = HudText.small, color = ink, maxLines = 1, modifier = Modifier.testTag("power-label"))
+        Text(
+            powerName(game.human), style = HudText.small, color = ink,
+            maxLines = if (wrap) Int.MAX_VALUE else 1, modifier = Modifier.testTag("power-label"),
+        )
     }
 }
 
@@ -880,6 +1314,10 @@ private fun Centered(content: @Composable () -> Unit) {
         }
     }
 }
+
+/** The core records winter construction as Fall Adjustment. Use Winter in result labels. */
+internal fun PhaseDto.forResultsDisplay(): PhaseDto =
+    if (season == "Fall" && type == "Adjustment") copy(season = "Winter") else this
 
 /** "Spring 1901 Movement" in the UI language; unknown words are shown as the core sent them. */
 @Composable

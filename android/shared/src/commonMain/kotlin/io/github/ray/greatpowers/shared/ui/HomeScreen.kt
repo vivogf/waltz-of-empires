@@ -41,6 +41,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -61,6 +62,8 @@ import io.github.ray.greatpowers.shared.resources.core_loading
 import io.github.ray.greatpowers.shared.resources.core_ready
 import io.github.ray.greatpowers.shared.resources.debug_open
 import io.github.ray.greatpowers.shared.resources.home_subtitle
+import io.github.ray.greatpowers.shared.resources.friends_open
+import io.github.ray.greatpowers.shared.resources.friends_subtitle
 import io.github.ray.greatpowers.shared.resources.new_game
 import io.github.ray.greatpowers.shared.resources.rules
 import io.github.ray.greatpowers.shared.resources.saved_games
@@ -90,6 +93,7 @@ fun GreatPowersApp(
     mapOpensAtFit: Boolean = false,
     selectionCamera: Boolean = true,
     allMaps: Boolean = true,
+    friends: (@Composable () -> Unit)? = null,
 ) {
     val resolvedSettings = settings ?: remember { MemoryAppSettings() }
     val state by home.state.collectAsState()
@@ -145,6 +149,7 @@ fun GreatPowersApp(
             ) {
                 val full = Modifier.fillMaxSize()
                 when {
+                    nav.mode == AppMode.Friends && friends != null -> friends()
                     nav.mode == AppMode.Game && game != null -> GamePlayScreen(
                         game,
                         full,
@@ -207,6 +212,7 @@ fun GreatPowersApp(
                                 }
                             },
                             onOpenDebugBots = debugBots?.let { { navigator.setMode(AppMode.DebugBots) } },
+                            onFriends = friends?.let { { navigator.setMode(AppMode.Friends) } },
                             onSettings = { navigator.push(Overlay.Settings) },
                             onRules = { navigator.openRules(backdropVariant) },
                             onAuthors = { navigator.push(Overlay.Authors) },
@@ -250,7 +256,17 @@ fun GreatPowersApp(
                     AuthorsScreen(variants, onBack = { navigator.back() }, SheetContent)
                 }
                 OverlaySheet(nav.top == Overlay.Rules, Overlay.Rules, navigator) {
-                    RulesScreen(variants.firstOrNull { it.id == rulesVariant }, onBack = { navigator.back() }, SheetContent)
+                    RulesScreen(
+                        variants.firstOrNull { it.id == rulesVariant },
+                        onBack = { navigator.back() },
+                        SheetContent,
+                        onOpenLesson = tutorial?.let { t ->
+                            { lesson ->
+                                navigator.setMode(AppMode.Tutorial)
+                                t.start(lesson)
+                            }
+                        },
+                    )
                 }
             }
             }
@@ -264,8 +280,8 @@ internal fun HomeCardFrame(content: @Composable BoxScope.() -> Unit) {
     Box(Modifier.fillMaxSize().overlaySafePadding().padding(16.dp), contentAlignment = Alignment.Center, content = content)
 }
 
-/** Room for the sheet's close button at the top end of every sheet. */
-internal val SheetContent = Modifier.fillMaxSize().padding(end = 56.dp)
+/** Default modifier for sheet content; header clearance for the close button comes from [LocalSheetCloseReserve]. */
+internal val SheetContent = Modifier.fillMaxSize()
 
 /**
  * A side sheet (mockup: Settings, Saved games) takes about half the screen, full height; the map
@@ -273,9 +289,14 @@ internal val SheetContent = Modifier.fillMaxSize().padding(end = 56.dp)
  * to a few lines and the card stays shorter than the sheet.
  */
 @Composable
-private fun sideSheetSize(): Modifier {
+private fun sideSheetSize(maxWidth: Dp, maxHeight: Dp): Modifier {
     val share = if (LocalDensity.current.fontScale > LARGE_TEXT_SCALE) 0.8f else 0.52f
-    return Modifier.fillMaxHeight().padding(bottom = 12.dp).fillMaxWidth(share).widthIn(min = 440.dp)
+    return if (maxHeight > maxWidth) {
+        // Leave a tappable scrim peek on the left; never overflow narrow portrait screens.
+        Modifier.fillMaxHeight().padding(bottom = 12.dp).widthIn(max = (maxWidth - 24.dp).coerceAtLeast(0.dp)).fillMaxWidth()
+    } else {
+        Modifier.fillMaxHeight().padding(bottom = 12.dp).fillMaxWidth(share).widthIn(min = 440.dp)
+    }
 }
 
 /** Places a sheet inside the safe drawing area; outside the sheet the map gets every gesture. */
@@ -312,8 +333,10 @@ private fun OverlaySheet(
 @Composable
 internal fun MenuSheet(overlay: Overlay, side: SheetSide, onClose: () -> Unit, content: @Composable BoxScope.() -> Unit) {
     SheetFrame(side) {
-        val size = if (side == SheetSide.Right) sideSheetSize() else Modifier.widthIn(max = 1000.dp).fillMaxWidth().fillMaxHeight()
-        GlassSheet(overlay.tag, onClose = onClose, size.reportOverlayBounds(overlay), side, content)
+        BoxWithConstraints {
+            val size = if (side == SheetSide.Right) sideSheetSize(maxWidth, maxHeight) else Modifier.widthIn(max = 1000.dp).fillMaxWidth().fillMaxHeight()
+            GlassSheet(overlay.tag, onClose = onClose, size.reportOverlayBounds(overlay), side, content)
+        }
     }
 }
 
@@ -321,14 +344,16 @@ internal fun MenuSheet(overlay: Overlay, side: SheetSide, onClose: () -> Unit, c
 @Composable
 internal fun DebugSheet(onClose: () -> Unit, content: @Composable BoxScope.() -> Unit) {
     SheetFrame(SheetSide.Right) {
-        GlassSheet("sheet:debug", onClose = onClose, sideSheetSize(), SheetSide.Right, content)
+        BoxWithConstraints {
+            GlassSheet("sheet:debug", onClose = onClose, sideSheetSize(maxWidth, maxHeight), SheetSide.Right, content)
+        }
     }
 }
 
 /**
- * The Home card (`home-card`, architecture §13): on the left the title, the description,
+ * The Home card (`home-card`, architecture §13): on the left the title,
  * Continue (gold, naming the map, power and phase of the most recent save in [continueLabel];
- * absent without a save) and the engine line, from the top of the tiles down; on the right an even
+ * absent without a save), the description and the engine line; on the right an even
  * grid of tiles New game, Saved games, Tutorial, Settings, Rules, Authors & Licenses and, in debug
  * builds, Debug bots. All tiles share one height and put their icon left of the label. Two
  * columns at normal text, one at large text; each half scrolls with a cue when it is cut. A
@@ -347,62 +372,96 @@ fun HomeScreen(
     onAuthors: (() -> Unit)? = null,
     onRules: (() -> Unit)? = null,
     continueLabel: String? = null,
+    onFriends: (() -> Unit)? = null,
 ) {
     Glass(modifier.testTag("home-card"), shape = RoundedCornerShape(28.dp)) {
         val fontScale = LocalDensity.current.fontScale
         val large = fontScale > LARGE_TEXT_SCALE
-        // The info column starts at the grid's top, so without Continue it does not float
-        // half-way down beside the tiles.
-        Row(
-            Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(20.dp),
-            verticalAlignment = Alignment.Top,
-        ) {
-            val info = rememberScrollState()
-            Column(
-                Modifier.weight(if (large) 0.45f else 0.34f).bottomScrollCue(info).verticalScroll(info),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+        val display = MaterialTheme.typography.displaySmall
+        val status = when (state) {
+            HomeUiState.Loading -> stringResource(Res.string.core_loading)
+            is HomeUiState.Ready -> stringResource(Res.string.core_ready, state.coreVersion, state.engineVersion)
+            is HomeUiState.Failed -> stringResource(Res.string.core_failed, state.message)
+        }
+        val tiles = buildList {
+            onNewGame?.let { add(Tile(Res.string.new_game, AppIcon.Plus, "btn:new-game", it)) }
+            onFriends?.let { add(Tile(Res.string.friends_open, AppIcon.Swords, "btn:friends", it)) }
+            onSavedGames?.let { add(Tile(Res.string.saved_games, AppIcon.Bookmark, "btn:saved-games", it)) }
+            onTutorial?.let { add(Tile(Res.string.tutorial_title, AppIcon.Bulb, "btn:tutorial", it)) }
+            onSettings?.let { add(Tile(Res.string.settings, AppIcon.Sliders, "btn:settings", it)) }
+            onRules?.let { add(Tile(Res.string.rules, AppIcon.Book, "btn:rules", it)) }
+            onAuthors?.let { add(Tile(Res.string.authors_title, AppIcon.People, "btn:authors", it)) }
+            onOpenDebugBots?.let { add(Tile(Res.string.debug_open, AppIcon.Bug, "btn:debug-bots", it)) }
+        }
+        val labels = tiles.map { stringResource(it.label) }
+        val measurer = rememberTextMeasurer()
+        val style = MaterialTheme.typography.bodyLarge
+        val infoContent: @Composable () -> Unit = {
+            // Display text grows less than body text at large sizes (like Android 14's
+            // non-linear font scaling), so Continue stays near the top of a short screen.
+            Text(
+                stringResource(Res.string.app_title),
+                style = if (fontScale > TITLE_MAX_SCALE) display.copy(fontSize = display.fontSize * (TITLE_MAX_SCALE / fontScale)) else display,
+                color = Palette.Paper,
+                modifier = Modifier.testTag("home-title"),
+            )
+            if (onContinue != null) ContinueButton(continueLabel, onContinue)
+            Text(stringResource(if (onFriends == null) Res.string.home_subtitle else Res.string.friends_subtitle), style = MaterialTheme.typography.bodyMedium, color = Palette.Text2)
+            Box(
+                Modifier
+                    .background(Palette.Text.copy(alpha = 0.05f), RoundedCornerShape(14.dp))
+                    .border(BorderStroke(1.dp, Palette.Gold.copy(alpha = 0.24f)), RoundedCornerShape(14.dp))
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
             ) {
-                // Display text grows less than body text at large sizes (like Android 14's
-                // non-linear font scaling), so Continue stays near the top of a short screen.
-                val display = MaterialTheme.typography.displaySmall
-                Text(
-                    stringResource(Res.string.app_title),
-                    style = if (fontScale > TITLE_MAX_SCALE) display.copy(fontSize = display.fontSize * (TITLE_MAX_SCALE / fontScale)) else display,
-                    color = Palette.Paper,
-                    modifier = Modifier.testTag("home-title"),
-                )
-                Text(stringResource(Res.string.home_subtitle), style = MaterialTheme.typography.bodyMedium, color = Palette.Text2)
-                if (onContinue != null) ContinueButton(continueLabel, onContinue)
-                val status = when (state) {
-                    HomeUiState.Loading -> stringResource(Res.string.core_loading)
-                    is HomeUiState.Ready -> stringResource(Res.string.core_ready, state.coreVersion, state.engineVersion)
-                    is HomeUiState.Failed -> stringResource(Res.string.core_failed, state.message)
-                }
                 Text(status, style = MaterialTheme.typography.bodySmall, color = Palette.Text2, modifier = Modifier.testTag("core-status"))
             }
-            val tiles = buildList {
-                onNewGame?.let { add(Tile(Res.string.new_game, AppIcon.Plus, "btn:new-game", it)) }
-                onSavedGames?.let { add(Tile(Res.string.saved_games, AppIcon.Bookmark, "btn:saved-games", it)) }
-                onTutorial?.let { add(Tile(Res.string.tutorial_title, AppIcon.Bulb, "btn:tutorial", it)) }
-                onSettings?.let { add(Tile(Res.string.settings, AppIcon.Sliders, "btn:settings", it)) }
-                onRules?.let { add(Tile(Res.string.rules, AppIcon.Book, "btn:rules", it)) }
-                onAuthors?.let { add(Tile(Res.string.authors_title, AppIcon.People, "btn:authors", it)) }
-                onOpenDebugBots?.let { add(Tile(Res.string.debug_open, AppIcon.Bug, "btn:debug-bots", it)) }
-            }
-            val labels = tiles.map { stringResource(it.label) }
-            val measurer = rememberTextMeasurer()
-            val style = MaterialTheme.typography.bodyLarge
-            BoxWithConstraints(Modifier.weight(if (large) 0.55f else 0.66f)) {
-                val density = LocalDensity.current
-                fun textRoom(columns: Int) = with(density) { ((maxWidth - TILE_GAP * (columns - 1)) / columns - TILE_CHROME).roundToPx() }
-                // Two columns unless a label word would not fit a half-width tile beside its icon.
-                val columns = if (!large && labels.all { widestWord(measurer, it, style) <= textRoom(2) }) 2 else 1
-                val room = textRoom(columns)
-                val grid = rememberScrollState()
-                EvenGrid(columns, TILE_GAP, Modifier.bottomScrollCue(grid).verticalScroll(grid)) {
-                    tiles.forEachIndexed { i, t ->
-                        HomeTile(labels[i], wordFitStyle(measurer, labels[i], style, room), t.icon, t.onClick, Modifier.testTag(t.tag))
+        }
+        BoxWithConstraints {
+            val portrait = maxHeight > maxWidth
+            if (portrait) {
+                val scroll = rememberScrollState()
+                Column(
+                    Modifier.bottomScrollCue(scroll).verticalScroll(scroll).padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { infoContent() }
+                    BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        val density = LocalDensity.current
+                        fun textRoom(columns: Int) = with(density) { ((maxWidth - TILE_GAP * (columns - 1)) / columns - TILE_CHROME).roundToPx() }
+                        val columns = if (!large && labels.all { widestWord(measurer, it, style) <= textRoom(2) }) 2 else 1
+                        val room = textRoom(columns)
+                        EvenGrid(columns, TILE_GAP, Modifier.fillMaxWidth()) {
+                            tiles.forEachIndexed { i, t ->
+                                HomeTile(labels[i], wordFitStyle(measurer, labels[i], style, room), t.icon, t.onClick, Modifier.testTag(t.tag))
+                            }
+                        }
+                    }
+                }
+            } else {
+                // The info column starts at the grid's top, so without Continue it does not float
+                // half-way down beside the tiles.
+                Row(
+                    Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(20.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    val info = rememberScrollState()
+                    Column(
+                        Modifier.weight(if (large) 0.45f else 0.34f).bottomScrollCue(info).verticalScroll(info),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) { infoContent() }
+                    BoxWithConstraints(Modifier.weight(if (large) 0.55f else 0.66f)) {
+                        val density = LocalDensity.current
+                        fun textRoom(columns: Int) = with(density) { ((maxWidth - TILE_GAP * (columns - 1)) / columns - TILE_CHROME).roundToPx() }
+                        // Two columns unless a label word would not fit a half-width tile beside its icon.
+                        val columns = if (!large && labels.all { widestWord(measurer, it, style) <= textRoom(2) }) 2 else 1
+                        val room = textRoom(columns)
+                        val grid = rememberScrollState()
+                        EvenGrid(columns, TILE_GAP, Modifier.bottomScrollCue(grid).verticalScroll(grid)) {
+                            tiles.forEachIndexed { i, t ->
+                                HomeTile(labels[i], wordFitStyle(measurer, labels[i], style, room), t.icon, t.onClick, Modifier.testTag(t.tag))
+                            }
+                        }
                     }
                 }
             }
@@ -425,8 +484,9 @@ private fun HomeTile(text: String, style: androidx.compose.ui.text.TextStyle, ic
     Row(
         modifier
             .heightIn(min = 52.dp)
-            .background(Palette.Text.copy(alpha = 0.06f), shape)
-            .border(BorderStroke(1.dp, Palette.Line), shape)
+            .clip(shape)
+            .background(Palette.Text.copy(alpha = 0.05f), shape)
+            .border(BorderStroke(1.dp, Palette.Gold.copy(alpha = 0.28f)), shape)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = TILE_PAD, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -466,12 +526,14 @@ private class Tile(
 
 @Composable
 private fun ContinueButton(detail: String?, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(24.dp)
     Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
+            .clip(shape)
             .background(Palette.Gold, shape)
+            .border(BorderStroke(1.dp, Palette.Gold2.copy(alpha = 0.65f)), shape)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp)
             .testTag("btn:continue"),

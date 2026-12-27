@@ -4,7 +4,7 @@ appId: com.waltzofempires
     file: start_game.yaml
 - assertVisible:
     id: "phase-label"
-    text: "Spring 1901 Movement"
+    text: "^Spring 1901$"
 - tapOn:
     id: "unit:${FOREIGN}"
 - assertNotVisible:
@@ -41,7 +41,7 @@ appId: com.waltzofempires
 - extendedWaitUntil:
     visible:
       id: "phase-label"
-      text: "Fall 1901 Movement"
+      text: "^Fall 1901$"
     timeout: 60000
 - takeScreenshot: "cross-002-${POWER}-after"
 - back

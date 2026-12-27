@@ -2,6 +2,7 @@ package io.github.ray.greatpowers.shared.map
 
 import io.github.ray.greatpowers.shared.ui.traced
 import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -122,19 +123,30 @@ internal object NameLayoutCache {
 /** Measures and places the province names of [model] ([ProvinceLabelLayout]). */
 internal fun layoutProvinceNames(model: MapModel, labels: MapLabelTexts, fonts: FontFamily, measurer: () -> TextMeasurer, fitDp: Float, fontScale: Float): NameLayout {
     // Per province its full drawn name, then its shorter forms for a province too small for it.
-    val forms = model.json.provinces.map { listOf(labels.drawnProvince(it)) + labels.shorterProvince(it) }
+    val drawing = labels.forDrawing(model.mapId, model.json.provinces)
+    val forms = model.json.provinces.map { listOf(drawing.drawnProvince(it)) + drawing.shorterProvince(it) }
     return NameLayoutCache.getOrPut(model, forms.flatten(), fonts, fitDp, fontScale) {
         val byId = model.json.provinces.indices.associateBy { model.json.provinces[it].id }
         val requests = traced("MapNames.measure") {
             val widths = inParts(model.json.provinces) { part ->
                 val m = measurer()
-                part.map { p -> forms[byId.getValue(p.id)].map { m.widthEm(it, provinceNameStyle(fonts, p.kind == "sea")) } }
+                part.map { p -> forms[byId.getValue(p.id)].map { m.widthEm(it, provinceNameStyle(fonts, p.kind == "sea", model.mapId)) } }
             }
             provinceLabelRequests(model, { forms[byId.getValue(it.id)][0] }, { _, _ -> 0f })
-                .mapIndexed { i, r -> LabelRequest(r.id, r.anchor, r.rings, widths[i][0], r.sea, r.ownUnits, r.lineEm, r.centre, r.ring, widths[i].drop(1).toFloatArray(), r.dot) }
+                .mapIndexed { i, r ->
+                    LabelRequest(
+                        r.id, r.anchor, r.rings, widths[i][0], r.sea, r.ownUnits, r.lineEm, r.centre, r.ring,
+                        if (r.stayInside) FloatArray(0) else widths[i].drop(1).toFloatArray(),
+                        r.dot, r.interiorOutline, r.hasDescenders, r.labelSites,
+                    )
+                }
         }
         val placements = traced("MapNames.place") {
-            ProvinceLabelLayout.place(requests, provinceLabelObstacles(model), model.width.toFloat(), model.height.toFloat(), fitDp, fontScale)
+            val base = ProvinceLabelLayout.place(requests, provinceLabelObstacles(model), model.width.toFloat(), model.height.toFloat(), fitDp, fontScale)
+            // Rasterise the Japanese names at their largest displayed screen size.
+            if (model.mapId == "sengoku8") base.map {
+                it.copy(size = it.floor * ProvinceLabelLayout.JAPAN_DETAIL_GROWTH)
+            } else base
         }
         NameLayout(
             placements.map { forms[byId.getValue(it.id)][it.form] }, placements,
@@ -144,8 +156,8 @@ internal fun layoutProvinceNames(model: MapModel, labels: MapLabelTexts, fonts: 
     }
 }
 
-private fun provinceNameStyle(fonts: FontFamily, sea: Boolean) =
-    TextStyle(fontFamily = fonts, fontWeight = FontWeight.Normal, letterSpacing = provinceLetterSpacingEm(sea).em)
+private fun provinceNameStyle(fonts: FontFamily, sea: Boolean, mapId: String) =
+    TextStyle(fontFamily = fonts, fontWeight = FontWeight.Normal, letterSpacing = provinceLetterSpacingEm(sea, mapId).em)
 
 /**
  * Lays out and measures the province names of [model] so their pages fit in [room] bytes
@@ -163,7 +175,11 @@ internal fun planMapNames(
 ): MapNamesPlan {
     val layout = layoutProvinceNames(model, labels, fonts, measurer, fit / density.density, density.fontScale)
     val placements = layout.placements
-    val widths = layout.widths
+    // Reserve pixels for names that can grow after seating the pieces. The
+    // Japanese board already provides its own maximum size in layoutProvinceNames.
+    val growth = if (model.mapId == "sengoku8") 1f else ProvinceLabelLayout.FREE_GROWTH
+    val widths = FloatArray(layout.widths.size) { layout.widths[it] * growth }
+    fun bakeZoom(level: Int, q: Float) = rasterZoom(level, q) * growth
     // A sprite per name in its form, then one per spare form, baked at the name's layout size.
     val spareOf = placements.indices.filter { layout.spares[it] != null }
     val spareSprites = IntArray(placements.size) { -1 }
@@ -175,15 +191,21 @@ internal fun planMapNames(
             val m = measurer()
             part.map { (i, text, size) ->
                 val sea = layout.seas[i]
-                val exact = size * fit * rasterZoom(level, q)
+                val exact = size * fit * bakeZoom(level, q)
                 val px = quantizedPx(exact)
-                m.spriteSource(text, provinceNameStyle(fonts, sea), px, HALO_EM * px, if (sea) MapSeaInk else MapInk, exact / px)
+                val style = provinceNameStyle(fonts, sea, model.mapId)
+                if (model.painted) {
+                    val ink = if (sea) Color(0xFFE4F8EF) else Color(0xFFFFF1CB)
+                    m.spriteSource(text, style, px, HALO_EM * px, ink, exact / px, Color(0xF0121210))
+                } else {
+                    m.spriteSource(text, style, px, HALO_EM * px, if (sea) MapSeaInk else MapInk, exact / px)
+                }
             }
         }
     }
     // Bytes grow with the square of the raster zoom: start from the estimate, then pack the
     // measured names (no pixels yet) until they fit, so only the final set is ever allocated.
-    var q = estimateNameScale(placements, widths, fit, room)
+    var q = estimateNameScale(placements, layout.widths, fit * growth, room)
     var attempts = 0
     while (true) {
         attempts++
@@ -191,7 +213,7 @@ internal fun planMapNames(
         val bytes = planned.sumOf { SpriteBaker.bytes(it) }
         if (bytes <= room || q <= MIN_RASTER_SCALE) {
             // Only a set of thousands of names reaches the floor; the budget test covers every shipped map.
-            return MapNamesPlan(placements, widths, planned, FloatArray(NAME_ZOOMS.size) { rasterZoom(it, q) }, attempts, spareSprites)
+            return MapNamesPlan(placements, widths, planned, FloatArray(NAME_ZOOMS.size) { bakeZoom(it, q) }, attempts, spareSprites)
         }
         q = (q * sqrt(room.toFloat() / bytes) * 0.98f).coerceAtLeast(MIN_RASTER_SCALE)
     }

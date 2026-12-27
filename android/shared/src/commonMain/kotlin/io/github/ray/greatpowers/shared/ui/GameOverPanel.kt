@@ -38,6 +38,7 @@ import io.github.ray.greatpowers.shared.resources.Res
 import io.github.ray.greatpowers.shared.resources.game_over_draw
 import io.github.ray.greatpowers.shared.resources.game_over_eliminated
 import io.github.ray.greatpowers.shared.resources.game_over_other
+import io.github.ray.greatpowers.shared.resources.game_over_remote_draw
 import io.github.ray.greatpowers.shared.resources.game_over_sc_bar
 import io.github.ray.greatpowers.shared.resources.game_over_sc_count
 import io.github.ray.greatpowers.shared.resources.game_over_title
@@ -97,11 +98,14 @@ fun GameOverCard(
     onNewGame: () -> Unit,
     onHome: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    isRemote: Boolean = false,
 ) {
     val result = GameResult.of(state) ?: GameResult.Other
     val text = when (result) {
         is GameResult.Winner -> stringResource(Res.string.game_over_winner, powerName(result.nation), state.scCounts[result.nation] ?: 0)
-        GameResult.Draw -> stringResource(Res.string.game_over_draw)
+        GameResult.Draw -> stringResource(
+            if (isRemote) Res.string.game_over_remote_draw else Res.string.game_over_draw
+        )
         is GameResult.Eliminated -> stringResource(Res.string.game_over_eliminated, powerName(result.nation))
         GameResult.Other -> stringResource(Res.string.game_over_other)
     }

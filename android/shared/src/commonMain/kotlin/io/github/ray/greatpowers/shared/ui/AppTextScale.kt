@@ -22,7 +22,7 @@ fun AppTextScale(size: TextSize, content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalDensity provides scaled, LocalMapFontScale provides outer.fontScale, content = content)
 }
 
-/** The player's text size, colour-blind mode and HUD layout ([LocalHudPrefs]) from [settings], applied to [content]. */
+/** Applies the player’s accessibility, map and HUD preferences to [content]. */
 @Composable
 fun AppAccessibility(settings: AppSettings, content: @Composable () -> Unit) {
     val textSize by settings.textSize.collectAsState()
@@ -30,8 +30,15 @@ fun AppAccessibility(settings: AppSettings, content: @Composable () -> Unit) {
     val orderLabels by settings.orderLabels.collectAsState()
     val leftHanded by settings.leftHanded.collectAsState()
     val reliefNear by settings.reliefNear.collectAsState()
+    val mapLabelLanguage by settings.mapLabelLanguage.collectAsState()
     val hud = remember(orderLabels, leftHanded) { HudPrefs(orderLabels, leftHanded) }
     AppTextScale(textSize) {
-        CompositionLocalProvider(LocalColorBlind provides colorBlind, LocalReliefNear provides reliefNear, LocalHudPrefs provides hud, content = content)
+        CompositionLocalProvider(
+            LocalColorBlind provides colorBlind,
+            LocalReliefNear provides reliefNear,
+            LocalMapLabelLanguage provides mapLabelLanguage,
+            LocalHudPrefs provides hud,
+            content = content,
+        )
     }
 }

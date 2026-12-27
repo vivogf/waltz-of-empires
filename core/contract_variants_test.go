@@ -13,12 +13,12 @@ import (
 
 // Contract tests of the S6 variant registry (VAL-VAR-013 … 020). JSON in, JSON out.
 
-// shippedIDs are the Shipped ids (13) in menu order.
+// shippedIDs are the registered IDs (15) in menu order.
 var shippedIDs = []string{"classical", "classical-fva", "classical-gvi", "coldwar", "ancientmediterranean", "civilwar",
-	"wwii", "southamerica4", "northseawars", "treatyofverdun", "hundred", "atlanticcolonies", "pure"}
+	"wwii", "southamerica4", "northseawars", "treatyofverdun", "hundred", "atlanticcolonies", "veyrnel", "sengoku8", "pure"}
 
-// newIDs are the New ids (11): every shipped id except classical and pure.
-var newIDs = shippedIDs[1:12]
+// newIDs lists every registered variant except classical and pure.
+var newIDs = shippedIDs[1 : len(shippedIDs)-1]
 
 var convertedIDs = []string{"civilwar", "wwii", "southamerica4", "treatyofverdun", "atlanticcolonies"}
 
@@ -48,7 +48,7 @@ func variantsByID(t *testing.T) (map[string]map[string]any, []string) {
 	return byID, ids
 }
 
-// VAL-VAR-013: exactly the 13 Shipped ids, once each, in menu order; only pure is out of the picker.
+// VAL-VAR-013: exactly the registered IDs, once each, in menu order; only pure is out of the picker.
 func TestVariantsListsShippedIDs(t *testing.T) {
 	byID, ids := variantsByID(t)
 	if !reflect.DeepEqual(ids, shippedIDs) {
@@ -81,6 +81,8 @@ var expectedNumbers = []struct {
 	{"treatyofverdun", 3, 32, 15, 8, nil, 843, "Spring", "Movement"},
 	{"hundred", 3, 41, 17, 9, nil, 1425, "Year", "Movement"},
 	{"atlanticcolonies", 4, 119, 49, 25, nil, 1675, "Spring", "Movement"},
+	{"veyrnel", 6, 68, 30, 16, []string{"Avelmar", "Nelvaris", "Orsent", "Seymora", "Tavrenia", "Tulmara"}, 3018, "Spring", "Movement"},
+	{"sengoku8", 8, 81, 37, 25, []string{"Asakura", "Chosokabe", "Hojo", "Mori", "Oda", "Shimazu", "Takeda", "Uesugi"}, 1570, "Spring", "Movement"},
 	{"pure", 7, 7, 7, 4, nil, 1901, "Spring", "Movement"},
 }
 
@@ -112,7 +114,7 @@ func TestVariantsMatchExpectedNumbers(t *testing.T) {
 		}
 	}
 	// Every map lasts 31 rounds of builds like classical (1901–1931); hundred builds every 10 years.
-	for id, want := range map[string]int{"civilwar": 1890, "hundred": 1730, "coldwar": 1990, "wwii": 1968} {
+	for id, want := range map[string]int{"civilwar": 1890, "hundred": 1730, "coldwar": 1990, "wwii": 1968, "veyrnel": 3048} {
 		if byID[id]["lastYear"] != float64(want) {
 			t.Errorf("%s: lastYear %v, want %d", id, byID[id]["lastYear"], want)
 		}

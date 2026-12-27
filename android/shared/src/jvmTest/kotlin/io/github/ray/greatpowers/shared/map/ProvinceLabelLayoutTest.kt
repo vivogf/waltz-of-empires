@@ -25,19 +25,9 @@ class ProvinceLabelLayoutTest {
         Font(FontMgr.default.makeFromData(Data.makeFromBytes(File("src/commonMain/composeResources/font/ebgaramond_regular.ttf").readBytes()))!!, 100f)
     }
 
-    private fun strings(file: String): Map<String, String> =
-        Regex("<string name=\"([^\"]+)\">(.*?)</string>", RegexOption.DOT_MATCHES_ALL)
-            .findAll(File(file).readText()).associate { it.groupValues[1] to it.groupValues[2].replace("\\'", "'") }
+    private val en get() = NameInk.en
+    private val ru get() = NameInk.ru
 
-    private val en by lazy { strings("src/commonMain/composeResources/values/strings.xml") }
-    private val ru by lazy { en + strings("src/commonMain/composeResources/values-ru/strings.xml") }
-
-    /** The text the app draws for [p] in [lang] (rememberMapLabels, drawnProvinceLabel). */
-    private fun text(mapId: String, p: MapProvinceJson, lang: Map<String, String>): String {
-        val full = (if (mapId in PROVINCE_NAMES_MAPS) lang[provinceNameKey(p.id)] else null) ?: p.name
-        val short = lang[provinceShortKey(mapId, p.id)]?.let { mapOf(p.id to it) }.orEmpty()
-        return drawnProvinceLabel(p, full, short)
-    }
 
     private fun widthEm(text: String, sea: Boolean): Float =
         font.measureTextWidth(text) / 100f + provinceLetterSpacingEm(sea) * text.length
@@ -50,7 +40,7 @@ class ProvinceLabelLayoutTest {
         for (mapId in maps) {
             val model = ShippedMap.modelOf(mapId)
             for ((lang, strings) in listOf("en" to en, "ru" to ru)) {
-                val reqs = provinceLabelRequests(model, { text(mapId, it, strings) }, ::widthEm)
+                val reqs = provinceLabelRequests(model, { NameInk.text(mapId, it, strings) }, ::widthEm)
                 val req = reqs.associateBy { it.id }
                 for ((screen, area) in screens) {
                     val fitDp = fitDp(model, area)
@@ -201,6 +191,17 @@ class ProvinceLabelLayoutTest {
             assertEquals(9f * fs, ProvinceLabelLayout.floorSize(fitDp, fs) * fitDp * 3f, 1e-3f)
         }
         assertEquals(3f, ProvinceLabelLayout.FLOOR_ZOOM)
+    }
+
+    @Test
+    fun roomyNamesReachSixteenDpWithoutChangingTheFallbackSize() {
+        val fitDp = 0.1f
+        val r = request("a", listOf(rect(0, 0, 2000, 1000)), 4f)
+        val placed = ProvinceLabelLayout.place(listOf(r), emptyList(), 2000f, 1000f, fitDp)
+        val p = ProvinceLabelLayout.atRest(placed, emptyList(), 2000f, 1000f, fitDp).single()
+        assertEquals(placed.single().center, p.center)
+        assertEquals(16f, p.size * fitDp * 3f, 1e-3f)
+        assertEquals(9f, ProvinceLabelLayout.floorSize(fitDp, 1f) * fitDp * 3f, 1e-3f)
     }
 
     @Test

@@ -19,13 +19,15 @@ appId: com.waltzofempires
 - tapOn:
     id: "power:Britain"
 - tapOn:
+    id: "btn:power-continue"
+- tapOn:
     id: "level:easy"
 - tapOn:
     id: "btn:start"
 - extendedWaitUntil:
     visible:
       id: "phase-label"
-      text: "Spring 1938 Movement"
+      text: "^Spring 1938$"
     timeout: 30000
 - tapOn:
     id: "unit:lon"
@@ -68,7 +70,7 @@ appId: com.waltzofempires
 - extendedWaitUntil:
     visible:
       id: "phase-label"
-      text: "Fall 1938 Movement"
+      text: "^Fall 1938$"
     timeout: 180000
 - extendedWaitUntil:
     visible:

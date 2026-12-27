@@ -205,7 +205,7 @@ class MapTestDriver(private val rule: ComposeTestRule) {
         private val UNCOVER_ZOOMS = listOf(2f, 3f, 4f)
 
         /** HUD parts over the map that take the touches inside their bounds. */
-        private val HUD_TAGS = listOf("top-bar", "top-bar-glass", "rail", "restore-glass", "unit-column", "phase-pill", "btn:menu", "sheet:menu", "btn:skip-anim", "prompt-pill", "hint-pill", "btn:hide-hud", "btn:show-hud", ORDERS_HANDLE_TAG, ORDERS_SHEET_TAG, "btn:ready", "start-card", "coach-mark")
+        private val HUD_TAGS = listOf("top-bar", "top-bar-glass", "rail", "restore-glass", "unit-column", "phase-pill", "btn:menu", "sheet:menu", "btn:skip-anim", "prompt-pill", "hint-pill", "btn:hide-hud", "btn:show-hud", "btn:scores", ORDERS_HANDLE_TAG, ORDERS_SHEET_TAG, "btn:ready", "start-card", "coach-mark")
         private val ARC_PREFIXES = listOf("order-type:", "choice:", "toggle:via-convoy")
     }
 

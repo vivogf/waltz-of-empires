@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -53,6 +54,7 @@ import io.github.ray.greatpowers.shared.model.NewGameConfig
 import io.github.ray.greatpowers.shared.model.VariantDto
 import io.github.ray.greatpowers.shared.resources.Res
 import io.github.ray.greatpowers.shared.resources.allStringResources
+import io.github.ray.greatpowers.shared.resources.continue_game
 import io.github.ray.greatpowers.shared.resources.choose_level
 import io.github.ray.greatpowers.shared.resources.choose_map_count
 import io.github.ray.greatpowers.shared.resources.choose_power_of
@@ -111,7 +113,7 @@ sealed interface VariantsLoad {
  * The New game sheet's content (architecture §13): a stepper Map → Power → Level under the
  * title. Step 1 is a vertical list of map rows (`variant:<id>`: picture, name, power count).
  * Step 2 shows the picked map with its Rules (`btn:rules`) beside the power chips
- * (`power:<nation>`, a shield in the power's map colour); a pick goes to step 3. Step 3 has the
+ * (`power:<nation>`, a shield in the power's map colour); a pick previews its provinces. Continue opens step 3. Step 3 has the
  * bot level as a segmented control (`level:<level>`, normal preselected), a summary and Start
  * (`btn:start`). The back arrow (`btn:back`) calls [onBack], which goes back one step. [seed]
  * fixes the seed (debug test flows), else each game gets a new one. [includeRandom] offers the
@@ -137,6 +139,7 @@ fun NewGameScreen(
     // The whole sheet scrolls, header too: with large text on a short screen the header alone
     // takes most of the height, and a pinned one would leave the step no room at all.
     BoxWithConstraints(modifier) {
+        val portrait = maxHeight > maxWidth
         val density = LocalDensity.current
         var headerHeight by remember { mutableStateOf(0.dp) }
         // Height a step has on screen under the header (paddings and gap taken off).
@@ -155,7 +158,7 @@ fun NewGameScreen(
             ) {
                 Stepper(step)
             }
-            NewGameStepBody(list, variants, chosen, step, draft, onDraft, room, seed, onStart, onRules, includeRandom)
+            NewGameStepBody(list, variants, chosen, step, draft, onDraft, room, portrait, seed, onStart, onRules, includeRandom)
         }
     }
 }
@@ -169,6 +172,7 @@ private fun NewGameStepBody(
     draft: NewGameDraft,
     onDraft: (NewGameDraft) -> Unit,
     room: Dp,
+    portrait: Boolean,
     seed: Long?,
     onStart: (NewGameConfig) -> Unit,
     onRules: ((String) -> Unit)?,
@@ -176,7 +180,7 @@ private fun NewGameStepBody(
 ) {
     when {
         chosen == null -> MapStep(list, (variants as? VariantsLoad.Failed)?.message) { onDraft(NewGameDraft(variant = it)) }
-        step == NewGameStep.Power -> PowerStep(chosen, room, onRules) { onDraft(draft.copy(power = it)) }
+        step == NewGameStep.Power -> PowerStep(chosen, room, portrait, onRules) { onDraft(draft.copy(power = it)) }
         else -> LevelStep(
             chosen,
             power = draft.power.orEmpty(),
@@ -227,20 +231,58 @@ fun NewGameScreen(
     )
 }
 
-/** The three steps; with large text they wrap as whole steps onto more rows, never inside a label. */
+/** The three steps; connected on one horizontal row when room permits, otherwise wrapped with no connector bars. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Stepper(step: NewGameStep) {
-    FlowRow(
-        Modifier.padding(end = 52.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        val labels = listOf(Res.string.new_game_step_map, Res.string.new_game_step_power, Res.string.new_game_step_level)
-        NewGameStep.entries.forEachIndexed { i, s ->
-            Row(Modifier.align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (i > 0) Box(Modifier.width(28.dp).height(2.dp).background(if (s.ordinal <= step.ordinal) Palette.Gold else Palette.Line))
-                StepDot(i + 1, labels[i], done = s.ordinal < step.ordinal, current = s == step)
+    val labels = listOf(Res.string.new_game_step_map, Res.string.new_game_step_power, Res.string.new_game_step_level)
+    val labelTexts = labels.map { stringResource(it) }
+    val labelStyle = MaterialTheme.typography.titleSmall
+    val dotLineHeight = MaterialTheme.typography.labelLarge.lineHeight
+    val density = LocalDensity.current
+    val measurer = rememberTextMeasurer()
+    val dot = maxOf(30.dp, with(density) { dotLineHeight.toDp() } + 6.dp)
+    val dotGap = 6.dp
+    val rowGap = 4.dp
+    // No fillMaxWidth() here so SheetHeader measures the stepper's true width for single-row landscape layout.
+    BoxWithConstraints {
+        val useSingleRow = maxWidth >= 290.dp && density.fontScale <= 1.25f
+        val connectorWidth: Dp? = if (useSingleRow) {
+            remember(labelTexts, labelStyle, dot, maxWidth, density) {
+                val dotsWidth = with(density) {
+                    labelTexts.sumOf { text ->
+                        measurer.measure(text, labelStyle, softWrap = false, maxLines = 1).size.width
+                    }.toDp()
+                } + (dot + dotGap) * labelTexts.size
+                val remaining = maxWidth - dotsWidth - rowGap * 4 - 3.dp
+                if (remaining >= 16.dp) (remaining / 2f).coerceAtMost(28.dp) else null
+            }
+        } else {
+            null
+        }
+        if (connectorWidth != null) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(rowGap),
+            ) {
+                NewGameStep.entries.forEachIndexed { i, s ->
+                    if (i > 0) Box(
+                        Modifier
+                            .width(connectorWidth)
+                            .height(1.5.dp)
+                            .background(if (s.ordinal <= step.ordinal) Palette.Gold.copy(alpha = 0.75f) else Palette.Line.copy(alpha = 0.45f), CircleShape),
+                    )
+                    StepDot(i + 1, labels[i], done = s.ordinal < step.ordinal, current = s == step)
+                }
+            }
+        } else {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                NewGameStep.entries.forEachIndexed { i, s ->
+                    StepDot(i + 1, labels[i], done = s.ordinal < step.ordinal, current = s == step)
+                }
             }
         }
     }
@@ -259,8 +301,25 @@ private fun StepDot(n: Int, label: StringResource, done: Boolean, current: Boole
         Box(
             Modifier
                 .size(dot)
-                .background(if (current) Palette.Gold else Color.Transparent, CircleShape)
-                .border(BorderStroke(1.5.dp, if (current || done) Palette.Gold else Palette.Line), CircleShape),
+                .background(
+                    when {
+                        current -> Palette.Gold
+                        done -> Palette.Gold.copy(alpha = 0.14f)
+                        else -> Color.Transparent
+                    },
+                    CircleShape,
+                )
+                .border(
+                    BorderStroke(
+                        if (current) 1.5.dp else 1.dp,
+                        when {
+                            current -> Palette.Gold.copy(alpha = 0.9f)
+                            done -> Palette.Gold.copy(alpha = 0.55f)
+                            else -> Palette.Line.copy(alpha = 0.5f)
+                        },
+                    ),
+                    CircleShape,
+                ),
             contentAlignment = Alignment.Center,
         ) {
             if (done) {
@@ -313,6 +372,7 @@ private fun MapRow(v: VariantDto, onPick: (String) -> Unit) {
     SheetTile(
         Modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
             .clickable(role = Role.Button) { onPick(v.id) }
             .testTag("variant:${v.id}"),
     ) {
@@ -328,6 +388,7 @@ private fun MapRow(v: VariantDto, onPick: (String) -> Unit) {
                 Modifier
                     .size(if (large) MAP_THUMB_WIDTH_LARGE else MAP_THUMB_WIDTH, if (large) MAP_THUMB_HEIGHT_LARGE else MAP_THUMB_HEIGHT)
                     .clip(RoundedCornerShape(12.dp))
+                    .border(BorderStroke(1.dp, Palette.Gold.copy(alpha = 0.25f)), RoundedCornerShape(12.dp))
                     .testTag("variant-thumb:${v.id}"),
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -471,22 +532,22 @@ private fun rulesLead(rules: String): String {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PowerStep(v: VariantDto, room: Dp, onRules: ((String) -> Unit)?, onPower: (String) -> Unit) {
-    val density = LocalDensity.current
-    var subtitle by remember { mutableStateOf(0.dp) }
-    Subtitle(
-        stringResource(Res.string.choose_power_of, variantName(v)),
-        tag = "choose-power",
-        modifier = Modifier.onSizeChanged { subtitle = with(density) { it.height.toDp() } },
-    )
+private fun PowerStep(v: VariantDto, room: Dp, portrait: Boolean, onRules: ((String) -> Unit)?, onPower: (String) -> Unit) {
+    var selectedPower by remember(v.id) { mutableStateOf(v.nations.first()) }
     val model = (rememberMapLoad(v.id) as? MapLoad.Ready)?.model
-    // At normal text the card and every chip fit on screen under the subtitle, with no scroll;
-    // large text scrolls the sheet instead.
-    val large = density.fontScale > LARGE_TEXT_SCALE
-    val height = if (large) null else (room - subtitle - 8.dp).coerceAtLeast(0.dp)
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        PickedMapCard(v, onRules, Modifier, width = if (large) 240.dp else 200.dp, height = height)
-        BoxWithConstraints(Modifier.weight(1f)) {
+    val large = LocalDensity.current.fontScale > LARGE_TEXT_SCALE
+    val mapHeight = if (portrait) (room * 0.36f).coerceIn(140.dp, 260.dp) else (room - 105.dp).coerceIn(94.dp, 252.dp)
+    val continueButton: @Composable () -> Unit = {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val label = stringResource(Res.string.continue_game)
+            val style = wordFitStyle(rememberTextMeasurer(), label, MaterialTheme.typography.titleMedium,
+                (constraints.maxWidth - with(LocalDensity.current) { 42.dp.roundToPx() }).coerceAtLeast(1))
+            GoldButton(label, { onPower(selectedPower) },
+                Modifier.fillMaxWidth().testTag("btn:power-continue"), textStyle = style)
+        }
+    }
+    val powerChips: @Composable () -> Unit = {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
             // As many chips a row (up to four) as fit the widest word of a power name or of
             // its centre count, so no chip breaks a word; the rows are as even as they can be.
             val measurer = rememberTextMeasurer()
@@ -521,10 +582,35 @@ private fun PowerStep(v: VariantDto, room: Dp, onRules: ((String) -> Unit)?, onP
                 maxItemsInEachRow = perRow,
             ) {
                 v.nations.forEach { nation ->
-                    PowerChip(nation, model?.powerColors?.get(nation), model?.homeCentres?.get(nation), nameFit, countFit, Modifier.weight(1f)) { onPower(nation) }
+                    PowerChip(nation, model?.powerColors?.get(nation), model?.homeCentres?.get(nation), nameFit, countFit, Modifier.weight(1f), selectedPower == nation) { selectedPower = nation }
                 }
                 // Keeps the chips of a short last row at their share of the width.
                 repeat((perRow - v.nations.size % perRow) % perRow) { Box(Modifier.weight(1f)) }
+            }
+        }
+    }
+    if (portrait) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            PowerPreview(v, selectedPower, mapHeight, fixedHeight = true)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Subtitle(stringResource(Res.string.choose_power_of, variantName(v)), "choose-power", Modifier.weight(1f))
+                if (onRules != null) GlassButton(stringResource(Res.string.rules), { onRules(v.id) }, Modifier.testTag("btn:rules"), icon = AppIcon.Book)
+            }
+            powerChips()
+            continueButton()
+        }
+    } else {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(Modifier.fillMaxWidth(if (large) .39f else .34f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                PowerPreview(v, selectedPower, mapHeight)
+                continueButton()
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Subtitle(stringResource(Res.string.choose_power_of, variantName(v)), "choose-power", Modifier.weight(1f))
+                    if (onRules != null) GlassButton(stringResource(Res.string.rules), { onRules(v.id) }, Modifier.testTag("btn:rules"), icon = AppIcon.Book)
+                }
+                powerChips()
             }
         }
     }
@@ -536,14 +622,15 @@ private val CHIP_GAP = 8.dp
 private val CHIP_SPACING = 8.dp
 
 @Composable
-private fun PowerChip(nation: String, color: Color?, centres: Int?, nameStyle: TextStyle, countStyle: TextStyle, modifier: Modifier, onClick: () -> Unit) {
+private fun PowerChip(nation: String, color: Color?, centres: Int?, nameStyle: TextStyle, countStyle: TextStyle, modifier: Modifier, active: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(16.dp)
     Row(
         modifier
             .heightIn(min = 48.dp)
             .clip(shape)
-            .background(Palette.Text.copy(alpha = 0.05f), shape)
-            .border(BorderStroke(1.dp, Palette.Line.copy(alpha = 0.7f)), shape)
+            .background(if (active) Palette.Gold.copy(alpha = 0.18f) else Palette.Text.copy(alpha = 0.05f), shape)
+            .semantics { selected = active }
+            .border(if (active) BorderStroke(1.5.dp, Palette.Gold) else BorderStroke(1.dp, Palette.Line.copy(alpha = 0.35f)), shape)
             .clickable(role = Role.Button, onClick = onClick)
             .testTag("power:$nation")
             .padding(horizontal = CHIP_PAD, vertical = 6.dp),
@@ -582,10 +669,9 @@ private fun LevelStep(
     val all = Res.allStringResources
     @Composable
     fun res(key: String, fallback: String) = all[key]?.let { stringResource(it) } ?: fallback
-    // With large text the summary takes half the row, so its words stay whole.
-    val wide = LocalDensity.current.fontScale > LARGE_TEXT_SCALE
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val largeText = LocalDensity.current.fontScale > LARGE_TEXT_SCALE
+    val difficulty: @Composable (Modifier) -> Unit = { modifier ->
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Subtitle(stringResource(Res.string.choose_level))
             GlassSegmented(
                 levels.map { Segment(it, res("level_$it", it), all["level_${it}_hint"]?.let { k -> stringResource(k) }, "level:$it") },
@@ -595,7 +681,9 @@ private fun LevelStep(
             )
             WordWrapText(res("level_${level}_about", ""), MaterialTheme.typography.bodyLarge, Palette.Text, Modifier.fillMaxWidth(), textModifier = Modifier.testTag("level-about"))
         }
-        SheetTile((if (wide) Modifier.weight(1f) else Modifier.width(280.dp)).testTag("new-game-summary")) {
+    }
+    val summary: @Composable (Modifier) -> Unit = { modifier ->
+        SheetTile(modifier.testTag("new-game-summary")) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SummaryRow(stringResource(Res.string.new_game_step_map), variantName(v), "summary-map")
                 SummaryRow(stringResource(Res.string.new_game_step_power), powerName(power), "summary-power")
@@ -610,6 +698,20 @@ private fun LevelStep(
                 if (onRules != null) {
                     GlassButton(stringResource(Res.string.rules), { onRules(v.id) }, Modifier.fillMaxWidth().testTag("btn:rules"), icon = AppIcon.Book)
                 }
+            }
+        }
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // Make room for the difficulty controls before reserving the summary's width.
+        if (maxWidth < 560.dp) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                difficulty(Modifier.fillMaxWidth())
+                summary(Modifier.fillMaxWidth())
+            }
+        } else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                difficulty(Modifier.weight(1f))
+                summary(if (largeText) Modifier.weight(1f) else Modifier.width(280.dp))
             }
         }
     }

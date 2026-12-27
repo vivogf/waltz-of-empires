@@ -7,6 +7,14 @@ import org.junit.Test
 /** Which builds offer every map for a new game: debug always, benchmark only with the "allMaps" extra. */
 class ReleaseMapsFlagTest {
     @Test
+    fun playAndQaAlwaysOfferAllMapsInNonDebuggableBuilds() {
+        for (type in listOf("playFriends", "playQa")) {
+            assertTrue(allMapsFor(debuggable = false, buildType = type, allMapsExtra = null))
+            assertTrue(allMapsFor(debuggable = false, buildType = type, allMapsExtra = "false"))
+        }
+    }
+
+    @Test
     fun debugOffersEveryMap() {
         assertTrue(allMapsFor(debuggable = true, buildType = "debug", allMapsExtra = null))
     }

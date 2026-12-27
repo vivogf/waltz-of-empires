@@ -1,6 +1,7 @@
 package io.github.ray.greatpowers.map
 
 import android.util.Log
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -14,7 +15,12 @@ import io.github.ray.greatpowers.GreatPowersApplication
 import io.github.ray.greatpowers.MainActivity
 import io.github.ray.greatpowers.shared.map.MAP_TAG
 import io.github.ray.greatpowers.shared.map.MapAssets
+import io.github.ray.greatpowers.shared.map.MapModel
+import io.github.ray.greatpowers.shared.map.MapViewState
+import io.github.ray.greatpowers.shared.map.PieceSizes
 import io.github.ray.greatpowers.shared.model.NewGameConfig
+import io.github.ray.greatpowers.shared.model.StateDto
+import io.github.ray.greatpowers.shared.ui.GameUiState
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -22,11 +28,12 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.math.abs
+import kotlin.math.pow
 
 /**
  * VAL-VAR-032: on every map, a real tap on the unit anchor of each province in map.json at
- * fit-screen selects that province (the method of [MapTapTest], one case per map; anchors under
- * a fixed HUD part are logged, not tapped). Logs
+ * fit-screen selects that province. For anchors under a control or a fleet badge, first
+ * uncover that same anchor with real map gestures. No province may be skipped. Logs
  * `tap-<map>-1x.txt` with N/N go to the additional test output dir.
  */
 @RunWith(AndroidJUnit4::class)
@@ -40,6 +47,38 @@ class MapVariantsTapTest {
             .filter { it.config.getOrNull(SemanticsProperties.Selected) == true }
             .map { it.config[SemanticsProperties.TestTag].removePrefix("province:") }
 
+    /** A visible fleet badge may extend over an empty province on a small-scale map. */
+    private fun coveringBadge(model: MapModel, state: StateDto, id: String, v: MapViewState, density: Float): String? {
+        val centres = model.scAnchors()
+        val units = state.units.associateBy { it.province.substringBefore('/') }
+        if (id in centres || id in units) return null
+        val scale = density * v.zoom.pow(PieceSizes.GROWTH)
+        val token = PieceSizes.TOKEN_DP * scale
+        val dot = PieceSizes.MARK_DP * scale
+        val shift = Offset(PieceSizes.BADGE_DX, PieceSizes.BADGE_DY) * token
+        fun screen(at: Offset) = v.mapToView(at.x, at.y)
+        fun own(base: String) = state.supplyCenters[base] == state.human
+        val point = screen(model.unitAnchor(id)!!)
+
+        // A shared hit on two badges, a free centre or another unit stays a province tap.
+        val base = centres.keys.singleOrNull { key ->
+            val unit = units[key] ?: return@singleOrNull false
+            val badge = screen(model.unitAnchor(unit.province)!!) + shift
+            val rim = if (own(key)) PieceSizes.BADGE_MARK * (PieceSizes.MARK_OWN - 1f) else 0f
+            (point - badge).getDistance() <= dot * (PieceSizes.BADGE_OUTER + rim)
+        } ?: return null
+        val fleet = units.getValue(base)
+        if (!own(base) || fleet.nation != state.human || fleet.type != "Fleet") return null
+        for ((key, pos) in centres) {
+            val radius = if (own(key)) dot * PieceSizes.MARK_OWN else dot
+            if (key !in units && (point - screen(pos)).getDistance() <= radius) return null
+        }
+        for ((key, unit) in units) {
+            if (key != base && (point - screen(model.unitAnchor(unit.province)!!)).getDistance() <= token / 2f) return null
+        }
+        return base
+    }
+
     private fun tapEveryAnchor(variant: String, expected: Int) {
         val app = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as GreatPowersApplication
         val human = runBlocking { app.repository.variants() }.first { it.id == variant }.nations.first()
@@ -49,6 +88,8 @@ class MapVariantsTapTest {
                 val d = MapTestDriver(rule)
                 d.waitReady(fitWhole = true)
                 val model = runBlocking { MapAssets.load(variant) }
+                val state = (app.game.state.value as GameUiState.Ready).game
+                val density = app.resources.displayMetrics.density
                 val v = d.viewState()
                 assertEquals(MapTestDriver.FAR_ZOOM, v.zoom, 0.001f)
                 val (w, h) = d.viewportSize()
@@ -68,9 +109,23 @@ class MapVariantsTapTest {
                         d.fitWhole()
                         resets++
                     }
-                    // An anchor under the orders handle or Ready is tapped zoomed in after a drag that
-                    // brings it to the centre, as a player would; then the view returns to 1×.
-                    val at = if (d.reachesMapClosingArc(v.mapToView(a.x, a.y))) v.mapToView(a.x, a.y) else d.uncover(a)
+                    val fitPoint = v.mapToView(a.x, a.y)
+                    val free = d.reachesMapClosingArc(fitPoint)
+                    val badge = if (free) coveringBadge(model, state, id, v, density) else null
+                    if (badge != null) {
+                        // The visible fleet badge must actually own this tap. Then test the province
+                        // under it at the same map coordinate, with the pieces spread out by zoom.
+                        rule.onNodeWithTag(MAP_TAG).performTouchInput { click(fitPoint) }
+                        rule.waitForIdle()
+                        assertEquals("$variant $id covered by $badge", listOf(badge), selectedProvinces())
+                        Log.i("MapVariantsTapTest", "$variant $id covered by fleet badge $badge")
+                        // Close the order fan before the pinch. Its buttons can take the first finger.
+                        scenario.onActivity { app.navigator.back() }
+                        rule.waitForIdle()
+                        assertTrue("$variant $badge order fan still open", app.game.orders.value.draft == null)
+                        d.fitWhole()
+                    }
+                    val at = if (free && badge == null) fitPoint else d.uncover(a)
                     if (at == null) {
                         d.fitWhole()
                         covered += id
@@ -78,6 +133,9 @@ class MapVariantsTapTest {
                         continue
                     }
                     val atZoom = at != v.mapToView(a.x, a.y)
+                    if (badge != null) {
+                        assertTrue("$variant $id still at fit below $badge", atZoom && d.viewState().zoom > v.zoom)
+                    }
                     if (atZoom) zoomed += id
                     rule.onNodeWithTag(MAP_TAG).performTouchInput { click(at) }
                     rule.waitForIdle()
@@ -106,6 +164,8 @@ class MapVariantsTapTest {
     }
 
     @Test fun classical() = tapEveryAnchor("classical", 75)
+    @Test fun classicalFva() = tapEveryAnchor("classical-fva", 75)
+    @Test fun classicalGvi() = tapEveryAnchor("classical-gvi", 75)
     @Test fun ancientmediterranean() = tapEveryAnchor("ancientmediterranean", 79)
     @Test fun atlanticcolonies() = tapEveryAnchor("atlanticcolonies", 119)
     @Test fun civilwar() = tapEveryAnchor("civilwar", 161)

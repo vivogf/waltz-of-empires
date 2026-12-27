@@ -1,0 +1,30 @@
+{
+ "version": 1,
+ "rule": "One position on visible land for the dot, occupant and moves. Fleets retain distinct coast nodes. Use the largest inscribed circle, with local adjustments for close neighbours and island groups. Made by scripts/sc_placement.py.",
+ "sc": {
+  "ant": [878.9, 1702.5],
+  "are": [766.1, 1352.0],
+  "bai": [1251.6, 2196.8],
+  "bar": [514.5, 157.3],
+  "bel": [1877.3, 803.5],
+  "bog": [583.8, 339.9],
+  "bra": [1915.8, 1498.7],
+  "car": [1082.9, 240.3],
+  "con": [799.5, 2381.6],
+  "ecu": [373.3, 725.8],
+  "guy": [1384.7, 424.8],
+  "ijf": [534.2, 2195.7],
+  "ima": [1288.5, 3018.5],
+  "lim": [535.3, 1161.4],
+  "man": [1266.2, 809.1],
+  "mar": [698.1, 173.2],
+  "med": [446.3, 367.6],
+  "mpl": [1259.8, 2317.9],
+  "par": [1246.7, 1616.8],
+  "paz": [975.4, 1277.8],
+  "rja": [1730.3, 1651.0],
+  "san": [861.9, 1848.7],
+  "sfe": [1256.0, 1983.6],
+  "uru": [1406.7, 2127.8]
+ }
+}

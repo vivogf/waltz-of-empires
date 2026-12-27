@@ -17,13 +17,15 @@ appId: com.waltzofempires
 - tapOn:
     id: "power:England"
 - tapOn:
+    id: "btn:power-continue"
+- tapOn:
     id: "level:hard"
 - tapOn:
     id: "btn:start"
 - extendedWaitUntil:
     visible:
       id: "phase-label"
-      text: "(Spring 1901 Movement|Весна 1901 Ходы)"
+      text: "^(Spring 1901|Весна 1901)$"
     timeout: 60000
 - takeScreenshot: oppo-01-spring1901
 - tapOn:
@@ -78,7 +80,7 @@ appId: com.waltzofempires
 - extendedWaitUntil:
     visible:
       id: "phase-label"
-      text: "(Fall 1901 Movement|Осень 1901 Ходы)"
+      text: "^(Fall 1901|Осень 1901)$"
     timeout: 180000
 - evalScript: ${console.log('TIMING spring1901-to-fall1901 ' + (Date.now() - output.t0))}
 - runFlow:
@@ -103,7 +105,7 @@ appId: com.waltzofempires
 - extendedWaitUntil:
     visible:
       id: "phase-label"
-      text: "(Fall 1901 Adjustment|Осень 1901 Строительство|Spring 1902 Movement|Весна 1902 Ходы)"
+      text: "^(Winter 1901 Adjustment|Зима 1901 Строительство|Spring 1902|Весна 1902)$"
     timeout: 180000
 - evalScript: ${console.log('TIMING fall1901-to-next ' + (Date.now() - output.t1))}
 - runFlow:
@@ -113,7 +115,7 @@ appId: com.waltzofempires
     when:
       visible:
         id: "phase-label"
-        text: "(Fall 1901 Adjustment|Осень 1901 Строительство)"
+        text: "^(Winter 1901 Adjustment|Зима 1901 Строительство)$"
     commands:
       - runFlow:
           when:
@@ -137,13 +139,13 @@ appId: com.waltzofempires
       - extendedWaitUntil:
           visible:
             id: "phase-label"
-            text: "(Spring 1902 Movement|Весна 1902 Ходы)"
+            text: "^(Spring 1902|Весна 1902)$"
           timeout: 180000
       - evalScript: ${console.log('TIMING adjustment1901-to-spring1902 ' + (Date.now() - output.t2))}
       - runFlow:
           file: ../helpers/results_next.yaml
 - assertVisible:
     id: "phase-label"
-    text: "(Spring 1902 Movement|Весна 1902 Ходы)"
+    text: "^(Spring 1902|Весна 1902)$"
 - waitForAnimationToEnd
 - takeScreenshot: oppo-06-spring1902

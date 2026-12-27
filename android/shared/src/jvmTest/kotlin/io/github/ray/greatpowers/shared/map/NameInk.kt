@@ -20,22 +20,35 @@ internal object NameInk {
 
     private val font by lazy { Font(FontMgr.default.makeFromData(Data.makeFromBytes(File("src/commonMain/composeResources/font/ebgaramond_regular.ttf").readBytes()))!!, 100f) }
 
-    private fun strings(file: String): Map<String, String> =
-        Regex("<string name=\"([^\"]+)\">(.*?)</string>", RegexOption.DOT_MATCHES_ALL).findAll(File(file).readText()).associate { it.groupValues[1] to it.groupValues[2].replace("\\'", "'") }
-
-    val en by lazy { strings("src/commonMain/composeResources/values/strings.xml") }
-    val ru by lazy { en + strings("src/commonMain/composeResources/values-ru/strings.xml") }
-
-    /** The text the app draws for [p] on [mapId] in the language [lang]. */
-    fun text(mapId: String, p: MapProvinceJson, lang: Map<String, String>): String {
-        val full = (if (mapId in PROVINCE_NAMES_MAPS) lang[provinceNameKey(p.id)] else null) ?: p.name
-        val short = lang[provinceShortKey(mapId, p.id)]?.let { mapOf(p.id to it) }.orEmpty()
-        return drawnProvinceLabel(p, full, short)
+    /** Read real board names and their short forms. Keep locale coverage separate from fallback. */
+    fun strings(locale: String): Map<String, String> {
+        val directory = File("src/commonMain/composeResources/$locale")
+        val entry = Regex("""<string name="([^"]+)">([^<]*)</string>""")
+        val entries = listOf("strings.xml", "regions.xml").flatMap { name ->
+            entry.findAll(File(directory, name).readText()).map {
+                it.groupValues[1] to it.groupValues[2].replace("\\'", "'")
+            }
+        }
+        val names = entries.toMap()
+        check(entries.size == names.size) { "Duplicate string keys in $locale" }
+        return names
     }
 
-    /** The shorter forms the app may draw for [p] on [mapId] in [lang] when its province is too small ([shorterProvinceNames]). */
-    fun shorter(mapId: String, p: MapProvinceJson, lang: Map<String, String>): List<String> =
-        shorterProvinceNames(text(mapId, p, lang), lang[provinceShortKey(mapId, p.id)])
+    val en by lazy { strings("values") }
+    val ru by lazy { en + strings("values-ru") }
+
+    fun drawingNames(mapId: String, p: MapProvinceJson, lang: Map<String, String>): List<String> {
+        val full = lang[provinceNameKey(mapId, p.id)] ?: p.name
+        val short = lang[provinceShortKey(mapId, p.id)]?.let { mapOf(p.id to it) }.orEmpty()
+        val drawing = MapLabelTexts(mapOf(p.id to full), emptyMap(), short).forDrawing(mapId, listOf(p))
+        return listOf(drawing.drawnProvince(p)) + drawing.shorterProvince(p)
+    }
+
+    /** The text the app draws for [p] on [mapId] in the language [lang]. */
+    fun text(mapId: String, p: MapProvinceJson, lang: Map<String, String>): String = drawingNames(mapId, p, lang).first()
+
+    /** The shorter forms the app may draw when this province is too small for its name. */
+    fun shorter(mapId: String, p: MapProvinceJson, lang: Map<String, String>): List<String> = drawingNames(mapId, p, lang).drop(1)
 
     /** The text drawn for the placement [placed] of [p]: its form ([LabelPlacement.form]) of the name. */
     fun text(mapId: String, p: MapProvinceJson, lang: Map<String, String>, placed: LabelPlacement): String =
@@ -43,19 +56,19 @@ internal object NameInk {
 
     /** The name requests of [model] as the app makes them in [lang], shorter forms included ([layoutProvinceNames]). */
     fun requests(model: MapModel, lang: Map<String, String>): List<LabelRequest> =
-        provinceLabelRequests(model, { text(model.mapId, it, lang) }, ::widthEm) { shorter(model.mapId, it, lang) }
+        provinceLabelRequests(model, { text(model.mapId, it, lang) }, { t, sea -> widthEm(t, sea, model.mapId) }) { shorter(model.mapId, it, lang) }
 
     /** Advance width of [t] in em, letter spacing included. */
-    fun widthEm(t: String, sea: Boolean) = font.measureTextWidth(t) / 100f + provinceLetterSpacingEm(sea) * t.length
+    fun widthEm(t: String, sea: Boolean, mapId: String = "") = font.measureTextWidth(t) / 100f + provinceLetterSpacingEm(sea, mapId) * t.length
 
     /**
      * The ink box of [t] relative to its pivot (the middle of the capitals, centred on the advance
      * [widthEm]), in em, halo included: left, top, right, bottom.
      */
-    fun inkEm(t: String, sea: Boolean, widthEm: Float): FloatArray {
+    fun inkEm(t: String, sea: Boolean, widthEm: Float, mapId: String = ""): FloatArray {
         val b = font.measureText(t)
         val adv = widthEm * 100f
-        val ls = provinceLetterSpacingEm(sea) * 100f * (t.length - 1).coerceAtLeast(0)
+        val ls = provinceLetterSpacingEm(sea, mapId) * 100f * (t.length - 1).coerceAtLeast(0)
         val h = HALO_EM * 100f / 2f
         return floatArrayOf((b.left - adv / 2f - h) / 100f, (b.top + CAP_EM * 50f - h) / 100f, (b.right + ls - adv / 2f + h) / 100f, (b.bottom + CAP_EM * 50f + h) / 100f)
     }

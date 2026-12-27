@@ -33,6 +33,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** A save on a map the release build does not offer for a new game. */
@@ -65,10 +66,17 @@ class ReleaseMapsTest {
     @Test
     fun debugOffersEveryPickerMap() = runAt {
         val all = variants.filter { it.inPicker }.map { it.id }
-        assertEquals(12, all.size)
+        assertEquals(14, all.size)
         assertEquals(all, pickerVariants(variants, allMaps = true).map { it.id })
         setContent { NewGameScreen(VariantsLoad.Loaded(variants), null, onPick = {}, onStart = {}, allMaps = true) }
         assertEquals(all, variantTags())
+    }
+
+    @Test
+    fun internalMapIsAbsentFromEveryPicker() {
+        assertFalse("middleearth" in RELEASE_MAPS)
+        assertFalse(pickerVariants(variants, allMaps = false).any { it.id == "middleearth" })
+        assertFalse(pickerVariants(variants, allMaps = true).any { it.id == "middleearth" })
     }
 
     @Test

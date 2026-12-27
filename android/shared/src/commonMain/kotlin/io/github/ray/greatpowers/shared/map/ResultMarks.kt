@@ -7,7 +7,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -34,8 +36,9 @@ val DestroyedGrey = Color(0xFF8C8478)
  * the phase, [centres]) in place of the game's, and on it the [marks] of the shown orders (their
  * lines start at the provinces the units left), the units [destroyed] in the phase (grey, struck
  * through) and a ring in the new owner's colour on each centre of [centreChanges]. The map draws
- * the [retreating] units on a magenta disc. The orders of the [retreating] units and of the units
- * that were dislodged when the phase began ([startBeside]) start at their dislodged token.
+ * the [retreating] units on a magenta disc. Their orders start there. [startBeside] identifies
+ * retreats. After a successful retreat, connect the two visible tokens when the arrow fits.
+ * [builtProvinces] are the exact nodes (including coasts) of units built in this phase.
  * The ring of a centre with a unit on it is drawn by the map, over the pieces but cut out of
  * that unit's token ([changeRings]).
  */
@@ -48,9 +51,14 @@ data class ResultsLayer(
     val centreChanges: List<ScChangeDto>,
     val startBeside: Set<String> = emptySet(),
     val destroyed: List<UnitDto> = emptyList(),
+    val builtProvinces: Set<String> = emptySet(),
 ) {
     val retreatFrom: Set<String> get() = retreating.mapTo(HashSet()) { it.province } + startBeside
 }
+
+/** Reserve pink for retreat. The order records the issuing power even when another unit has arrived. */
+internal fun resultLineColour(model: MapModel, mark: ResultMark, kind: ResultKind): Color =
+    if (kind == ResultKind.Retreat) ResultColors.Retreat else model.powerColors[mark.nation] ?: kind.colour
 
 /** The width of a result line on screen, before the player's own lines widen it. */
 internal val RESULT_LINE_WIDTH = 2.5.dp
@@ -61,6 +69,20 @@ private val MARK_EDGE = 0.75.dp
 
 /** The player's own lines are this much wider, so they stand out among the bots'. */
 private const val OWN_WIDTH = 1.4f
+
+/** One dash and the gap after it of a support line, in line widths, as both draw and planner see them. */
+internal const val SUPPORT_DASH_SHARE = 2.4f
+internal const val SUPPORT_GAP_SHARE = 1.8f
+
+/** The width a result line draws with: [w], widened [OWN_WIDTH] times for the player's own orders. */
+internal fun resultLineWidth(w: Float, own: Boolean): Float = if (own) w * OWN_WIDTH else w
+
+/** The length of one dash and one gap of a support line drawn [w] wide. */
+internal fun supportDashSpan(w: Float): Float = w * (SUPPORT_DASH_SHARE + SUPPORT_GAP_SHARE)
+
+/** The dash effect of a support or support-to-hold line drawn [w] wide. */
+internal fun supportDashEffect(w: Float): PathEffect =
+    PathEffect.dashPathEffect(floatArrayOf(w * SUPPORT_DASH_SHARE, w * SUPPORT_GAP_SHARE))
 
 /** Alpha of a failed order's line and head (its cross stays opaque): it reads as "did not happen". */
 private const val FAILED_ALPHA = 0.6f
@@ -98,17 +120,18 @@ internal fun plannedDestroyed(model: MapModel, layer: ResultsLayer, fit: Float, 
     return destroyedPlaces(model, layer, fit, tokenContentPx(tokenPx, zq), widthPx / zq, human)
 }
 
+/** One representative strictly inside each rendering step, so rounding cannot pick its predecessor. */
+internal fun planZooms(first: Float, last: Float): List<Float> =
+    (planStep(first)..planStep(last)).map { (stepZoom(it) + stepZoom(it + 1)) / 2f }
+
 private fun planStep(zoom: Float): Int = floor(log2(zoom) * PLAN_STEPS).toInt()
 
 private fun stepZoom(step: Int): Float = 2f.pow(step.toFloat() / PLAN_STEPS)
 
 /**
- * The orders of a resolved phase on the map in variant Б's colours ([ResultColors]), each line
- * over a thin dark edge, with the geometry of [planResults]: a move is a dark-red line with a
- * filled head, or an open head and a red cross on its first third when it failed; a retreat the
- * same in magenta; a support a dashed line (green to the held unit, yellow to the line of the
- * supported move) with a cross when it was cut; a convoy a blue dotted line to its move. A hold
- * draws nothing; a build is the unit silhouette in the power's colour, carrying its centre's
+ * Retreats are pink. Other orders use the issuing power's colour. Moves have an arrowhead, sea crossings long dashes and retreats an extra chevron.
+ * Dashed supports end at a dot on a move or a ring around a held unit. A dotted convoy
+ * bears an anchor. A failed order has a cross and an open end. A hold draws nothing; a build is the unit silhouette in the power's colour, carrying its centre's
  * badge as a token on the board does; a disbanded or destroyed unit is a grey token with a
  * diagonal stroke. An empty centre that changed owner gets a ring in the new owner's colour
  * around its dot; the ring around a badge is drawn by the map ([drawBadgeRings]). With a pick
@@ -127,8 +150,12 @@ internal fun ResultMarks(
     human: String = "",
     patterns: Map<String, String> = emptyMap(),
     focus: ResultFocus? = null,
+    borderTiles: BorderTileState? = null,
 ) {
-    if (layer.marks.isEmpty() && layer.destroyed.isEmpty() && layer.centreChanges.isEmpty()) return
+    if (layer.marks.isEmpty() && layer.destroyed.isEmpty() && layer.centreChanges.isEmpty() && layer.builtProvinces.isEmpty()) return
+    val builtAnchors = remember(model, layer.builtProvinces, layer.units, patterns) {
+        newlyBuiltAnchors(model, layer, patterns)
+    }
     val rings = remember(model, layer, human) { changeRings(model, layer, human) }
     val named = remember(layer, focus) { focus?.let { linkedProvinces(layer.marks, it.linked) } }
     val fade = remember { Paint().apply { alpha = DIMMED_ALPHA } }
@@ -137,6 +164,7 @@ internal fun ResultMarks(
         else layer.marks.filter { it.order.getOrNull(1) == "Build" && it.order[0].substringBefore('/') !in named }.mapNotNullTo(HashSet()) { model.unitAnchor(it.order[0]) }
     }
     val plans = remember(model, layer, human) { PlanCache() }
+    val casings = remember { CasingCache() }
     val density = LocalDensity.current
     val fit0 = viewport.fitScale
     // The builds with their centres' badges, and the tokens those badges reach drawn again over
@@ -166,6 +194,10 @@ internal fun ResultMarks(
             val r = rings[i]
             if (!r.onBadge) faded(named != null && r.province !in named, fade, r.at * fit, token) { markRing(r.at * fit, token * CHANGE_RING, r.colour, w, edge) }
         }
+        val borderSet = borderTiles?.shown
+        val ready = borderSet?.cache?.tiles?.toMap()
+        val shares = BorderTiles.shares(viewport)
+        val densityPx = density.density
         val drawing = plans.get(fit, planStep(zoom), tokenPx, MARK_WIDTH.toPx(), MARK_EDGE.toPx()) { step ->
             val zq = stepZoom(step)
             ResultDrawing(model, layer, fit, tokenContentPx(tokenPx, zq), MARK_WIDTH.toPx() / zq, MARK_EDGE.toPx() / zq, human)
@@ -173,7 +205,13 @@ internal fun ResultMarks(
         drawing.destroyed.forEach { (u, at) ->
             faded(named != null && u.province.substringBefore('/') !in named, fade, at, token) { drawDestroyed(u.type, at, token, markColour(model, u.nation), w, edge) }
         }
-        drawing.draw(this, focus?.linked)
+        val casingPaths = if (borderSet != null && ready != null) {
+            val levels = shares.fold(0) { acc, share -> acc or (1 shl share.index) }
+            casings.get(drawing, borderSet, ready, levels, densityPx) {
+                drawing.casings(borderSet, ready, shares, densityPx)
+            }
+        } else null
+        drawing.draw(this, focus?.linked, casingPaths, fade, viewport)
         fun drawPiece(p: BuildRestackPiece) {
             if (p.nation == null) {
                 val look = buildLooks[p.at]
@@ -187,7 +225,40 @@ internal fun ResultMarks(
         builds.builds.forEach { drawBuild(it) }
         builds.again.forEach { drawBuild(it) }
         drawTouchedDots(model, builds, fit, token, dot)
+        // Draw once after the pieces and dots, including tokens drawn again by the build restack.
+        builtAnchors.forEach { (anchor, hasPowerMark) ->
+            drawNewlyBuiltBadge(anchor * fit, token, hasPowerMark)
+        }
     }
+}
+
+private val NewlyBuiltColor = Color(0xFF4ADE80)
+private val NewlyBuiltHalo = Color(0xFF121A27)
+
+internal fun newlyBuiltAnchors(model: MapModel, layer: ResultsLayer, patterns: Map<String, String>): List<Pair<Offset, Boolean>> {
+    val unitsByProvince = layer.units.associateBy { it.province }
+    return layer.builtProvinces.mapNotNull { province ->
+        model.unitAnchor(province)?.let { anchor ->
+            anchor to (unitsByProvince[province]?.let { patterns[it.nation] } != null)
+        }
+    }
+}
+
+internal fun newlyBuiltOffset(token: Float, hasPowerMark: Boolean): Offset =
+    Offset(if (hasPowerMark) -0.485f * token else 0.485f * token, -0.485f * token)
+
+internal fun newlyBuiltOuterRadius(token: Float): Float = token * 0.265f + token * 0.045f
+
+/** Draws a green plus badge in the top corner clear of the power mark. */
+internal fun DrawScope.drawNewlyBuiltBadge(center: Offset, tokenSize: Float, hasPowerMark: Boolean = false) {
+    val badgeCenter = center + newlyBuiltOffset(tokenSize, hasPowerMark)
+    val badgeRadius = tokenSize * 0.265f
+    drawCircle(NewlyBuiltHalo, newlyBuiltOuterRadius(tokenSize), badgeCenter)
+    drawCircle(NewlyBuiltColor, badgeRadius, badgeCenter)
+    val arm = badgeRadius * 0.56f
+    val plusStroke = badgeRadius * 0.354f
+    drawLine(NewlyBuiltHalo, badgeCenter - Offset(arm, 0f), badgeCenter + Offset(arm, 0f), plusStroke, StrokeCap.Round)
+    drawLine(NewlyBuiltHalo, badgeCenter - Offset(0f, arm), badgeCenter + Offset(0f, arm), plusStroke, StrokeCap.Round)
 }
 
 /** Radius of the ring of a centre that changed owner around its dot, in token widths. */
@@ -197,7 +268,7 @@ internal const val CHANGE_RING = 0.42f
 private const val RING_GAP = 0.3f
 
 /** The dark edge of a result line on each side, in line widths. */
-private val EDGE_SHARE = MARK_EDGE / MARK_WIDTH
+internal val EDGE_SHARE = MARK_EDGE / MARK_WIDTH
 
 /**
  * A centre that changed owner in the shown phase, ringed in its new owner's [colour]. With a unit
@@ -271,19 +342,57 @@ internal inline fun DrawScope.faded(dim: Boolean, paint: Paint?, at: Offset, rea
     drawContext.canvas.restore()
 }
 
-/** The drawings of the last few zoom steps, kept while the screen size stays the same. */
+/** The drawings of the last few zoom steps, kept while the screen size and line widths stay the same. */
 private class PlanCache {
     private val key = FloatArray(4) { Float.NaN }
+    private var keyed = false
     private val drawings = LinkedHashMap<Int, ResultDrawing>()
 
-    fun get(fit: Float, step: Int, tokenPx: Float, widthPx: Float, edgePx: Float, build: (Int) -> ResultDrawing): ResultDrawing {
-        if (key[0] != fit || key[1] != tokenPx || key[2] != widthPx || key[3] != edgePx) {
+    fun get(
+        fit: Float, step: Int, tokenPx: Float, widthPx: Float, edgePx: Float,
+        build: (Int) -> ResultDrawing,
+    ): ResultDrawing {
+        if (!keyed || key[0] != fit || key[1] != tokenPx || key[2] != widthPx || key[3] != edgePx) {
             drawings.clear()
             key[0] = fit; key[1] = tokenPx; key[2] = widthPx; key[3] = edgePx
+            keyed = true
         }
         drawings[step]?.let { return it }
         if (drawings.size >= PLANS_KEPT) drawings.remove(drawings.keys.first())
         return build(step).also { drawings[step] = it }
+    }
+}
+
+/** The casing paths of one drawing, cached for its shown border set, tile snapshot and live level mask. */
+private class CasingCache {
+    private var drawing: ResultDrawing? = null
+    private var borders: BorderTileSet? = null
+    private var ready: Map<TileKey, ImageBitmap>? = null
+    private var levels = 0
+    private var density = Float.NaN
+    private var paths: List<Path?>? = null
+
+    fun get(
+        drawing: ResultDrawing,
+        borders: BorderTileSet,
+        ready: Map<TileKey, ImageBitmap>,
+        levels: Int,
+        density: Float,
+        build: () -> List<Path?>,
+    ): List<Path?> {
+        val old = this.ready
+        if (paths != null && drawing === this.drawing && borders === this.borders &&
+            levels == this.levels && density == this.density &&
+            (ready === old || (old != null && ready == old))
+        ) return paths!!
+        return build().also {
+            this.drawing = drawing
+            this.borders = borders
+            this.ready = ready
+            this.levels = levels
+            this.density = density
+            this.paths = it
+        }
     }
 }
 
@@ -292,7 +401,9 @@ private class PlanCache {
  * [shapes] (for a later touch selection), the [destroyed] units' places, and for each line its
  * path, head and strokes, at line width [w] and edge [edge] (content px of that step).
  */
-private class ResultDrawing(model: MapModel, layer: ResultsLayer, fit: Float, token: Float, w: Float, edge: Float, human: String) {
+private class ResultDrawing(
+    model: MapModel, layer: ResultsLayer, fit: Float, token: Float, w: Float, edge: Float, human: String,
+) {
     val shapes: List<ResultShape> = planResults(model, layer, fit, token, w, human)
     val destroyed: List<Pair<UnitDto, Offset>> = destroyedPlaces(model, layer, fit, token, w, human)
 
@@ -306,27 +417,47 @@ private class ResultDrawing(model: MapModel, layer: ResultsLayer, fit: Float, to
         val head: Path?,
         val headOpen: Boolean,
         val join: Offset?,
+        val held: Offset?,
+        val heldBadgeRadius: Float,
+        val anchor: Offset?,
+        val anchorScale: Float,
+        val holdCutLink: Pair<Offset, Offset>?,
+        val retreat: ResultHead?,
+        val span: Float,
         val w: Float,
         /** A failed support or convoy: its join is hollow and drawn over the move's line, as a failed move's head is open. */
         val joinOpen: Boolean,
+        /** A failed move's open head for the MapPaper casing, its head radius (content px) and casing width. */
+        val casingHead: ResultHead?,
+        val casingHeadRadius: Float,
+        val casingWidth: Float,
     )
 
     // Supports and convoys under the moves they join, the moves' crosses on top of all lines.
     private val lines: List<Line> = shapes.sortedBy { if (it.kind == ResultKind.Move || it.kind == ResultKind.Retreat) 1 else 0 }.map { s ->
-        val lw = if (layer.marks[s.index].own) w * OWN_WIDTH else w
+        val mark = layer.marks[s.index]
+        val colour = resultLineColour(model, mark, s.kind)
+        val lw = resultLineWidth(w, mark.own)
         val alpha = when {
             s.unused -> UNUSED_ALPHA
             s.failed -> FAILED_ALPHA
             else -> 1f
         }
         val effect = when (s.kind) {
-            ResultKind.SupportHold, ResultKind.SupportMove -> PathEffect.dashPathEffect(floatArrayOf(lw * 2.4f, lw * 1.8f))
+            ResultKind.SupportHold, ResultKind.SupportMove -> supportDashEffect(lw)
             ResultKind.Convoy -> PathEffect.dashPathEffect(floatArrayOf(lw * 0.1f, lw * 1.9f))
+            ResultKind.Move -> if (mark.sailed || mark.order.getOrNull(1) == "MoveViaConvoy" ||
+                mark.result == "convoyFailed"
+            ) convoyMoveEffect(lw) else null
             else -> null
         }
         val h = s.head
         // A filled head covers the line's end: stop the line at the head's middle so its round cap hides.
-        val pts = if (h != null && !h.open) trimEnd(s.points, h.length * 0.6f) else s.points
+        val pts = if (h != null && !h.open) {
+            val middle = h.length * 0.6f
+            // A very short retreat has a head smaller than the shaft's round cap.
+            trimEnd(s.points, if (s.kind == ResultKind.Retreat) retreatShaftCut(h.length, lw / 2f + edge) else middle)
+        } else s.points
         val path = Path().apply {
             moveTo(pts[0].x, pts[0].y)
             for (k in 1 until pts.size) lineTo(pts[k].x, pts[k].y)
@@ -341,17 +472,27 @@ private class ResultDrawing(model: MapModel, layer: ResultsLayer, fit: Float, to
                 if (!it.open) close()
             }
         }
+        val casingHead = if (h != null && h.open && (s.kind == ResultKind.Move || s.kind == ResultKind.Retreat) && s.failed && !s.unused) h else null
+        val casingWidth = w + 2f * edge + 2f * (w * CASING_LINE_SHARE)
+        val under = model.markUnderlay(colour)
         Line(
-            s.index, path, s.kind.colour.copy(alpha = alpha), MarkUnderlay.copy(alpha = MarkUnderlay.alpha * alpha),
+            s.index, path, colour.copy(alpha = alpha), under.copy(alpha = under.alpha * alpha),
             Stroke(lw + 2f * edge, cap = StrokeCap.Round, join = StrokeJoin.Round, pathEffect = effect),
             Stroke(lw, cap = StrokeCap.Round, join = StrokeJoin.Round, pathEffect = effect),
-            head, h?.open == true, s.join, lw, s.failed && !s.unused,
+            head, h?.open == true, s.join, s.held, s.heldBadgeRadius, s.convoyIcon, s.convoyIconScale,
+            s.holdCutRim?.let { it to checkNotNull(s.cross) }, h?.takeIf { s.kind == ResultKind.Retreat },
+            if (s.kind == ResultKind.Retreat) (s.points.last() - s.points.first()).getDistance() else 0f,
+            lw, s.failed && !s.unused,
+            casingHead, w / 2f + edge, casingWidth,
         )
     }
     private val headUnder = Stroke(w + 2f * edge, cap = StrokeCap.Round, join = StrokeJoin.Round)
     private val headLine = Stroke(w, cap = StrokeCap.Round, join = StrokeJoin.Round)
     private val headEdge = Stroke(edge * 2f, join = StrokeJoin.Round)
     private val edge = edge
+    private val token = token
+    private val holdCutWidth = w * 0.35f
+    private val casingStroke = Stroke(w + 2f * edge + 2f * (w * CASING_LINE_SHARE), cap = StrokeCap.Round, join = StrokeJoin.Round)
     private val crossShapes = shapes.filter { it.cross != null }
     private val crossOrders: IntArray = crossShapes.map { it.index }.toIntArray()
     private val crosses: List<Offset> = crossShapes.map { it.cross!! }
@@ -362,52 +503,107 @@ private class ResultDrawing(model: MapModel, layer: ResultsLayer, fit: Float, to
     private val crossWidths = floatArrayOf(w * CROSS_STROKE + w + 2f * edge, w * CROSS_STROKE + w, w * CROSS_STROKE)
     private val crossColours = arrayOf(MapInk, MapPaper, ResultColors.Cross)
 
+    /** The casing path of every failed open move, from the shown border set's tiles at the live levels. */
+    fun casings(
+        borderSet: BorderTileSet,
+        ready: Map<TileKey, ImageBitmap>,
+        shares: List<LevelShare>,
+        density: Float,
+    ): List<Path?> {
+        val paths = borderSet.paths
+        val fit = borderSet.fit
+        return lines.map { l ->
+            val head = l.casingHead ?: return@map null
+            if (fit <= 0f || density <= 0f) null else failedMoveCasingPathForTiles(
+                head, fit, paths, ready.keys, shares, borderSet.contentW, borderSet.contentH, density, l.casingHeadRadius,
+            )
+        }
+    }
+
     /**
      * Draws every line, head, join and cross. With [linked] (a selected order's, [ResultFocus])
      * the other orders' lines, rings and crosses fade to [DIMMED_ALPHA] and the linked ones are
      * drawn over them at full strength.
      */
-    fun draw(scope: DrawScope, linked: Set<Int>? = null) = with(scope) {
+    fun draw(scope: DrawScope, linked: Set<Int>?, casings: List<Path?>?, fade: Paint, viewport: MapViewport) = with(scope) {
         if (linked == null) {
-            drawLayer(null, 1f)
+            drawLayer(null, casings)
             return@with
         }
-        drawLayer({ it !in linked }, DIMMED_ALPHA)
-        drawLayer({ it in linked }, 1f)
-    }
-
-    /** The lines, then the open ends of failed supports and convoys, then the crosses, of the orders [take] keeps (all when null). */
-    private fun DrawScope.drawLayer(take: ((Int) -> Boolean)?, alpha: Float) {
-        for (l in lines) if (take == null || take(l.index)) drawLine(l, alpha)
-        // Open ends of failed supports and convoys over all lines: a ring, the size of a join dot.
-        for (l in lines) if (l.joinOpen && (take == null || take(l.index))) l.join?.let {
-            markRing(it, l.w * 1.1f, l.colour.copy(alpha = l.colour.alpha * alpha), l.w * 0.7f, edge, l.under.copy(alpha = l.under.alpha * alpha))
+        if (lines.any { it.index !in linked }) {
+            // Composite the strokes of each dimmed order together before applying the opacity.
+            // Bound the layer to the viewport so zooming does not enlarge its buffer.
+            val visible = viewport.visibleMapRect()
+            val fit = viewport.fitScale
+            drawContext.canvas.saveLayer(Rect(visible.topLeft * fit, visible.bottomRight * fit), fade)
+            try {
+                drawLayer({ it !in linked }, casings)
+            } finally {
+                drawContext.canvas.restore()
+            }
         }
-        for (j in crosses.indices) if (take == null || take(crossOrders[j])) drawCross(j, alpha)
+        drawLayer({ it in linked }, casings)
     }
 
-    private fun DrawScope.drawLine(l: Line, alpha: Float) {
-        drawPath(l.path, l.under, style = l.underStroke, alpha = alpha)
-        drawPath(l.path, l.colour, style = l.stroke, alpha = alpha)
+    /** The lines, then the signs of supports and convoys, then the crosses, of the orders [take] keeps (all when null). */
+    private fun DrawScope.drawLayer(take: ((Int) -> Boolean)?, casings: List<Path?>?) {
+        for (i in lines.indices) {
+            val l = lines[i]
+            if (take == null || take(l.index)) outsideHeldBadge(l.held, token, l.heldBadgeRadius) {
+                drawLine(l, casings?.getOrNull(i))
+                l.holdCutLink?.let { (rim, cross) ->
+                    drawLine(l.colour, rim, cross, holdCutWidth, cap = StrokeCap.Round)
+                }
+                l.held?.let {
+                    markRing(it, token * HOLD_RING_RADIUS, l.colour, l.w * 0.78f, edge, l.under)
+                }
+            }
+        }
+        // A move must not paint over its supporter's join, even if the orders arrive in reverse.
+        for (l in lines) {
+            if (l.join == null || (take != null && !take(l.index))) continue
+            if (l.joinOpen) markRing(l.join, l.w * 1.1f, l.colour, l.w * 0.7f, edge, l.under)
+            else markDot(l.join, l.w * 1.1f, l.colour, edge, l.under)
+            l.anchor?.let { drawConvoyAnchor(it, l.w * CONVOY_ICON_RADIUS * l.anchorScale, l.colour, l.under) }
+        }
+        for (j in crosses.indices) if (take == null || take(crossOrders[j])) drawCross(j)
+    }
+
+    private fun DrawScope.drawLine(l: Line, casing: Path?) {
+        drawPath(l.path, l.under, style = l.underStroke)
+        drawPath(l.path, l.colour, style = l.stroke)
         // A filled triangle, or for a failed move an open chevron, over the line's edge colour.
         l.head?.let { head ->
             if (l.headOpen) {
-                drawPath(head, l.under, style = headUnder, alpha = alpha)
-                drawPath(head, l.colour, style = headLine, alpha = alpha)
+                if (casing != null) {
+                    val b = head.getBounds()
+                    val pad = l.casingWidth / 2f + 1f
+                    drawContext.canvas.saveLayer(Rect(b.left - pad, b.top - pad, b.right + pad, b.bottom + pad), Paint())
+                    try {
+                        drawPath(casing, MapPaper, style = casingStroke)
+                        drawPath(head, Color.Black, style = headUnder, blendMode = BlendMode.Clear)
+                    } finally {
+                        drawContext.canvas.restore()
+                    }
+                }
+                drawPath(head, l.under, style = headUnder)
+                drawPath(head, l.colour, style = headLine)
             } else {
-                drawPath(head, l.under, style = headEdge, alpha = alpha)
-                drawPath(head, l.colour, alpha = alpha)
+                drawPath(head, l.under, style = headEdge)
+                drawPath(head, l.colour)
             }
         }
-        if (!l.joinOpen) l.join?.let { markDot(it, l.w * 1.1f, l.colour.copy(alpha = l.colour.alpha * alpha), edge, l.under.copy(alpha = l.under.alpha * alpha)) }
+        l.retreat?.let {
+            drawRetreatChevron(it.tip, it.direction, it.length, l.colour, l.under, l.w, l.span)
+        }
     }
 
-    private fun DrawScope.drawCross(j: Int, alpha: Float) {
+    private fun DrawScope.drawCross(j: Int) {
         val c = crosses[j]
         val size = crossSizes[j]
         val d = crossReach * size
         for (k in crossWidths.indices) {
-            val colour = crossColours[k].copy(alpha = crossColours[k].alpha * alpha)
+            val colour = crossColours[k]
             drawLine(colour, Offset(c.x - d, c.y - d), Offset(c.x + d, c.y + d), strokeWidth = crossWidths[k] * size, cap = StrokeCap.Round)
             drawLine(colour, Offset(c.x - d, c.y + d), Offset(c.x + d, c.y - d), strokeWidth = crossWidths[k] * size, cap = StrokeCap.Round)
         }
@@ -429,8 +625,11 @@ private fun DrawScope.drawDestroyed(type: String, at: Offset, token: Float, colo
     drawLine(MapInk, a, b, strokeWidth = w * 1.3f, cap = StrokeCap.Round)
 }
 
+/** Stop the round cap just inside the tip, including when the shaft bends into the head. */
+internal fun retreatShaftCut(head: Float, cap: Float): Float = maxOf(head * 0.6f, cap * 1.05f)
+
 /** [pts] without its last [cut] of length. */
-private fun trimEnd(pts: List<Offset>, cut: Float): List<Offset> {
+internal fun trimEnd(pts: List<Offset>, cut: Float): List<Offset> {
     var left = cut
     val out = pts.toMutableList()
     while (out.size > 1) {

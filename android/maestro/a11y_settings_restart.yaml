@@ -75,6 +75,8 @@ appId: com.waltzofempires
 - tapOn:
     id: "power:England"
 - tapOn:
+    id: "btn:power-continue"
+- tapOn:
     id: "level:normal"
 - tapOn:
     id: "btn:start"
@@ -104,7 +106,7 @@ appId: com.waltzofempires
 - extendedWaitUntil:
     visible:
       id: "phase-label"
-      text: "Fall 1901 Movement"
+      text: "^Fall 1901$"
     timeout: 60000
 - assertNotVisible:
     id: "btn:skip-anim"

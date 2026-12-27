@@ -19,6 +19,8 @@ appId: com.waltzofempires
 - tapOn:
     id: "power:England"
 - tapOn:
+    id: "btn:power-continue"
+- tapOn:
     id: "level:normal"
 - tapOn:
     id: "btn:start"
@@ -28,7 +30,7 @@ appId: com.waltzofempires
     timeout: 30000
 - assertVisible:
     id: "phase-label"
-    text: "Spring 1901 Movement"
+    text: "^Spring 1901$"
 - tapOn:
     id: "unit:lon"
 - tapOn:
@@ -70,7 +72,7 @@ appId: com.waltzofempires
 - extendedWaitUntil:
     visible:
       id: "phase-label"
-      text: "Fall 1901 Movement"
+      text: "^Fall 1901$"
     timeout: 20000
 - runFlow:
     when:

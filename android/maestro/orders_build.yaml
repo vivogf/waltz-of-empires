@@ -21,7 +21,7 @@ appId: com.waltzofempires
     timeout: 30000
 - assertVisible:
     id: "phase-label"
-    text: "Fall 1901 Adjustment"
+    text: "^Winter 1901 Adjustment$"
 - assertVisible:
     id: "power-label"
     text: "Russia"

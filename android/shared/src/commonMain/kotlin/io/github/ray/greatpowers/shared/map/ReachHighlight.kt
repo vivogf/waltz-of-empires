@@ -3,12 +3,10 @@ package io.github.ray.greatpowers.shared.map
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.unit.dp
 
 private val REACH_BORDER = 2.dp
@@ -26,7 +24,7 @@ internal fun ReachHighlight(model: MapModel, provinces: Set<String>, colour: Col
         val fit = viewport.fitScale
         // The live zoom, read while drawing: the outline keeps its screen width mid-pinch.
         val width = REACH_BORDER.toPx() / (fit * viewport.zoom.coerceAtLeast(0.01f))
-        scale(fit, fit, pivot = Offset.Zero) {
+        highlightBanks(model, viewport, provinces::contains) {
             paths.forEach { path ->
                 drawPath(path, colour.copy(alpha = 0.16f))
                 drawPath(path, MapInk.copy(alpha = 0.7f), style = Stroke(width * 2f, cap = StrokeCap.Round, join = StrokeJoin.Round))

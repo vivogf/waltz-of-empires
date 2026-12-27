@@ -30,6 +30,10 @@ import io.github.ray.greatpowers.shared.resources.settings_colour_blind
 import io.github.ray.greatpowers.shared.resources.settings_colour_blind_hint
 import io.github.ray.greatpowers.shared.resources.settings_left_handed
 import io.github.ray.greatpowers.shared.resources.settings_left_handed_hint
+import io.github.ray.greatpowers.shared.resources.settings_map_label_language
+import io.github.ray.greatpowers.shared.resources.settings_map_label_language_auto
+import io.github.ray.greatpowers.shared.resources.settings_map_label_language_hint
+import io.github.ray.greatpowers.shared.resources.settings_music
 import io.github.ray.greatpowers.shared.resources.settings_order_labels
 import io.github.ray.greatpowers.shared.resources.settings_order_labels_hint
 import io.github.ray.greatpowers.shared.resources.settings_off
@@ -38,6 +42,7 @@ import io.github.ray.greatpowers.shared.resources.settings_preview_order
 import io.github.ray.greatpowers.shared.resources.settings_preview_phase
 import io.github.ray.greatpowers.shared.resources.settings_relief_near
 import io.github.ray.greatpowers.shared.resources.settings_relief_near_hint
+import io.github.ray.greatpowers.shared.resources.settings_sound_effects
 import io.github.ray.greatpowers.shared.resources.settings_text_size
 import io.github.ray.greatpowers.shared.resources.settings_title
 import io.github.ray.greatpowers.shared.resources.text_size_large
@@ -50,8 +55,9 @@ import org.jetbrains.compose.resources.stringResource
  * `setting:text-size:<id>` per [TextSize], applied live), colour-blind patterns
  * ([setting:colour-blind]), animation ([setting:animation]), order button labels
  * ([setting:order-labels]), the left-handed HUD ([setting:left-handed]) and relief up close
- * ([setting:relief-near]); each switch has a `-value` label
- * reading On or Off. The language follows the system. The content scrolls at large text sizes.
+ * ([setting:relief-near]), music ([setting:music]) and sound effects ([setting:sound-effects]);
+ * each switch has a `-value` label
+ * reading On or Off. The map label language has its own selector. The content scrolls at large text sizes.
  */
 @Composable
 fun SettingsScreen(settings: AppSettings, onBack: () -> Unit, modifier: Modifier = Modifier) {
@@ -61,6 +67,7 @@ fun SettingsScreen(settings: AppSettings, onBack: () -> Unit, modifier: Modifier
     val orderLabels by settings.orderLabels.collectAsState()
     val leftHanded by settings.leftHanded.collectAsState()
     val reliefNear by settings.reliefNear.collectAsState()
+    val mapLabelLanguage by settings.mapLabelLanguage.collectAsState()
     val on = stringResource(Res.string.settings_on)
     val off = stringResource(Res.string.settings_off)
     Column(modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -141,6 +148,57 @@ fun SettingsScreen(settings: AppSettings, onBack: () -> Unit, modifier: Modifier
                     )
                 }
             }
+            SheetTile(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        stringResource(Res.string.settings_map_label_language),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Palette.Text2,
+                    )
+                    GlassSegmented(
+                        MapLabelLanguage.entries.map {
+                            Segment(it.id, mapLabelLanguageName(it), null, "setting:map-label-language:${it.id}")
+                        },
+                        mapLabelLanguage.id,
+                        { id -> settings.setMapLabelLanguage(MapLabelLanguage.fromId(id)) },
+                        Modifier.fillMaxWidth().testTag("setting:map-label-language"),
+                    )
+                    Text(
+                        stringResource(Res.string.settings_map_label_language_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Palette.Text2,
+                        modifier = Modifier.testTag("setting:map-label-language-hint"),
+                    )
+                }
+            }
+            if (settings.audioAvailable) {
+                val music by settings.music.collectAsState()
+                val soundEffects by settings.soundEffects.collectAsState()
+                SheetTile(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
+                        GlassSwitchRow(
+                            label = stringResource(Res.string.settings_music),
+                            hint = null,
+                            on = music,
+                            onChange = settings::setMusic,
+                            tag = "setting:music",
+                            labelTag = "settings-music-label",
+                            onText = on,
+                            offText = off,
+                        )
+                        GlassSwitchRow(
+                            label = stringResource(Res.string.settings_sound_effects),
+                            hint = null,
+                            on = soundEffects,
+                            onChange = settings::setSoundEffects,
+                            tag = "setting:sound-effects",
+                            labelTag = "settings-sound-effects-label",
+                            onText = on,
+                            offText = off,
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -187,6 +245,13 @@ private fun TextSize.scaleLabel(): String {
     val whole = hundredths / 100
     val frac = (hundredths % 100).toString().padStart(2, '0').trimEnd('0').ifEmpty { "0" }
     return "$whole.$frac"
+}
+
+@Composable
+private fun mapLabelLanguageName(language: MapLabelLanguage): String = when (language) {
+    MapLabelLanguage.Auto -> stringResource(Res.string.settings_map_label_language_auto)
+    MapLabelLanguage.Russian -> "Русский"
+    MapLabelLanguage.English -> "English"
 }
 
 @Composable

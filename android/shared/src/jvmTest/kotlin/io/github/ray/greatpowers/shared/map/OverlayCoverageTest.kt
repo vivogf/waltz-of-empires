@@ -44,22 +44,28 @@ class OverlayCoverageTest {
         return missing
     }
 
-    private fun settledAt4x(): MapViewport = viewport().apply {
-        gesture(Offset(560f, 260f), Offset.Zero, 4f)
+    private fun settledAt(zoom: Float): MapViewport = viewport().apply {
+        gesture(Offset(560f, 260f), Offset.Zero, zoom)
         settle()
     }
 
     @Test
-    fun zoomOutInProgressFromSettled4xCoversEveryVisibleArea() {
-        val vp = settledAt4x()
-        assertEquals(4f, vp.settled.zoom)
+    fun zoomOutInProgressFromSettled4xCoversEveryVisibleArea() = checkZoomOutCoverage(4f)
+
+    @Test
+    fun zoomOutInProgressFromMaximumManualZoomCoversEveryVisibleArea() =
+        checkZoomOutCoverage(MapViewport.MAX_MANUAL_ZOOM)
+
+    private fun checkZoomOutCoverage(zoom: Float) {
+        val vp = settledAt(zoom)
+        assertEquals(zoom, vp.settled.zoom)
         val ready = cachedAfterSettle(vp)
         // The pinch toward 1× goes on; the fingers have not lifted, so nothing settles.
-        for (step in listOf(0.9f, 0.8f, 0.7f, 0.6f, 0.75f, 0.8f, 0.85f)) {
+        for (step in listOf(0.9f, 0.8f, 0.7f, 0.6f, 0.75f, 0.8f, 0.85f, 0.8f)) {
             vp.gesture(Offset(900f, 400f), Offset.Zero, step)
             val (w, h) = vp.contentSize()
-            // The detail window stays the one of the settled 4× view during the gesture.
-            assertEquals(OverlayTiles.level(4f), OverlayTiles.window(vp, w, h)?.level)
+            // The detail window stays the one of the settled view during the gesture.
+            assertEquals(OverlayTiles.level(zoom), OverlayTiles.window(vp, w, h)?.level)
             val missing = uncovered(vp, ready)
             assertTrue(missing.isEmpty(), "zoom ${vp.zoom}: ${missing.size} visible points without overlay, e.g. ${missing.take(3)}")
         }
@@ -68,7 +74,7 @@ class OverlayCoverageTest {
 
     @Test
     fun zoomOutWithDetailTilesStillBakingIsCoveredByTheBase() {
-        val vp = settledAt4x()
+        val vp = settledAt(4f)
         val (w, h) = vp.contentSize()
         val ready = OverlayTiles.baseKeys(w, h).toSet()
         vp.gesture(Offset(900f, 400f), Offset.Zero, 0.5f)
@@ -76,8 +82,14 @@ class OverlayCoverageTest {
     }
 
     @Test
-    fun panAt4xBeyondTheBakedTilesIsCoveredByTheBase() {
-        val vp = settledAt4x()
+    fun panAt4xBeyondTheBakedTilesIsCoveredByTheBase() = checkPanCoverage(4f)
+
+    @Test
+    fun panAtMaximumManualZoomBeyondTheBakedTilesIsCoveredByTheBase() =
+        checkPanCoverage(MapViewport.MAX_MANUAL_ZOOM)
+
+    private fun checkPanCoverage(zoom: Float) {
+        val vp = settledAt(zoom)
         val ready = cachedAfterSettle(vp)
         repeat(4) {
             vp.gesture(Offset(900f, 400f), Offset(-300f, -250f), 1f)
@@ -97,7 +109,7 @@ class OverlayCoverageTest {
 
     @Test
     fun readyDetailTilesAreNotDrawnOverByTheBase() {
-        val vp = settledAt4x()
+        val vp = settledAt(4f)
         val (w, h) = vp.contentSize()
         val ready = cachedAfterSettle(vp)
         val detail = OverlayTiles.window(vp, w, h)!!.keys()

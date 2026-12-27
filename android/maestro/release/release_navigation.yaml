@@ -26,6 +26,8 @@ appId: com.waltzofempires
     id: "power:England"
 - tapOn:
     id: "power:England"
+- tapOn:
+    id: "btn:power-continue"
 - assertVisible:
     id: "level:easy"
 - takeScreenshot: nav-02-new-game-power-level
@@ -131,13 +133,15 @@ appId: com.waltzofempires
 - tapOn:
     id: "power:France"
 - tapOn:
+    id: "btn:power-continue"
+- tapOn:
     id: "level:easy"
 - tapOn:
     id: "btn:start"
 - extendedWaitUntil:
     visible:
       id: "phase-label"
-      text: "Spring 1901 Movement"
+      text: "^Spring 1901$"
     timeout: 30000
 - assertVisible:
     id: "unit:par"
@@ -153,7 +157,7 @@ appId: com.waltzofempires
 - extendedWaitUntil:
     visible:
       id: "phase-label"
-      text: "Spring 1901 Movement"
+      text: "^Spring 1901$"
     timeout: 30000
 - assertVisible:
     id: "power-label"

@@ -35,7 +35,7 @@ class PowerScoresTest {
     @Test fun everyMapHasAFile() {
         val files = dir.list().orEmpty().filter { it.endsWith(".json") }.sorted()
         assertEquals(fixtureVariants().map { "scores_${it.id}.json" }.sorted(), files)
-        assertEquals(13, files.size)
+        assertEquals(15, files.size)
     }
 
     @Test fun rowsAreTheStateCountsOfEveryPowerOnEveryMap() {
@@ -49,8 +49,9 @@ class PowerScoresTest {
             for (s in f.states) {
                 states++
                 val at = "${v.id} ${s.phase.season} ${s.phase.year} ${s.phase.type}"
-                // The variant's nations are the whole list: the state names no other power.
-                val named = s.scCounts.keys + s.units.map { it.nation } + s.adjustments.keys
+                // Sengoku also has neutral garrisons, which never receive a score row.
+                val unitNations = s.units.map { it.nation }.filterNot { v.id == "sengoku8" && it == "Neutral" }
+                val named = s.scCounts.keys + unitNations + s.adjustments.keys
                 if (!v.nations.containsAll(named)) failures += "$at: the state names ${named - v.nations.toSet()}, not in the variant"
                 val rows = powerScores(s, v.nations, v.soloSCs)
                 if (rows.map { it.nation }.sorted() != v.nations.sorted()) failures += "$at: rows ${rows.map { it.nation }}, nations ${v.nations}"
@@ -73,8 +74,14 @@ class PowerScoresTest {
         }
         println("$states states on ${fixtureVariants().size} maps, $adjustments in an Adjustment phase")
         assertTrue(failures.isEmpty(), "${failures.size} rows differ:\n" + failures.take(40).joinToString("\n"))
-        assertEquals(13, fixtureVariants().size)
+        assertEquals(15, fixtureVariants().size)
         assertTrue(adjustments >= 12, "$adjustments Adjustment states")
+    }
+
+    @Test fun veyrnelStartsInSpring3018() {
+        val phase = fixture("veyrnel").states.first().phase
+        assertEquals("Spring", phase.season)
+        assertEquals(3018, phase.year)
     }
 
     private val classicalStart: StateDto by lazy { fixture("classical").states.first() }

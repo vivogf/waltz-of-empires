@@ -6,6 +6,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -19,10 +20,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -34,11 +39,14 @@ import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.ray.greatpowers.shared.tutorial.spotTarget
 import io.github.ray.greatpowers.shared.ui.AppIcon
 import io.github.ray.greatpowers.shared.ui.AppIconView
+import io.github.ray.greatpowers.shared.ui.LocalHudRects
+import io.github.ray.greatpowers.shared.ui.PROMPT_PILL_TAG
 import kotlin.math.roundToInt
 
 /** Diameter of a target dot on screen. */
@@ -48,6 +56,8 @@ internal val TARGET_DOT = 26.dp
 internal val TARGET_DOT_HIT = 22.dp
 
 private val DotInk = Color(0xFF1D1708)
+private val DotReach = PieceReach(0.5f, 0.5f, 0.5f, 0.5f)
+private val NamePanels = listOf("rail", "top-bar", PROMPT_PILL_TAG)
 
 /**
  * The pulse of the target highlight: 0..1 and back every 1.6 s while [active], 0 otherwise.
@@ -73,7 +83,7 @@ internal fun targetDotCenter(model: MapModel, node: String, view: MapViewState):
     return view.mapToView(a.x, a.y)
 }
 
-/** Places a target's layer (its dot or its label) centred on the dot of [node]; it follows the map transform in the placement step only. */
+/** The dot of [node] follows the map transform in placement only. */
 private fun Modifier.atTargetDot(model: MapModel, node: String, viewport: MapViewport): Modifier =
     layout { measurable, constraints ->
         val p = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
@@ -87,7 +97,7 @@ private fun Modifier.atTargetDot(model: MapModel, node: String, viewport: MapVie
  * A pulsing gold dot with a name label on every target of the current pick (architecture §13).
  * Each dot is the accessible node `target:<node>` when [accessible] (the orders sheet's list is
  * closed); its click picks the target. The node's bounds are the dot itself, so its centre is
- * the dot's centre; the label above it is the node's text. Touches go through to the map, which
+ * the dot's centre; its name is the node's text. Touches go through to the map, which
  * hit-tests the dots ([TARGET_DOT_HIT]). A target in [convoy] (node to its spoken description,
  * e.g. "Norway, via convoy") is reached only by convoy: a dashed ring with a ship instead of the
  * dot's centre, and the description as the node's content description next to its text.
@@ -104,6 +114,7 @@ internal fun TargetDots(
     pulse: State<Float>,
     accessible: Boolean,
     convoy: Map<String, String> = emptyMap(),
+    selected: String? = null,
     onTarget: (String) -> Unit,
 ) {
     dots.forEach { (node, label) ->
@@ -145,9 +156,12 @@ internal fun TargetDots(
             }
         }
     }
-    dots.forEach { (node, label) ->
-        key(node) {
-            Box(Modifier.atTargetDot(model, node, viewport).size(TARGET_DOT)) {
+    val hud = LocalHudRects.current
+    val nodes = dots.keys.toList()
+    Layout(
+        modifier = Modifier.fillMaxSize(),
+        content = {
+            for ((node, label) in dots) key(node) {
                 Text(
                     label,
                     style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFF4EBD8)),
@@ -155,18 +169,49 @@ internal fun TargetDots(
                     modifier = Modifier
                         .testTag("target-label:$node")
                         .clearAndSetSemantics {}
-                        // Above the dot, centred on it, outside the dot's own bounds.
-                        .layout { measurable, _ ->
-                            val p = measurable.measure(androidx.compose.ui.unit.Constraints())
-                            layout(0, 0) {
-                                val gap = 4.dp.roundToPx()
-                                p.place((TARGET_DOT.roundToPx() - p.width) / 2, -p.height - gap)
-                            }
-                        }
                         .background(Color(0xE6161F2F), CircleShape)
                         .padding(horizontal = 10.dp, vertical = 3.dp),
                 )
             }
+        },
+    ) { measurables, constraints ->
+        val names = measurables.map { it.measure(Constraints()) }
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            // Read the transform in placement only. The names share the end-of-turn
+            // placement rule to keep clear of panels, dots and earlier names.
+            val view = viewport.current()
+            val origin = coordinates?.positionInRoot() ?: Offset.Zero
+            val panels = NamePanels.mapNotNull { hud?.rects?.get(it)?.translate(-origin) }
+            val screen = Rect(0f, 0f, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
+            val dot = TARGET_DOT.toPx()
+            val gap = 4.dp.toPx()
+            val points = nodes.map { targetDotCenter(model, it, view) }
+            val dotsOnMap = points.filterNotNull().toMutableList()
+            selected?.let { targetDotCenter(model, it, view) }?.let { dotsOnMap += it }
+            val placed = ArrayList<Rect>(names.size)
+            val obstacles = targetNameObstacles(dotsOnMap, dot, placed, 1.dp.toPx())
+            for ((i, name) in names.withIndex()) {
+                val at = points[i] ?: continue
+                val size = Size(name.width.toFloat(), name.height.toFloat())
+                val above = Rect(Offset(at.x - size.width / 2f, at.y - dot / 2f - gap - size.height), size)
+                val clear = screen.contains(above.topLeft) && screen.contains(above.bottomRight) &&
+                    panels.none { it.overlaps(above) } && obstacles.pieces.none { it.overlaps(above) } &&
+                    placed.none { it.inflate(obstacles.pillGap).overlaps(above) }
+                val r = if (clear || !screen.contains(at) || panels.any { it.contains(at) }) {
+                    above
+                } else {
+                    endNamePill(at, size, true, dot, DotReach, obstacles, gap, panels, screen, preferClearPieces = true)
+                }
+                placed += r
+                name.place(r.left.roundToInt(), r.top.roundToInt())
+            }
         }
     }
 }
+
+internal fun targetNameObstacles(dots: List<Offset>, diameter: Float, placed: List<Rect>, gap: Float) =
+    PillObstacles(
+        pieces = dots.map { pieceBox(it, DotReach, diameter) },
+        pills = placed,
+        pillGap = gap,
+    )

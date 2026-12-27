@@ -147,7 +147,7 @@ class MarkerLayersTest {
 
     @Test
     fun aDislodgedUnitGetsNoBadge() {
-        // Retreat phase: England took Holland from Germany; the German army waits on its red disc.
+        // Retreat phase: England took Holland from Germany; the German army waits on its pink disc.
         val units = listOf(UnitDto(province = "hol", nation = "England", type = "Army"))
         val dislodged = listOf(DislodgedDto("hol", "Germany", "Army", "bel"), DislodgedDto("mun", "Germany", "Army", "boh"))
         val pieces = centres(units, mapOf("mun" to "Germany"), human = "England", dislodged = dislodged)

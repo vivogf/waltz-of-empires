@@ -11,6 +11,8 @@ appId: com.waltzofempires
     id: "variant:classical"
 - tapOn:
     id: "power:Italy"
+- tapOn:
+    id: "btn:power-continue"
 - assertVisible:
     id: "level:easy"
 - assertVisible:
@@ -28,7 +30,7 @@ appId: com.waltzofempires
     timeout: 30000
 - assertVisible:
     id: "phase-label"
-    text: "Spring 1901 Movement"
+    text: "^Spring 1901$"
 - tapOn:
     id: "btn:ready"
 - tapOn:
@@ -38,7 +40,7 @@ appId: com.waltzofempires
 - extendedWaitUntil:
     visible:
       id: "phase-label"
-      text: "Fall 1901 Movement"
+      text: "^Fall 1901$"
     timeout: 180000
 - takeScreenshot: product-hard-fall1901
 - tapOn:
@@ -50,7 +52,7 @@ appId: com.waltzofempires
 - extendedWaitUntil:
     visible:
       id: "phase-label"
-      text: "Spring 1902 Movement"
+      text: "^Spring 1902$"
     timeout: 180000
 - takeScreenshot: product-hard-spring1902
 - back

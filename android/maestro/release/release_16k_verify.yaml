@@ -12,7 +12,7 @@ appId: com.waltzofempires
 - extendedWaitUntil:
     visible:
       id: "phase-label"
-      text: "${PHASE}"
+      text: "^${PHASE}$"
     timeout: 30000
 - assertVisible:
     id: "power-label"

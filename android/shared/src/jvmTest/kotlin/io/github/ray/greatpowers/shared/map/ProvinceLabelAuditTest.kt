@@ -38,16 +38,9 @@ import kotlin.test.assertTrue
 class ProvinceLabelAuditTest {
     private val maps = File("src/commonMain/composeResources/files/maps").listFiles()!!.filter { File(it, "map.json").exists() }.map { it.name }.sorted()
     private val font by lazy { Font(FontMgr.default.makeFromData(Data.makeFromBytes(File("src/commonMain/composeResources/font/ebgaramond_regular.ttf").readBytes()))!!, 100f) }
-    private fun strings(file: String): Map<String, String> =
-        Regex("<string name=\"([^\"]+)\">(.*?)</string>", RegexOption.DOT_MATCHES_ALL).findAll(File(file).readText()).associate { it.groupValues[1] to it.groupValues[2].replace("\\'", "'") }
-    private val en by lazy { strings("src/commonMain/composeResources/values/strings.xml") }
-    private val ru by lazy { en + strings("src/commonMain/composeResources/values-ru/strings.xml") }
-    private fun text(mapId: String, p: MapProvinceJson, lang: Map<String, String>): String {
-        val full = (if (mapId in PROVINCE_NAMES_MAPS) lang[provinceNameKey(p.id)] else null) ?: p.name
-        val short = lang[provinceShortKey(mapId, p.id)]?.let { mapOf(p.id to it) }.orEmpty()
-        return drawnProvinceLabel(p, full, short)
-    }
-    private fun widthEm(t: String, sea: Boolean) = font.measureTextWidth(t) / 100f + provinceLetterSpacingEm(sea) * t.length
+    private val en get() = NameInk.en
+    private val ru get() = NameInk.ru
+    private fun widthEm(t: String, sea: Boolean, mapId: String) = font.measureTextWidth(t) / 100f + provinceLetterSpacingEm(sea, mapId) * t.length
 
     private class Ink(val id: String, val box: ProvinceLabelLayout.Box)
 
@@ -76,10 +69,10 @@ class ProvinceLabelAuditTest {
             val scs = model.json.anchors.sc.map { (n, v) -> n to Offset(v[0], v[1]) }
             for (fs in listOf(1f, 1.3f, 2f, 2.6f)) for ((lang, strs) in listOf("en" to en, "ru" to ru)) {
                 val row = "$mapId $lang fs=$fs"
-                val texts = model.json.provinces.associate { it.id to text(mapId, it, strs) }
-                // The shorter forms the app draws where a province is too small (MapLabelTexts.shorterProvince).
-                val shorter = model.json.provinces.associate { it.id to shorterProvinceNames(texts.getValue(it.id), strs[provinceShortKey(mapId, it.id)]) }
-                val reqs = provinceLabelRequests(model, { texts.getValue(it.id) }, ::widthEm) { shorter.getValue(it.id) }
+                val names = model.json.provinces.associate { it.id to NameInk.drawingNames(mapId, it, strs) }
+                val texts = names.mapValues { it.value.first() }
+                val shorter = names.mapValues { it.value.drop(1) }
+                val reqs = provinceLabelRequests(model, { texts.getValue(it.id) }, { t, sea -> widthEm(t, sea, mapId) }) { shorter.getValue(it.id) }
                 val placed = ProvinceLabelLayout.place(reqs, provinceLabelObstacles(model), model.width.toFloat(), model.height.toFloat(), fitDp, fs)
                 // Each name measured in the form it is drawn in.
                 val formOf = placed.associate { it.id to it.form }
@@ -96,7 +89,7 @@ class ProvinceLabelAuditTest {
                     val r = req.getValue(p.id)
                     val b = font.measureText(t)
                     val adv = r.widthEm * 100f
-                    val ls = provinceLetterSpacingEm(r.sea) * 100f * (t.length - 1).coerceAtLeast(0)
+                    val ls = provinceLetterSpacingEm(r.sea, mapId) * 100f * (t.length - 1).coerceAtLeast(0)
                     val h = HALO_EM * 100f / 2f
                     p.id to floatArrayOf((b.left - adv / 2f - h) / 100f, (b.top + CAP_EM * 50f - h) / 100f, (b.right + ls - adv / 2f + h) / 100f, (b.bottom + CAP_EM * 50f + h) / 100f)
                 }
@@ -149,7 +142,7 @@ class ProvinceLabelAuditTest {
                 fun restInk(p: LabelPlacement): ProvinceLabelLayout.Box {
                     val t = if (p.form == 0) texts.getValue(p.id) else shorter.getValue(p.id)[p.form - 1]
                     val r = reqs.single { it.id == p.id }.withForm(p.form)
-                    return NameInk.box(NameInk.inkEm(t, r.sea, r.widthEm), p.size, p.center, p.angleDeg)
+                    return NameInk.box(NameInk.inkEm(t, r.sea, r.widthEm, mapId), p.size, p.center, p.angleDeg)
                 }
                 val issues = sortedSetOf<String>()
                 for (state in states) {
@@ -193,7 +186,7 @@ class ProvinceLabelAuditTest {
         File("build/reports").mkdirs()
         File("build/reports/province-labels-audit.txt").writeText(out.toString())
         println(out)
-        assertTrue(maps.size == 11, "maps: $maps")
+        assertTrue(maps.size == 13, "maps: $maps")
         assertTrue(failures.isEmpty(), "label audit:\n" + failures.joinToString("\n"))
     }
 

@@ -14,6 +14,9 @@ internal enum class MapContentLayer {
     /** Sea, province and power borders from the border tiles, crossfaded by the live zoom ([BorderLayer]). */
     Borders,
 
+    /** Fixed crossing symbols over the underlying map, beneath the pieces and orders. */
+    Crossings,
+
     /** Names, supply-centre marks and rings, unit tokens ([overlayLayers]). */
     Pieces,
 

@@ -10,6 +10,8 @@ appId: com.waltzofempires
 - tapOn:
     id: "power:${POWER}"
 - tapOn:
+    id: "btn:power-continue"
+- tapOn:
     id: "level:easy"
 - tapOn:
     id: "btn:start"

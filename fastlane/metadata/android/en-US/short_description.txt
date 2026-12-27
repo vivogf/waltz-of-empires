@@ -1,1 +1,1 @@
-Turn-based strategy of seven great powers, played offline against bots
+Turn-based strategy. Play solo, with friends, or in an online practice match.

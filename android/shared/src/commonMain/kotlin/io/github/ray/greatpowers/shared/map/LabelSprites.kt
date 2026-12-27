@@ -41,12 +41,12 @@ internal class SpritePages(val pages: List<ImageBitmap>, val sprites: List<Label
  * halo stroke [haloPx] wide, then the [ink] fill. [scale] is the size wanted over the size baked
  * ([quantizedPx]): the sprite is drawn that much larger.
  */
-internal class SpriteSource(val fill: TextLayoutResult, val haloPx: Float, val fontPx: Float, val ink: Color, val scale: Float = 1f)
+internal class SpriteSource(val fill: TextLayoutResult, val haloPx: Float, val fontPx: Float, val ink: Color, val scale: Float = 1f, val halo: Color = HaloPaper)
 
-/** Measures [text] for a sprite: [fontPx] pixels high, a paper halo [haloPx] wide under the ink. */
-internal fun TextMeasurer.spriteSource(text: String, style: TextStyle, fontPx: Float, haloPx: Float, ink: Color, scale: Float = 1f): SpriteSource =
+/** Measures [text] for a sprite: [fontPx] pixels high, a halo [haloPx] wide under the ink. */
+internal fun TextMeasurer.spriteSource(text: String, style: TextStyle, fontPx: Float, haloPx: Float, ink: Color, scale: Float = 1f, halo: Color = HaloPaper): SpriteSource =
     // Density 1: sp are pixels, so the bake does not depend on the screen's density or font scale.
-    SpriteSource(measure(text, style.copy(fontSize = fontPx.sp), density = UNIT_DENSITY), haloPx, fontPx, ink, scale)
+    SpriteSource(measure(text, style.copy(fontSize = fontPx.sp), density = UNIT_DENSITY), haloPx, fontPx, ink, scale, halo)
 
 /**
  * [px] rounded to a whole pixel (at least 1). Names baked at one of a few sizes share the glyphs
@@ -93,7 +93,7 @@ internal object SpriteBaker {
                 if (slot.page != page) continue
                 scope.draw(UNIT_DENSITY, LayoutDirection.Ltr, canvas, Size(image.width.toFloat(), image.height.toFloat())) {
                     val topLeft = Offset(slot.x + slot.pad, slot.y + slot.pad)
-                    drawText(s.fill, HaloPaper, topLeft, drawStyle = Stroke(width = s.haloPx, join = StrokeJoin.Round))
+                    drawText(s.fill, s.halo, topLeft, drawStyle = Stroke(width = s.haloPx, join = StrokeJoin.Round))
                     // Fill named, not left null: Android keeps the last draw style on the layout's paint.
                     drawText(s.fill, s.ink, topLeft, drawStyle = Fill)
                 }

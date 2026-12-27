@@ -17,13 +17,15 @@ appId: com.waltzofempires
 - tapOn:
     id: "power:France"
 - tapOn:
+    id: "btn:power-continue"
+- tapOn:
     id: "level:normal"
 - tapOn:
     id: "btn:start"
 - extendedWaitUntil:
     visible:
       id: "phase-label"
-      text: "Spring 1901 Movement"
+      text: "^Spring 1901$"
     timeout: 30000
 - waitForAnimationToEnd
 - takeScreenshot: 16k-02-game
@@ -44,7 +46,7 @@ appId: com.waltzofempires
 - extendedWaitUntil:
     visible:
       id: "phase-label"
-      text: "Fall 1901 Movement"
+      text: "^Fall 1901$"
     timeout: 120000
 - assertVisible:
     id: "unit:bur"
@@ -62,7 +64,7 @@ appId: com.waltzofempires
 - extendedWaitUntil:
     visible:
       id: "phase-label"
-      text: "(Fall 1901 Adjustment|Spring 1902 Movement)"
+      text: "^(Winter 1901 Adjustment|Spring 1902)$"
     timeout: 120000
 - waitForAnimationToEnd
 - takeScreenshot: 16k-02c-after-fall

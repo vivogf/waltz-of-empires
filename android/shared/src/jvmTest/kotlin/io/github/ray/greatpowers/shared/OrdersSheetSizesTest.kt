@@ -342,7 +342,7 @@ class OrdersSheetSizesTest {
     fun russianLocaleIsApplied() = runAt(TestScreen.PHONE, "ru") {
         val (_, scope) = open("f-start", ScenarioFakeEngine())
         val label = onNodeWithTag("phase-label").fetchSemanticsNode().config[SemanticsProperties.Text].joinToString()
-        assertEquals("Весна 1901 Ходы", label)
+        assertEquals("Весна 1901", label)
         scope.cancel()
     }
 }

@@ -11,6 +11,8 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
+import kotlin.math.abs
+import kotlin.math.sqrt
 
 /** Dark brown ink of borders, markers and labels. */
 val MapInk = Color(0xFF3B2A1A)
@@ -24,6 +26,11 @@ val MapSeaInk = Color(0xFF2E4A5C)
 /** Shown under the map's tiles until they load, and around a map without a table ([MapTable]). */
 val MapBackdrop = Color(0xFFCFC3A6)
 
+private const val SHIELD_X = 0.84f
+private const val SHIELD_TOP = 0.88f
+private const val SHIELD_SIDE = 0.06f
+private const val SHIELD_CONTROL = 0.66f
+
 /**
  * Unit-token outlines in unit space (radius 1, centred at the origin). Every animation frame
  * draws ~30 tokens; building these paths per frame re-generated ~200 segments on the UI thread
@@ -33,11 +40,11 @@ val MapBackdrop = Color(0xFFCFC3A6)
  */
 private object TokenShapes {
     val armyShield = Path().apply {
-        moveTo(-0.84f, -0.88f)
-        lineTo(0.84f, -0.88f)
-        lineTo(0.84f, 0.06f)
-        quadraticTo(0.84f, 0.66f, 0f, 1f)
-        quadraticTo(-0.84f, 0.66f, -0.84f, 0.06f)
+        moveTo(-SHIELD_X, -SHIELD_TOP)
+        lineTo(SHIELD_X, -SHIELD_TOP)
+        lineTo(SHIELD_X, SHIELD_SIDE)
+        quadraticTo(SHIELD_X, SHIELD_CONTROL, 0f, 1f)
+        quadraticTo(-SHIELD_X, SHIELD_CONTROL, -SHIELD_X, SHIELD_SIDE)
         close()
     }
 
@@ -82,6 +89,25 @@ private object TokenShapes {
 
 /** A token's outline grown by its ink edge (half the 0.18 stroke) and an anti-alias rim. */
 private const val TOKEN_OUTSIDE = 1.1f
+
+/** Distance to the visible outline on a unit ray pointing from the centre towards an arrow. */
+internal fun tokenEdge(fleet: Boolean, size: Float, ray: Offset): Float {
+    val r = size * 0.5f * TOKEN_OUTSIDE
+    if (fleet) return r
+    val x = abs(ray.x)
+    val y = ray.y
+    if (-y * SHIELD_X >= x * SHIELD_TOP) return r * SHIELD_TOP / -y
+    if (y * SHIELD_X <= x * SHIELD_SIDE) return r * SHIELD_X / x
+    // Intersect the ray with the rounded lower edge. Its Bezier parameter runs
+    // from the end of the vertical side to the bottom point. Mirror the left half.
+    val b = 2f * (SHIELD_CONTROL - SHIELD_SIDE)
+    val a = SHIELD_X * y + (1f - SHIELD_SIDE - b) * x
+    val c = SHIELD_X * y - SHIELD_SIDE * x
+    val t = 2f * c / (b * x + sqrt(b * b * x * x + 4f * a * c))
+    val px = SHIELD_X * (1f - t * t)
+    val py = SHIELD_SIDE + b * t + (1f - SHIELD_SIDE - b) * t * t
+    return r * (px * x + py * y)
+}
 
 /**
  * Draws [block] everywhere but on the unit token [size] pixels wide at [center], its ink edge
@@ -141,7 +167,7 @@ val NeutralCentre = Color(0xFFFFFCF0)
 // Radii of a supply-centre mark, in mark radii: owner colour and centre dot inside the ink edge;
 // the human's own centre adds a white ring up to OWN_WHITE in a dark frame up to PieceSizes.MARK_OWN.
 private const val MARK_FILL = 0.76f
-private const val MARK_DOT = 0.26f
+internal const val MARK_DOT = 0.26f
 private const val OWN_WHITE = 1.2f
 
 /**

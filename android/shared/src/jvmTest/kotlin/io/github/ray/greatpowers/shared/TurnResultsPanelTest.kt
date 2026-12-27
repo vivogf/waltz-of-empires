@@ -19,10 +19,12 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
@@ -232,7 +234,7 @@ class TurnResultsPanelTest {
         click("results-part:1")
         assertTrue("Дания: ничья → Англия" in text("results-shown"), text("results-shown"))
         click("btn:results-legend")
-        assertTrue(text("results-legend").startsWith("Стрелка — ход."), text("results-legend"))
+        assertEquals("Цвет — держава. Форма — приказ. Отступление розовое.", text("results-legend-rule"))
         o.scope.cancel()
     }
     // VAL-RES-005: no order entry while the results are open; Next and Back close it and entry works.
@@ -323,11 +325,15 @@ class TurnResultsPanelTest {
         whole(RESULTS_NEXT_TAG)
         whole(RESULTS_PANEL_TAG)
         whole("btn:results-legend")
+        whole("btn:results-orders")
         val next = onNodeWithTag(RESULTS_NEXT_TAG).fetchSemanticsNode().boundsInRoot
         assertTrue(next.height >= 48f * 2f - 0.5f, "Next under 48 dp: $next")
         val panel = onNodeWithTag(RESULTS_PANEL_TAG).fetchSemanticsNode().boundsInRoot
         assertTrue(next.bottom <= panel.bottom + 0.5f && next.top >= panel.top, "Next outside the strip: $next $panel")
         val last = tags("results-filter:").last()
+        // On wide screens only the trailing padding may be clipped, not the dot itself.
+        onNodeWithTag("results-filters").performTouchInput { swipeLeft() }
+        waitForIdle()
         onNodeWithTag(last).performScrollTo()
         whole(last)
         // Every filter is a whole touch target (review fix: the power dots were 32 dp wide).
@@ -336,7 +342,9 @@ class TurnResultsPanelTest {
             assertTrue(size.width >= 48 * 2 && size.height >= 48 * 2, "$t is $size")
         }
         // The row's cut edges fade: the start once it is scrolled, the end while more is to come.
-        assertEquals(true, chipsFade()[0], "no start fade at the end of the row at $fontScale $locale")
+        val filters = onNodeWithTag("results-filters").fetchSemanticsNode()
+        val range = filters.config[SemanticsProperties.HorizontalScrollAxisRange]
+        assertEquals(range.maxValue() > 0f, filters.config[ResultsChipsFadeKey][0], "filter fade at the last power at $fontScale $locale")
         // Review fix: tapping the last dot on and off again leaves the row where the finger is.
         val dot = onNodeWithTag(last).fetchSemanticsNode().boundsInRoot
         click(last)
@@ -348,7 +356,7 @@ class TurnResultsPanelTest {
         runOnUiThread { o.game.chooseResultsPart(2) }
         waitForIdle()
         wholeInRow("results-part:2", fontScale, locale)
-        // Back to the row's start (◀ comes before the phase chips).
+        // Back to the row's start.
         onNodeWithTag("results-chips").performTouchInput { swipeRight() }
         waitForIdle()
         click("results-part:0")
@@ -430,6 +438,82 @@ class TurnResultsPanelTest {
     @Test fun fitsSmallRu20() = fits("ru", 2f, TestScreen.SMALL)
     @Test fun fitsOppoEn20() = fits("en", 2f, TestScreen.OPPO_SAFE)
     @Test fun fitsShortRu20() = fits("ru", 2f, TestScreen.SHORT)
+
+    @Test
+    fun shortScreenShowsPrimaryFiltersAndNextWithoutScrollingPastThePhases() = runAt(TestScreen.SHORT, "ru", 1.3f) {
+        val o = open("f-multi")
+        try {
+            ready(o)
+            waitUntilAtLeastOneExists(hasTestTag(RESULTS_PANEL_TAG), 5_000)
+            val tags = listOf("results-filter:mine", "results-filter:all", "results-filter:contested", RESULTS_NEXT_TAG)
+            fun whole() {
+                for (tag in tags) {
+                    val n = onNodeWithTag(tag).fetchSemanticsNode()
+                    assertEquals(n.size.width.toFloat(), n.boundsInRoot.width, 0.5f, "$tag is clipped")
+                    assertEquals(n.size.height.toFloat(), n.boundsInRoot.height, 0.5f, "$tag is clipped")
+                }
+            }
+            whole()
+            click("results-filter:contested")
+            assertEquals(ResultsFilter.Contested, o.game.resultsView.value!!.filter)
+            whole()
+            click("btn:results-forward")
+            assertEquals(1, o.game.resultsView.value!!.part)
+            whole()
+            next()
+            assertFalse(exists(RESULTS_PANEL_TAG))
+        } finally {
+            o.scope.cancel()
+        }
+    }
+
+    private fun ComposeUiTest.cardScroll(card: String) = onNode(
+        hasAnyAncestor(hasTestTag(card)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange),
+        useUnmergedTree = true,
+    ).fetchSemanticsNode().config
+
+    private fun ComposeUiTest.scrollCard(card: String) {
+        val action = cardScroll(card)[SemanticsActions.ScrollBy].action!!
+        runOnIdle { action(0f, 120f) }
+        waitForIdle()
+        assertTrue(cardScroll(card)[SemanticsProperties.VerticalScrollAxisRange].value() > 0f, "$card did not scroll")
+    }
+
+    @Test
+    fun nextOrderStartsAtTheTitleOnAShortScreen() = runAt(TestScreen.SHORT, "ru", 2f) {
+        val o = open("f-multi")
+        try {
+            ready(o)
+            waitUntilAtLeastOneExists(hasTestTag(RESULTS_PANEL_TAG), 5_000)
+            click("results-filter:all")
+            click("btn:order-next")
+            assertTrue(o.game.resultsView.value!!.marks.size > 1)
+            scrollCard("results-order")
+            click("btn:order-next")
+            assertEquals(1, o.game.resultsView.value!!.selected)
+            assertEquals(0f, cardScroll("results-order")[SemanticsProperties.VerticalScrollAxisRange].value())
+        } finally {
+            o.scope.cancel()
+        }
+    }
+
+    @Test
+    fun nextConflictStartsAtTheFirstOrderOnAShortScreen() = runAt(TestScreen.SHORT, "ru", 2f) {
+        val o = open("f-multi")
+        try {
+            ready(o)
+            waitUntilAtLeastOneExists(hasTestTag(RESULTS_PANEL_TAG), 5_000)
+            click("results-filter:contested")
+            assertTrue(o.game.resultsView.value!!.conflicts.size > 1)
+            scrollCard("results-conflict")
+            click("btn:conflict-next")
+            assertEquals(1, o.game.resultsView.value!!.conflict)
+            assertEquals(0f, cardScroll("results-conflict")[SemanticsProperties.VerticalScrollAxisRange].value())
+        } finally {
+            o.scope.cancel()
+        }
+    }
+
     @Test fun fitsEmulatorRu13() = fits("ru", 1.3f, TestScreen.EMULATOR)
     @Test fun fitsEmulatorRu20() = fits("ru", 2f, TestScreen.EMULATOR)
     @Test fun fitsEmulatorEn20() = fits("en", 2f, TestScreen.EMULATOR)
@@ -491,6 +575,9 @@ class TurnResultsPanelTest {
         val france = onNodeWithTag("results-filter:France").fetchSemanticsNode()
         assertEquals(listOf("France"), france.config[SemanticsProperties.ContentDescription])
         assertEquals("Legend", onNodeWithTag("btn:results-legend").fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single())
+        click("btn:results-legend")
+        assertEquals("Colour shows the power. Shape shows the order. Retreats are pink.", text("results-legend-rule"))
+        onNodeWithText("A failed move has an open arrowhead.", substring = true).assertExists()
         val next = onNodeWithTag(RESULTS_NEXT_TAG).fetchSemanticsNode()
         assertEquals(Role.Button, next.config.getOrNull(SemanticsProperties.Role))
         assertEquals("Next", next.config[SemanticsProperties.Text].joinToString(" ") { it.text })

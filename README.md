@@ -5,25 +5,46 @@
 [Русская версия](README.ru.md)
 
 Waltz of Empires is a turn-based strategy game for Android about the seven great powers of Europe.
-You play one power, bots play the others. The game runs fully offline.
+In the offline game, you lead one power and bots play the others.
 Every turn all players write their orders at the same time: move, hold, support, convoy, retreat,
 build or disband. Then all orders resolve together. There is no luck: only good plans and
 well-timed alliances win.
 
-## In the game
+## Closed Google Play test
 
-| ![Home](fastlane/metadata/android/en-US/images/phoneScreenshots/5.png)<br>Home | ![New game](fastlane/metadata/android/en-US/images/phoneScreenshots/6.png)<br>New game |
+Version 0.3.0 offers 14 offline scenarios and 12 online scenarios. Play solo against bots
+without a connection. Open **Play online** to join a friend's game by invitation.
+The server operator approves installations that can create invitation rooms.
+The host starts with at least two people. Bots fill the empty seats and the invitation closes.
+There is no public room list.
+
+When the practice service is available, open **Play online** → **Practice match**.
+You play England in Classical Europe. France is an automated partner.
+Select **Start** when France is ready. Phases last five minutes. The practice room closes
+30 minutes after creation. Open **Practice match** again to resume a match in progress.
+
+The online game has encrypted group and private chat. Accept the chat rules before sending.
+New rooms use a short code. The app remembers each player's first chat key and rejects later changes.
+You can compare a player's 12-digit safety code outside the app. With a full invitation, the app
+checks the first keys using a shared secret.
+You can block another player in a game and report a player or a selected message.
+See the [Android guide](docs/friends-android.md) and [privacy policy](PRIVACY.md).
+
+## Screens from the offline game
+
+| ![Choose your power](fastlane/metadata/android/en-US/images/phoneScreenshots/2.png)<br>Choose your power | ![Plan your move](fastlane/metadata/android/en-US/images/phoneScreenshots/1.png)<br>Plan your move |
 | :---: | :---: |
-| ![Choose an order](fastlane/metadata/android/en-US/images/phoneScreenshots/2.png)<br>Choose an order | ![Review orders](fastlane/metadata/android/en-US/images/phoneScreenshots/4.png)<br>Review orders |
+| ![Sengoku in Japan](fastlane/metadata/android/en-US/images/phoneScreenshots/3.png)<br>Sengoku in Japan | ![Practice your first order](fastlane/metadata/android/en-US/images/phoneScreenshots/4.png)<br>Practice your first order |
 
 ## Maps and starting positions
 
-The release includes classic Europe and two duels. Select a map to enlarge it.
+The closed test includes classic Europe, two duels and the nine scenarios below.
+Select a map to enlarge it.
 
 | [![Classical](docs/gallery/classical.webp)](docs/gallery/classical.webp)<br>Classical | [![France vs Austria](docs/gallery/classical-fva.webp)](docs/gallery/classical-fva.webp)<br>France vs Austria | [![Germany vs Italy](docs/gallery/classical-gvi.webp)](docs/gallery/classical-gvi.webp)<br>Germany vs Italy |
 | :---: | :---: | :---: |
 
-### Nine more maps in debug builds only
+### Nine more scenarios
 
 | [![Cold War](docs/gallery/coldwar.webp)](docs/gallery/coldwar.webp)<br>Cold War | [![Ancient Mediterranean](docs/gallery/ancientmediterranean.webp)](docs/gallery/ancientmediterranean.webp)<br>Ancient Mediterranean | [![Fall of the American Empire · Civil War](docs/gallery/civilwar.webp)](docs/gallery/civilwar.webp)<br>American Civil War |
 | :---: | :---: | :---: |
@@ -32,24 +53,38 @@ The release includes classic Europe and two duels. Select a map to enlarge it.
 
 In Civil War, players place their first units in the opening build phase.
 
+### Veyrnel and Sengoku
+
+[Veyrnel](scripts/veyrnel/) is a fictional six-power map.
+[Sengoku](scripts/sengoku8/) is an eight-clan game in Japan.
+Both are available for solo play. All 12 other scenarios can also be played online.
+
 ## Features
 
 - Bots on three levels: easy, normal and hard.
-- A map drawn for the game: terrain up close, a paper map from afar, smooth zoom up to 4x.
+- Zoom in from the paper map to see terrain. Manual zoom reaches 8×.
+- Each supply centre, its occupant and the moves to and from it share one anchor. Fleets keep their selected coast.
+- Orders use the issuing power's colour. Opposing moves follow separate arcs.
+- A dashed support ends in a dot on the move or a ring around a unit that holds.
+- Long dashes trace an army crossing by sea. Dots and an anchor identify the convoying fleet.
+- A pink double arrow marks a retreat. The unit keeps its power's colour on a pink disc.
 - The map fills the whole screen; menus and orders are glass cards over it.
 - Tap a unit: an arc of buttons offers only its legal orders, and the targets glow on the map.
 - Turn animation: moves, bounces, dislodgements, builds and new owners of supply centres.
   You can skip it.
 - Autosave after every phase, a list of saved games and Continue.
 - A short tutorial on a small map.
+- The closed-test build includes a menu waltz, four gameplay tracks and cues for phase changes,
+  builds, battles, victory and defeat. Music and effects have separate switches.
 - Text size setting, colour-blind patterns for every power, TalkBack labels.
-- English and Russian. Landscape orientation only.
+- English and Russian. Android supports portrait and landscape.
 
-No ads, no in-app purchases, no tracking. The app does not request network access.
+No ads, in-app purchases or advertising trackers. The Google Play build connects for online games.
 
 ## Install
 
-- **F-Droid:** planned. The build recipe is in [`fdroid/`](fdroid/).
+- **Google Play closed test:** join through the test organiser. An in-game invitation joins a match after installation.
+- **F-Droid:** the offline build recipe is in [`fdroid/`](fdroid/).
 - **From source:** see below.
 
 ## Build from source
@@ -65,7 +100,12 @@ bash scripts/bind-core.sh        # build the Go core into android/androidApp/lib
 cd android && ./gradlew :androidApp:assembleDebug
 ```
 
-The APK appears in `android/androidApp/build/outputs/apk/debug/`.
+The offline APK appears in `android/androidApp/build/outputs/apk/debug/`. The public source tree
+omits the ten recordings and builds without sound. See [Android soundtrack](docs/DEVELOPMENT.md#android-soundtrack)
+for a silent Play build and the ten filenames for adding your own authorized recordings locally.
+For the closed-test package, see the [release checklist](docs/RELEASE.md).
+
+See the [development guide](docs/DEVELOPMENT.md) for UI testing.
 
 ## How it is built
 
@@ -73,7 +113,7 @@ The APK appears in `android/androidApp/build/outputs/apk/debug/`.
 |---|---|
 | [`core/`](core/) | Go engine: rules (through godip), bots, saves. JSON in, JSON out. |
 | [`android/`](android/) | The app: Compose Multiplatform UI and the bridge to the core. |
-| [`mapgen/`](mapgen/) | Python pipeline that draws the map art from public-domain geodata. |
+| [Map generators](scripts/) | Python code that draws maps from public-domain geodata and original board designs. |
 | [`third_party/godip/`](third_party/godip/) | Vendored copy of the godip rules engine. |
 
 ## License
@@ -88,7 +128,8 @@ or any later version (AGPL-3.0-or-later): the generated map graphs in
 [LICENSES/AGPL-3.0-or-later.txt](LICENSES/AGPL-3.0-or-later.txt). The app combines them with the
 GPL-3.0-only code, as GPLv3 section 13 allows, and is distributed under GPL-3.0-only together with
 AGPL-3.0-or-later for those parts. The extra AGPL terms cover users who interact with the program
-over a network; the app runs offline and offers no network service.
+over a network. See the [server guide](core/cmd/friends/) for online games.
+The soundtrack has separate terms. See [THIRD_PARTY.md](THIRD_PARTY.md).
 
 ## Credits
 

@@ -36,7 +36,7 @@ appId: com.waltzofempires
           text: "Шаг 1 из 6"
       - assertVisible:
           id: "phase-label"
-          text: "Весна 1901 Ходы"
+          text: "^Весна 1901$"
 - runFlow:
     when:
       true: ${LANGUAGE != "ru"}
@@ -49,7 +49,7 @@ appId: com.waltzofempires
           text: "Step 1 of 6"
       - assertVisible:
           id: "phase-label"
-          text: "Spring 1901 Movement"
+          text: "^Spring 1901$"
 - assertVisible:
     id: "coach-mark"
 - assertNotVisible:
@@ -176,7 +176,7 @@ appId: com.waltzofempires
     timeout: 60000
 - assertVisible:
     id: "phase-label"
-    text: "(Fall|Осень) 1901 (Movement|Ходы)"
+    text: "^(Fall|Осень) 1901$"
 - assertVisible:
     id: "tutorial:title"
     text: "(The turn is resolved|Ход выполнен)"

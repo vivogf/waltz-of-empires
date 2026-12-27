@@ -71,7 +71,7 @@ class FullGameUiTest {
         val started = SystemClock.elapsedRealtime()
         val phases = StringBuilder()
         var cycles = 0
-        while (d.tags("game-over").isEmpty() && !d.text("phase-label").contains("Spring 1905")) {
+        while (d.tags("game-over").isEmpty() && d.text("phase-label") != "Spring 1905") {
             assertTrue("Full game exceeded 15 minutes", SystemClock.elapsedRealtime() - started < 900_000)
             assertTrue("Unexpected phase loop", cycles++ < 40)
             val phase = d.text("phase-label")
@@ -105,14 +105,14 @@ class FullGameUiTest {
             phases.append("$phase: $entered explicit UI orders\n")
             advance(d)
         }
-        assertTrue(d.tags("game-over").isNotEmpty() || d.text("phase-label") == "Spring 1905 Movement")
+        assertTrue(d.tags("game-over").isNotEmpty() || d.text("phase-label") == "Spring 1905")
         TestOutput.write("val-ord-033-phases.txt", phases.toString())
         TestOutput.screenshot("val-ord-033-final")
     }
 
     private fun firstReady(power: String, own: String, foreign: String) = play { d ->
         start(d, power)
-        assertEquals("Spring 1901 Movement", d.text("phase-label"))
+        assertEquals("Spring 1901", d.text("phase-label"))
         tap("unit:$foreign")
         assertTrue("Foreign unit offered orders", d.tags("order-type:").isEmpty())
         tap("unit:$own")
@@ -120,7 +120,7 @@ class FullGameUiTest {
         d.click("order-type:Hold")
         assertTrue(own in d.tags("order-row:"))
         advance(d)
-        assertEquals("Fall 1901 Movement", d.text("phase-label"))
+        assertEquals("Fall 1901", d.text("phase-label"))
         TestOutput.screenshot("cross-002-$power-after")
     }
 

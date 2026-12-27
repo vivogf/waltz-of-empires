@@ -27,10 +27,11 @@ internal class OverlayContent(
 
 /** The overlay of [model] for territory [control], with the colour-blind [patterns] (empty when off). */
 internal fun overlayContent(model: MapModel, control: Map<String, String>, patterns: Map<String, String>): OverlayContent {
+    val opacity = if (model.painted && patterns.isEmpty()) 0.23f else FILL_ALPHA
     val fills = control.mapNotNull { (id, nation) ->
         val path = model.ownerFillPath(id)
         val colour = model.powerColors[nation]
-        if (path != null && colour != null) path to colour.copy(alpha = FILL_ALPHA) else null
+        if (path != null && colour != null) path to colour.copy(alpha = opacity) else null
     }
     val patternFills = if (patterns.isEmpty()) emptyList() else control.mapNotNull { (id, nation) ->
         val path = model.ownerFillPath(id)

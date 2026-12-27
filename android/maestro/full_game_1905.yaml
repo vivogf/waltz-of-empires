@@ -14,6 +14,8 @@ appId: com.waltzofempires
 - tapOn:
     id: "power:England"
 - tapOn:
+    id: "btn:power-continue"
+- tapOn:
     id: "level:random"
 - tapOn:
     id: "btn:start"
@@ -53,7 +55,7 @@ appId: com.waltzofempires
                       index: ${output.unitIndex}
                   - runFlow:
                       when:
-                        true: ${output.previousPhase.indexOf("Movement") >= 0}
+                        true: ${/^(Spring|Fall) [0-9]+$/.test(output.previousPhase)}
                       commands:
                         - assertVisible:
                             id: "order-type:.*"
@@ -105,7 +107,7 @@ appId: com.waltzofempires
             - extendedWaitUntil:
                 notVisible:
                   id: "phase-label"
-                  text: ${output.previousPhase}
+                  text: "^${output.previousPhase}$"
                 timeout: 60000
             - runFlow:
                 when:
@@ -129,7 +131,7 @@ appId: com.waltzofempires
           when:
             visible:
               id: "phase-label"
-              text: "Spring 1905 Movement"
+              text: "^Spring 1905$"
           commands:
             - evalScript: ${output.done = true}
       - runFlow:

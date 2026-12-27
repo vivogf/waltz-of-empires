@@ -21,7 +21,7 @@ import kotlin.math.sin
  * its powers pairwise different patterns (mapgen checks it), so a pattern, and the unit mark
  * drawn from it ([drawPowerMark]), names one power of the map without colour.
  */
-val TERRITORY_PATTERNS = listOf("diag", "hstripe", "vstripe", "cross", "dots", "grid", "checker")
+val TERRITORY_PATTERNS = listOf("diag", "hstripe", "vstripe", "cross", "dots", "grid", "checker", "backdiag")
 
 /** Colour-blind mode: territory patterns and power marks on units. Off unless the app sets it. */
 val LocalColorBlind = compositionLocalOf { false }
@@ -67,6 +67,7 @@ fun DrawScope.drawTerritoryPattern(pattern: String, bounds: Rect, step: Float, s
     when (pattern) {
         "hstripe" -> drawPath(horizontal, color, style = line)
         "vstripe" -> drawPath(vertical, color, style = line)
+        "backdiag" -> drawPath(falling, color, style = line)
         "grid" -> { drawPath(horizontal, color, style = line); drawPath(vertical, color, style = line) }
         "cross" -> { drawPath(rising, color, style = line); drawPath(falling, color, style = line) }
         "dots" -> {
@@ -121,6 +122,7 @@ fun DrawScope.drawPowerMark(pattern: String, center: Offset, radius: Float) {
             drawLine(MapInk, at(0.8f, -0.8f), at(-0.8f, 0.8f), bar.width)
         }
         "dots" -> drawCircle(MapInk, s * 0.62f, center)
+        "backdiag" -> drawPath(polygon(listOf(at(-0.9f, -0.7f), at(0.9f, -0.7f), at(0f, 0.95f))), MapInk)
         "grid" -> {
             drawLine(MapInk, at(-1f, 0f), at(1f, 0f), bar.width)
             drawLine(MapInk, at(0f, -1f), at(0f, 1f), bar.width)

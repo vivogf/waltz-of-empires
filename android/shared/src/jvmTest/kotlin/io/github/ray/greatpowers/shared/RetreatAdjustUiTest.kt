@@ -24,7 +24,12 @@ import io.github.ray.greatpowers.shared.map.MAP_TAG
 import io.github.ray.greatpowers.shared.map.MapOrdersKey
 import io.github.ray.greatpowers.shared.map.MapTargetsKey
 import io.github.ray.greatpowers.shared.map.MapTilesPendingKey
+import io.github.ray.greatpowers.shared.engine.CoreJson
+import io.github.ray.greatpowers.shared.model.OrderTreeDto
+import io.github.ray.greatpowers.shared.model.PhaseDto
 import io.github.ray.greatpowers.shared.model.StateDto
+import io.github.ray.greatpowers.shared.testing.FakeCoreEngine
+import io.github.ray.greatpowers.shared.testing.Fixtures
 import io.github.ray.greatpowers.shared.testing.ScenarioFakeEngine
 import io.github.ray.greatpowers.shared.testing.Scenarios
 import io.github.ray.greatpowers.shared.testing.runAt
@@ -42,6 +47,7 @@ import io.github.ray.greatpowers.shared.ui.HomeStateHolder
 import io.github.ray.greatpowers.shared.ui.AppMode
 import io.github.ray.greatpowers.shared.ui.NewGameStep
 import io.github.ray.greatpowers.shared.ui.Overlay
+import io.github.ray.greatpowers.shared.ui.RemoteTurn
 import io.github.ray.greatpowers.shared.ui.RESULTS_NEXT_TAG
 import io.github.ray.greatpowers.shared.ui.RESULTS_PANEL_TAG
 import kotlinx.coroutines.CoroutineScope
@@ -139,7 +145,7 @@ class RetreatAdjustUiTest {
     fun retreatPhaseOrdersOnlyTheDislodgedUnit() = runAt {
         val o = open("f-retreat")
         assertEquals("Fall 1901 Retreat", text("phase-label"))
-        assertEquals("Tap a dislodged unit (on a red disc) on the map.", sheetText("order-prompt"))
+        assertEquals("Tap a dislodged unit (on a pink disc) on the map.", sheetText("order-prompt"))
         assertEquals("A dislodged unit without an order is disbanded.", sheetText("phase-hint"))
         assertEquals("No orders yet.", sheetText("orders-empty"))
         // The English army and the German army that took its place both have their own node.
@@ -158,7 +164,7 @@ class RetreatAdjustUiTest {
         // unit to order: only selects the province and points at the dislodged unit.
         tap("unit:hol")
         assertEquals(emptySet(), tags("order-type:"))
-        assertEquals("Holland: tap the dislodged unit on the red disc to order it.", sheetText("order-prompt"))
+        assertEquals("Holland: tap the dislodged unit on the pink disc to order it.", sheetText("order-prompt"))
         tap("province:hol")
         assertEquals(emptySet(), tags("order-type:"))
         assertTrue(o.game.orders.value.orders.isEmpty())
@@ -233,7 +239,7 @@ class RetreatAdjustUiTest {
     @Test
     fun buildArmyOnInlandHomeCentre() = runAt {
         val o = open("f-build")
-        assertEquals("Fall 1901 Adjustment", text("phase-label"))
+        assertEquals("Winter 1901 Adjustment", text("phase-label"))
         assertEquals("Builds: 0 of 2. Unused builds are waived.", sheetText("phase-hint"))
         for (inland in listOf("war", "mos")) {
             tap("province:$inland")
@@ -310,7 +316,8 @@ class RetreatAdjustUiTest {
         assertEquals(5, russia.size, russia.toString())
         assertTrue("A mos" in russia)
         assertTrue(russia.none { it.substringAfter(' ').substringBefore('/') in setOf("stp", "war", "sev") }, russia.toString())
-        assertEquals("Spring 1902 Movement", text("phase-label"))
+        click(RESULTS_NEXT_TAG)
+        assertEquals("Spring 1902", text("phase-label"))
         o.scope.cancel()
     }
 
@@ -320,7 +327,8 @@ class RetreatAdjustUiTest {
         readyAndWait(o)
         assertEquals(listOf(emptyList<List<String>>()), o.engine.submitted)
         assertEquals(4, o.state.unitsOf("Russia").size)
-        assertEquals("Spring 1902 Movement", text("phase-label"))
+        click(RESULTS_NEXT_TAG)
+        assertEquals("Spring 1902", text("phase-label"))
         o.scope.cancel()
     }
 
@@ -328,7 +336,7 @@ class RetreatAdjustUiTest {
     @Test
     fun disbandsAreCappedAtMustDisband() = runAt {
         val o = open("f-disband")
-        assertEquals("Fall 1901 Adjustment", text("phase-label"))
+        assertEquals("Winter 1901 Adjustment", text("phase-label"))
         assertEquals(2, Scenarios.tree("f-disband").mustDisband)
         assertEquals("Disbands: 0 of 2. Missing disbands are chosen by the rules.", sheetText("phase-hint"))
         tap("unit:gal"); click("order-type:Disband")
@@ -428,24 +436,58 @@ class RetreatAdjustUiTest {
     }
 
     @Test
-    fun gameOverYearCapDraw() = gameOver("f-cap", "draw", "Draw")
+    fun gameOverYearCapDraw() = gameOver("f-cap", "draw", "Draw: the last year of the game has been played.")
+
+    @Test
+    fun onlineDrawIn1901ShowsNeutralResult() = runAt {
+        val state = CoreJson.decodeFromString<StateDto>(Fixtures.read("state_classical_england_s1901m.json"))
+            .copy(finished = true, draw = true)
+        val legal = CoreJson.decodeFromString<OrderTreeDto>(Fixtures.read("legal_orders_classical_england_s1901m.json"))
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val game = GameStateHolder(
+                GameRepository(FakeCoreEngine()), scope,
+                remote = RemoteTurn(state, legal, last = null, editable = false) {},
+            )
+            setContent { MaterialTheme { Surface { GamePlayScreen(game, Modifier.fillMaxSize(), onHome = {}, onNewGame = {}) } } }
+            waitUntilAtLeastOneExists(hasTestTag("game-over"), 10_000)
+            val banner = onNodeWithTag("game-over").fetchSemanticsNode()
+            assertEquals("draw", banner.config[GameResultKey])
+            assertEquals(listOf("Game over · 1901", "Draw"), banner.config[SemanticsProperties.Text].map { it.text })
+        } finally {
+            scope.cancel()
+        }
+    }
 
     @Test
     fun gameOverHumanEliminated() = gameOver("f-elim", "eliminated:Austria", "Austria is eliminated")
 
-    // Adjustment phases use one season word: the core's ("Fall") in F-BUILD and F-DISBAND alike.
+    @Test
+    fun activeConstructionShowsWinterWithoutChangingTheOrderPhase() = runAt(locale = "ru") {
+        val o = open("f-build")
+        try {
+            assertEquals("Зима 1901 Строительство", text("phase-label"))
+            val adjustment = PhaseDto(1901, "Fall", "Adjustment")
+            assertEquals(adjustment, o.state.phase)
+            assertEquals(adjustment, o.game.orders.value.entry?.tree?.phase)
+        } finally {
+            o.scope.cancel()
+        }
+    }
+
+    // The HUD labels the same adjustment phase in winter for builds and disbands.
     @Test
     fun adjustmentPhaseLabelIsTheSameInEveryAdjustmentPhase() = runAt {
         val o = open("f-build")
-        assertEquals("Fall 1901 Adjustment", text("phase-label"))
+        assertEquals("Winter 1901 Adjustment", text("phase-label"))
         o.game.load(Scenarios.save("f-disband"))
         waitUntil(timeoutMillis = 5_000) { o.game.orders.value.entry?.tree?.nation == "Austria" }
         waitForIdle()
-        assertEquals("Fall 1901 Adjustment", text("phase-label"))
+        assertEquals("Winter 1901 Adjustment", text("phase-label"))
         o.game.load(Scenarios.save("f-elim"))
         waitUntil(timeoutMillis = 5_000) { o.game.orders.value.entry?.tree?.mustDisband == 1 }
         waitForIdle()
-        assertEquals("Fall 1901 Adjustment", text("phase-label"))
+        assertEquals("Winter 1901 Adjustment", text("phase-label"))
         o.scope.cancel()
     }
 }

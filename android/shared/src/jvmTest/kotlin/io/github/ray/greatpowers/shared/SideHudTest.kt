@@ -920,4 +920,30 @@ class SideHudTest {
             o.scope.cancel()
         }
     }
+
+    @Test
+    fun returningOrderLineLeavesTheChannelTappableWithoutASecondPan() = runAt(TestScreen.SHORT, "ru", fontScale = 2f) {
+        val o = open(HudPrefs(orderLabels = true), camera = true)
+        try {
+            runOnIdle { o.game.selectUnit("lon") }
+            waitUntilAtLeastOneExists(hasTestTag("order-type:Move"), 5_000)
+            mainClock.advanceTimeBy(1_000)
+            waitForIdle()
+            assertFalse(has("order-line-glass"))
+            val from = bounds("unit:lon")
+            onNodeWithTag("order-type:Move").performClick()
+            waitUntilAtLeastOneExists(hasTestTag("order-line-glass"), 5_000)
+            mainClock.advanceTimeBy(1_000)
+            waitForIdle()
+            val at = onNodeWithTag("target:eng", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.center
+            assertFalse(bounds("order-line-glass").contains(at), "The prompt covers the Channel")
+            assertEquals(from, bounds("unit:lon"))
+            val tap = at - bounds(MAP_TAG).topLeft
+            onNodeWithTag(MAP_TAG).performTouchInput { click(tap) }
+            waitForIdle()
+            assertEquals(listOf("lon", "Move", "eng"), o.game.orders.value.orders["lon"])
+        } finally {
+            o.scope.cancel()
+        }
+    }
 }

@@ -104,7 +104,7 @@ class AnimationFrameTest {
         driver.nextIfResults()
         val readyAfter = rule.onNodeWithTag("btn:ready").fetchSemanticsNode()
         assertTrue("ready stayed disabled", readyAfter.config.getOrNull(SemanticsProperties.Disabled) == null)
-        assertEquals("Fall 1901 Movement", driver.text("phase-label"))
+        assertEquals("Fall 1901", driver.text("phase-label"))
         rule.onNodeWithTag("unit:wal").assertExists()
         saveNode("screen:game", "anim-002-final")
     }
@@ -259,7 +259,7 @@ class AnimationFrameTest {
             assertTrue("$name skip vs reload $skipRatio", skipRatio <= 0.001f)
             assertUnitsMatchState()
             if (name == "f-convoy-sc") {
-                assertEquals("Fall 1901 Adjustment", driver.text("phase-label"))
+                assertEquals("Winter 1901 Adjustment", driver.text("phase-label"))
                 rule.onNodeWithTag("unit:nwy").assertExists()
                 assertEquals("England", ready().game.control["nwy"])
             }
@@ -278,7 +278,7 @@ class AnimationFrameTest {
         assertTrue("skip appeared with animation off", !skipVisible())
         waitIdleBoard()
         val first = saveNode("screen:game", "anim-019-first")
-        assertEquals("Fall 1901 Movement", driver.text("phase-label"))
+        assertEquals("Fall 1901", driver.text("phase-label"))
         rule.onNodeWithTag("unit:wal").assertExists()
         assertUnitsMatchState()
         val save = runBlocking { app().repository.save(ready().gameId) }

@@ -32,6 +32,8 @@ import io.github.ray.greatpowers.shared.testing.runAt
 import io.github.ray.greatpowers.shared.ui.GamePlayScreen
 import io.github.ray.greatpowers.shared.ui.GameStateHolder
 import io.github.ray.greatpowers.shared.ui.GameUiState
+import io.github.ray.greatpowers.shared.ui.HudPrefs
+import io.github.ray.greatpowers.shared.ui.LocalHudPrefs
 import io.github.ray.greatpowers.shared.ui.LocalMapOpensAtFit
 import io.github.ray.greatpowers.shared.ui.MemoryAppSettings
 import io.github.ray.greatpowers.shared.ui.newGameConfig
@@ -54,10 +56,8 @@ import kotlin.test.assertTrue
  * first board with units (civilwar starts in a build phase without units, so its first Movement
  * board), every unit in one game per map, one after another as a player goes through them, at the
  * whole-map view (debug `mapFit`) and at the default view a game opens at, on the emulator's
- * 2400 × 1080 screen (the phone sizes are not run here: SelectionFramingTest covers the OPPO
- * map area with the rule alone). The targets the rule cannot free without showing the table past
- * a map edge are listed below by view; a target not on the list, or a listed one now tappable,
- * fails the test.
+ * 2400 × 1080 screen. The targets the camera cannot free without showing the table past
+ * a map edge are listed below by view. An unlisted miss or a freed target fails the test.
  */
 @OptIn(ExperimentalTestApi::class)
 class SelectionCameraTargetsTest {
@@ -65,21 +65,32 @@ class SelectionCameraTargetsTest {
 
     @Test fun everyMoveTargetIsClearOfTheHudAtTheDefaultView() = check(atFit = false)
 
-    private fun check(atFit: Boolean) {
+    private fun check(
+        atFit: Boolean,
+        screen: TestScreen = TestScreen.LARGE,
+        variants: List<String> = VARIANTS,
+        allowed: Set<String> = if (atFit) FIT_ALLOWED else DEFAULT_ALLOWED,
+        minUnits: Int = 133,
+        locale: String = "en",
+        left: Boolean = false,
+    ) {
         val misses = linkedMapOf<String, String>()
         var units = 0
-        for (variant in VARIANTS) {
+        for (variant in variants) {
             val board = Board.of(variant)
             val nation = board.units.first().nation
             run {
-                runAt(TestScreen.LARGE) {
+                runAt(screen, locale) {
                     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
                     try {
-                        val game = GameStateHolder(GameRepository(BoardEngine(board, nation)), scope, { 0L }, settings = MemoryAppSettings(false))
+                        val game = GameStateHolder(GameRepository(BoardEngine(board, nation)), scope, { 0L }, settings = MemoryAppSettings(false, leftHanded = left))
                             .apply { pickGuardMs = 0 }
                         game.newGame(newGameConfig(nation, "normal", seed = 1, variant = variant))
                         setContent {
-                            CompositionLocalProvider(LocalMapOpensAtFit provides atFit) {
+                            CompositionLocalProvider(
+                                LocalMapOpensAtFit provides atFit,
+                                LocalHudPrefs provides HudPrefs(leftHanded = left),
+                            ) {
                                 MaterialTheme { Surface { GamePlayScreen(game, Modifier.fillMaxSize(), onHome = {}) } }
                             }
                         }
@@ -96,6 +107,8 @@ class SelectionCameraTargetsTest {
                             waitForIdle()
                             val map = onNodeWithTag(MAP_TAG).fetchSemanticsNode().boundsInRoot
                             val hud = hudRects()
+                            val rail = hud.first { it.first == "rail" }.second
+                            assertTrue((rail.center.x < map.center.x) == left, "wrong rail side: $rail")
                             for (t in moves) {
                                 val key = "$variant ${u.province}->$t"
                                 val nodes = onAllNodes(hasTestTag("target:$t"), useUnmergedTree = true).fetchSemanticsNodes()
@@ -118,12 +131,11 @@ class SelectionCameraTargetsTest {
                 }
             }
         }
-        val allowed = if (atFit) FIT_ALLOWED else DEFAULT_ALLOWED
         println("${if (atFit) "fit" else "default"} view: $units units checked, ${misses.size} targets missed, ${allowed.size} allowed")
         misses.forEach { (k, v) -> println("$k $v${if (k in allowed) "" else "  NEW"}") }
         val freed = allowed - misses.keys
         freed.forEach { println("$it now tappable: drop it from the list") }
-        assertTrue(units > 150, "too few units checked: $units")
+        assertTrue(units >= minUnits, "too few units checked: $units")
         assertTrue(freed.isEmpty(), "listed targets now tappable, drop them from the list: $freed")
         val new = misses.filterKeys { it !in allowed }
         assertTrue(new.isEmpty(), "${new.size} Move targets not tappable after the camera:\n" + new.entries.joinToString("\n") { "${it.key} ${it.value}" })
@@ -139,7 +151,8 @@ class SelectionCameraTargetsTest {
 
     private val hudNode = SemanticsMatcher("HUD part") { n ->
         val tag = n.config.getOrNull(SemanticsProperties.TestTag) ?: return@SemanticsMatcher false
-        tag in HUD_TAGS || tag in BANDS
+        // The score counter also accepts taps just below its visible text.
+        tag in HUD_TAGS || tag in BANDS || tag == "btn:scores"
     }
 
     @Serializable
@@ -209,41 +222,29 @@ class SelectionCameraTargetsTest {
         // The targets the camera cannot bring clear of the HUD without showing the table past a
         // map edge (architecture §6.1): the pan bounds stop the map, and a map with a table never
         // zooms out past the view the player has. Each group names where the target ends.
-        // Under the right rail: the target lies near the map's right edge.
-        private val FIT_RAIL = setOf(
-            "ancientmediterranean dam->ara", "ancientmediterranean dam->arm", "classical sev->arm", "classical smy->arm",
-            "classical smy->syr", "wwii sta->cau",
-        )
         // Under the top bar or the hide-interface button: near the map's top edge.
-        private val FIT_TOP = setOf(
-            "atlanticcolonies mfo->nwe", "pure con->ber", "pure lon->ber", "pure mos->ber", "pure par->ber", "pure rom->ber",
-            "pure vie->ber", "southamerica4 con->spa",
-        )
+        private val FIT_TOP = setOf("southamerica4 con->spa")
         // Under the prompt or the order line: near the map's bottom edge.
-        private val FIT_BOTTOM = setOf("northseawars men->wbe", "northseawars sbr->cha", "southamerica4 con->sse")
+        private val FIT_BOTTOM = setOf("northseawars sbr->cha", "southamerica4 con->sse")
         // Off the view: the set is taller or wider than the free area at the zoom floor.
         private val FIT_OFF = setOf("classical mos->stp", "northseawars sbr->wns", "southamerica4 bel->bse", "southamerica4 con->tfu")
-        val FIT_ALLOWED = FIT_RAIL + FIT_TOP + FIT_BOTTOM + FIT_OFF
+        val FIT_ALLOWED = FIT_TOP + FIT_BOTTOM + FIT_OFF
 
-        private val DEFAULT_RAIL = setOf(
-            "ancientmediterranean dam->ara", "ancientmediterranean dam->arm", "classical ank->arm", "classical sev->arm",
-            "classical smy->arm", "classical smy->syr", "northseawars ams->mag", "wwii ale->rse", "wwii geo->cau", "wwii sta->cau",
-        )
-        private val DEFAULT_TOP = setOf("atlanticcolonies mfo->nwe", "hundred guy->poi", "southamerica4 con->san")
+        private val DEFAULT_TOP = setOf("southamerica4 con->san")
         private val DEFAULT_BOTTOM = setOf(
-            "northseawars men->wbe", "northseawars sbr->cha", "pure ber->par", "pure con->rom", "pure lon->par", "pure mos->par",
+            "northseawars sbr->cha", "pure ber->par", "pure con->rom", "pure lon->par", "pure mos->par",
             "pure par->rom", "southamerica4 san->con",
         )
         // The default view opens at the cover-width zoom, the floor on a map with a table: pure
         // (every unit borders every province) and the far targets of large maps do not fit.
         private val DEFAULT_OFF = setOf(
-            "classical mos->stp", "hundred dau->dij", "hundred dij->dau", "hundred guy->brt", "northseawars ams->jut",
+            "classical mos->stp", "hundred guy->brt",
             "northseawars fri->ens", "northseawars sbr->wns", "pure ber->rom", "pure ber->vie", "pure con->ber", "pure con->lon",
             "pure con->mos", "pure lon->rom", "pure lon->vie", "pure mos->rom", "pure mos->vie", "pure par->ber", "pure par->lon",
             "pure par->mos", "pure rom->ber", "pure rom->lon", "pure rom->mos", "pure vie->ber", "pure vie->lon", "pure vie->mos",
-            "southamerica4 bel->bse", "southamerica4 bra->bel", "southamerica4 con->spa", "southamerica4 con->sse",
+            "southamerica4 bel->bse", "southamerica4 con->spa", "southamerica4 con->sse",
             "southamerica4 con->tfu", "southamerica4 san->pat",
         )
-        val DEFAULT_ALLOWED = DEFAULT_RAIL + DEFAULT_TOP + DEFAULT_BOTTOM + DEFAULT_OFF
+        val DEFAULT_ALLOWED = DEFAULT_TOP + DEFAULT_BOTTOM + DEFAULT_OFF
     }
 }

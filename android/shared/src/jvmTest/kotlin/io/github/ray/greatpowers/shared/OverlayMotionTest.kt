@@ -23,7 +23,7 @@ import io.github.ray.greatpowers.shared.map.MapTilesPendingKey
 import io.github.ray.greatpowers.shared.testing.FakeCoreEngine
 import io.github.ray.greatpowers.shared.testing.ScenarioFakeEngine
 import io.github.ray.greatpowers.shared.testing.TestScreen
-import io.github.ray.greatpowers.shared.testing.TutorialFakeEngine
+import io.github.ray.greatpowers.shared.testing.ClassicalTutorialFakeEngine
 import io.github.ray.greatpowers.shared.testing.runAt
 import io.github.ray.greatpowers.shared.ui.AppMode
 import io.github.ray.greatpowers.shared.ui.AppNavigator
@@ -250,7 +250,7 @@ class OverlayMotionTest {
     fun coachMark() = runAt {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         try {
-            val repo = GameRepository(TutorialFakeEngine())
+            val repo = GameRepository(ClassicalTutorialFakeEngine())
             val home = HomeStateHolder(repo, scope)
             val navigator = AppNavigator()
             val settings = MemoryAppSettings(false)

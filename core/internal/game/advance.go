@@ -168,6 +168,15 @@ func (g *Game) phaseEmpty() bool {
 	return true
 }
 
+// AdvancePhase resolves exactly the current phase, including an empty one.
+// Its caller decides which participants to wait for at the next phase.
+func (g *Game) AdvancePhase() (PhaseReport, error) {
+	if g.Finished {
+		return PhaseReport{}, Errorf(CodeFinished, "%s", g.ID)
+	}
+	return g.resolvePhase()
+}
+
 type issuedOrder struct {
 	key    godip.Province
 	nation godip.Nation

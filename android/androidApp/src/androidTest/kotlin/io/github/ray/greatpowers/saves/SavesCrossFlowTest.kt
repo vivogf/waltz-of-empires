@@ -131,7 +131,7 @@ class SavesCrossFlowTest {
         d.click("power:$power")
         d.click("level:$level")
         d.click("btn:start")
-        rule.waitUntil(30_000) { labelOrEmpty(d) == "Spring 1901 Movement" && d.tags("btn:ready").isNotEmpty() }
+        rule.waitUntil(30_000) { labelOrEmpty(d) == "Spring 1901" && d.tags("btn:ready").isNotEmpty() }
         MapTestDriver(rule).waitReady(fitWhole = true)
         val saveId = requireNotNull(app.game.saveId) { "a game started on the New game screen must own a save file" }
         log.append("new game: $power against $level bots, saveId $saveId\n")
@@ -168,7 +168,7 @@ class SavesCrossFlowTest {
                     val sid = startNewGame(d, app, log, "Turkey", "normal")
                     saveId = sid
                     readyAndWait(app, d)
-                    assertEquals("Fall 1901 Movement", labelOrEmpty(d))
+                    assertEquals("Fall 1901", labelOrEmpty(d))
                     awaitSavePhase(sid, fall)
                     log.append("ready: Fall 1901 Movement, save ${saveFile(sid).name}\n")
 
@@ -231,7 +231,7 @@ class SavesCrossFlowTest {
                     val game = (app.game.state.value as GameUiState.Ready).game
                     assertEquals("Continue must open Turkey", "Turkey", game.human)
                     assertEquals("Continue must open Fall 1901", fall, game.phase)
-                    assertEquals("Fall 1901 Movement", labelOrEmpty(d))
+                    assertEquals("Fall 1901", labelOrEmpty(d))
                     val continued = parsedOf(saveId!!)!!
                     assertEquals(game.phase, continued.phase)
                     assertEquals(
@@ -283,7 +283,7 @@ class SavesCrossFlowTest {
                     // 2. Game A (England), Ready once.
                     val idA = startNewGame(d, app, log, "England", "normal")
                     readyAndWait(app, d)
-                    assertEquals("Fall 1901 Movement", labelOrEmpty(d))
+                    assertEquals("Fall 1901", labelOrEmpty(d))
                     awaitIndexPhase(idA, PhaseDto(1901, "Fall", "Movement"))
                     pressSystemBack()
                     awaitHome()
@@ -309,7 +309,7 @@ class SavesCrossFlowTest {
                         s is GameUiState.Ready && app.game.saveId == idA && app.game.orders.value.entry != null
                     }
                     MapTestDriver(rule).waitReady(fitWhole = true)
-                    assertEquals("the row of A must open England at Fall 1901", "Fall 1901 Movement", labelOrEmpty(d))
+                    assertEquals("the row of A must open England at Fall 1901", "Fall 1901", labelOrEmpty(d))
                     assertEquals("England", (app.game.state.value as GameUiState.Ready).game.human)
                     TestOutput.screenshot("cross-011-04-row-open")
                     log.append("row A opened: England, Fall 1901 Movement\n")
@@ -327,7 +327,7 @@ class SavesCrossFlowTest {
                             app.game.orders.value.entry !== entryBefore
                     }
                     MapTestDriver(rule).waitReady(fitWhole = true)
-                    assertEquals("Fall 1901 Movement", labelOrEmpty(d))
+                    assertEquals("Fall 1901", labelOrEmpty(d))
                     TestOutput.screenshot("cross-011-05-continue")
                     log.append("continue: opened $idA (England, Fall 1901), the last used game\n")
                 } finally {
@@ -357,7 +357,7 @@ class SavesCrossFlowTest {
                     // 1. Germany with hard bots, one Ready.
                     val idG = startNewGame(d, app, log, "Germany", "hard")
                     readyAndWait(app, d)
-                    assertEquals("Fall 1901 Movement", labelOrEmpty(d))
+                    assertEquals("Fall 1901", labelOrEmpty(d))
                     val germany = awaitSavePhase(idG, PhaseDto(1901, "Fall", "Movement"))
                     assertBotConfig(germany, "Germany", "hard", "Germany save")
                     TestOutput.write("cross-012-germany.json", saveFile(idG).readText())
@@ -369,7 +369,7 @@ class SavesCrossFlowTest {
                     // 2. Italy with easy bots, one Ready; both files stay on disk.
                     val idI = startNewGame(d, app, log, "Italy", "easy")
                     readyAndWait(app, d)
-                    assertEquals("Fall 1901 Movement", labelOrEmpty(d))
+                    assertEquals("Fall 1901", labelOrEmpty(d))
                     val italy = awaitSavePhase(idI, PhaseDto(1901, "Fall", "Movement"))
                     assertBotConfig(italy, "Italy", "easy", "Italy save")
                     TestOutput.write("cross-012-italy.json", saveFile(idI).readText())

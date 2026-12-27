@@ -76,14 +76,14 @@ internal class BorderChunk(val bounds: Rect, val lines: List<IntArray>, val path
  * chunks that reach it. A run goes to the cell of its centre and is never split, so runs meet only
  * at junctions, as on the old baked tiles.
  */
-internal class BorderPaths(private val chunks: Map<BorderKind, List<List<BorderChunk>>>) {
+internal class BorderPaths(private val chunks: Map<BorderKind, List<List<BorderChunk>>>, val painted: Boolean = false) {
     fun chunks(kind: BorderKind, bucket: Int): List<BorderChunk> = chunks[kind]?.getOrNull(bucket).orEmpty()
 
     companion object {
         const val CELL = 512
 
         /** The borders of territory [control] for a map shown at [fit] screen pixels per map pixel at zoom 1. */
-        fun build(geometry: MapGeometry, control: Map<String, String>, fit: Float): BorderPaths {
+        fun build(geometry: MapGeometry, control: Map<String, String>, fit: Float, painted: Boolean = false): BorderPaths {
             val byKind = geometry.borderRuns(control).mapValues { (_, runs) ->
                 // One cell per run, from its original vertices: the same at every bucket.
                 val cells = runs.indices.groupBy { cellOf(runs[it]) }.values
@@ -95,7 +95,7 @@ internal class BorderPaths(private val chunks: Map<BorderKind, List<List<BorderC
                     }
                 }
             }
-            return BorderPaths(byKind)
+            return BorderPaths(byKind, painted)
         }
 
         private fun cellOf(run: IntArray): Long {
@@ -126,8 +126,8 @@ internal class BorderPaths(private val chunks: Map<BorderKind, List<List<BorderC
     }
 }
 
-/** One board's border tiles: their cache and the content size and fit they were baked for. */
-internal class BorderTileSet(val cache: TileCache, val contentW: Int, val contentH: Int, val fit: Float) {
+/** One board's border tiles: their cache, the content size and fit they were baked for, and the paths they draw. */
+internal class BorderTileSet(val cache: TileCache, val contentW: Int, val contentH: Int, val fit: Float, val paths: BorderPaths) {
     /** True when [other]'s tiles lie where this set's would: only the board differs. */
     fun sameGeometry(other: BorderTileSet): Boolean = contentW == other.contentW && contentH == other.contentH && fit == other.fit
 }

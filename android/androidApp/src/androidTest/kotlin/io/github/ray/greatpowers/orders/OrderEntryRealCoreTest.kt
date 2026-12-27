@@ -238,10 +238,10 @@ class OrderEntryRealCoreTest {
         fun label() = rule.onNodeWithTag("phase-label").fetchSemanticsNode().config[SemanticsProperties.Text].joinToString(" ")
         withScenario("f-start", "val-ord-029-start") { log ->
             steps += "F-START: ${label()}"
-            assertEquals("Spring 1901 Movement", label())
+            assertEquals("Spring 1901", label())
             readyAndWait()
             steps += "after Ready: ${label()}"
-            assertEquals("Fall 1901 Movement", label())
+            assertEquals("Fall 1901", label())
             log.append(steps.joinToString("\n"))
         }
         withScenario("f-retreat", "val-ord-029-retreat") { log ->
@@ -250,10 +250,10 @@ class OrderEntryRealCoreTest {
         }
         withScenario("f-build", "val-ord-029-build") { log ->
             log.append("F-BUILD: ${label()}\n")
-            assertEquals("Fall 1901 Adjustment", label())
+            assertEquals("Winter 1901 Adjustment", label())
             readyAndWait()
             log.append("after Ready: ${label()}\n")
-            assertEquals("Spring 1902 Movement", label())
+            assertEquals("Spring 1902", label())
         }
     }
 

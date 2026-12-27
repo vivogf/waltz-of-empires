@@ -4,7 +4,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -20,6 +22,9 @@ import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import io.github.ray.greatpowers.shared.data.GameRepository
 import io.github.ray.greatpowers.shared.map.MAP_TAG
 import io.github.ray.greatpowers.shared.map.MapTilesPendingKey
+import io.github.ray.greatpowers.shared.map.PieceReach
+import io.github.ray.greatpowers.shared.map.endNamePill
+import io.github.ray.greatpowers.shared.map.targetNameObstacles
 import io.github.ray.greatpowers.shared.testing.ScenarioFakeEngine
 import io.github.ray.greatpowers.shared.testing.TestScreen
 import io.github.ray.greatpowers.shared.testing.runAt
@@ -46,6 +51,35 @@ import kotlin.test.assertTrue
  */
 @OptIn(ExperimentalTestApi::class)
 class TargetLabelsOverDotsTest {
+    @Test fun nameClearsFourNearbyTargetsWhenTheNextRowIsFree() {
+        val at = Offset(100f, 100f)
+        val dots = listOf(at, Offset(126f, 85f), Offset(74f, 85f), Offset(126f, 115f), Offset(74f, 115f))
+        val obstacles = targetNameObstacles(dots, 26f, emptyList(), 1f)
+        val label = endNamePill(
+            at, Size(80f, 22f), true, 26f, PieceReach(0.5f, 0.5f, 0.5f, 0.5f),
+            obstacles, 4f, screen = Rect(0f, 0f, 300f, 300f), preferClearPieces = true,
+        )
+        assertTrue(obstacles.pieces.none { it.overlaps(label) }, "A target lies under $label")
+        assertEquals(Rect(60f, 35f, 140f, 57f), label, "First clear farther row above the dot")
+    }
+
+    @Test fun denseSceneKeepsOriginalFallbackWhenNoSideIsClear() {
+        val at = Offset(100f, 100f)
+        // The five-dot scene plus a dot in every farther side: no side is clear.
+        val dots = listOf(
+            at, Offset(126f, 85f), Offset(74f, 85f), Offset(126f, 115f), Offset(74f, 115f),
+            Offset(100f, 46f), Offset(100f, 154f), Offset(183f, 100f), Offset(40f, 100f),
+            Offset(157f, 46f), Offset(43f, 46f), Offset(157f, 154f), Offset(43f, 154f),
+            Offset(183f, 72f), Offset(40f, 72f), Offset(183f, 128f), Offset(40f, 128f),
+        )
+        val obstacles = targetNameObstacles(dots, 26f, emptyList(), 1f)
+        val label = endNamePill(
+            at, Size(80f, 22f), true, 26f, PieceReach(0.5f, 0.5f, 0.5f, 0.5f),
+            obstacles, 4f, screen = Rect(0f, 0f, 300f, 300f), preferClearPieces = true,
+        )
+        assertEquals(Rect(60f, 61f, 140f, 83f), label, "Use the nearest row when all the other rows are occupied")
+    }
+
     private fun ComposeUiTest.openLondonMove(): CoroutineScope {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val game = GameStateHolder(GameRepository(ScenarioFakeEngine()), scope).apply { pickGuardMs = 0 }

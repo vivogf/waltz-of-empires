@@ -13,7 +13,7 @@ The project builds on macOS (Apple Silicon). The F-Droid recipe builds it on Lin
 | JDK | 21 (on a Mac with Homebrew: `/opt/homebrew/opt/openjdk@21`) |
 | Android SDK | build-tools 36.0.0, platform 37 (Gradle downloads it) |
 | Android NDK | `28.2.13676358` (r28c) |
-| Python and uv | Python 3.13 through `uv` (only for `mapgen/`) |
+| Python and uv | Python 3.13 through `uv` for map generation and APK licence checks |
 | Maestro | 2.11 (only for the emulator scenarios) |
 
 You do not need to install gomobile or gobind. They are pinned in `core/go.mod` (`tool` directives),
@@ -54,6 +54,30 @@ Gradle reads the SDK path from `ANDROID_HOME` or from `android/local.properties`
    cd mapgen && uv run mapgen build classical
    ```
 
+## Android soundtrack
+
+The public source builds and runs without audio. The debug and offline release commands
+above work with the public tree as supplied. For a silent Play bundle, run these commands
+from the source root after setting up the build tools:
+
+```sh
+. scripts/env.sh
+cd android
+./gradlew :androidApp:bundlePlayFriends -PwaltzSilent=true \
+  -PwaltzPlayUrl=https://great-powers.xmpp.site/waltz-play
+```
+
+To enable audio in a local build, place ten nonempty Ogg files you have permission to use
+in `android/androidApp/src/main/res/raw/`. Use these exact filenames:
+
+- Menu: `waltz_ambient_00.ogg`.
+- Gameplay: `waltz_ambient_01.ogg`, `waltz_ambient_02.ogg`, `waltz_ambient_03.ogg` and `waltz_ambient_04.ogg`.
+- Cues: `waltz_gong.ogg`, `cue_battle.ogg`, `cue_build.ogg`, `cue_defeat.ogg` and `cue_victory.ogg`.
+
+Build from that local tree with the usual commands. For Play with audio, use the same URL
+and omit `-PwaltzSilent=true`. Gradle rejects partial sets and empty files. Keep recordings
+in your local build tree. See the [soundtrack notice](../THIRD_PARTY.md#soundtrack).
+
 ## Tests
 
 | What | Command |
@@ -66,7 +90,8 @@ Gradle reads the SDK path from `ANDROID_HOME` or from `android/local.properties`
 | Instrumented tests | `cd android && ./gradlew :androidApp:connectedDebugAndroidTest` |
 | Maestro scenarios | `maestro --device <serial> test android/maestro/<scenario>.yaml` (list: [android/maestro/README.md](../android/maestro/README.md)) |
 | 16 KB page alignment | `bash scripts/check-16k.sh <apk or aar>` |
-| Licences | `bash scripts/check-third-party.sh` and `bash scripts/check-apk-legal.sh <apk>` |
+| Licences | `bash scripts/check-third-party.sh` and [APK audit](#apk-audit) |
+| APK audit tests | `cd scripts && uv run --no-project --python 3.13 python -B -m unittest test_check_apk_legal` |
 | Release reproducibility | `bash scripts/check-release-repro.sh` |
 | F-Droid recipe in Docker (about 12 min) | `bash scripts/fdroid-local-build.sh` |
 
@@ -74,6 +99,24 @@ Run `. scripts/env.sh` before `go test`.
 
 Warning: `connectedDebugAndroidTest` uninstalls the app from the device after the run, together with
 its data, including saved games. Run it on an emulator, not on a phone with games you want to keep.
+
+## APK audit
+
+The separate godip art checkout is optional for building the app. The APK audit needs it
+to compare file hashes. From the Waltz source root, prepare an ignored local `godip/`
+checkout at the exact revision used by the app:
+
+```sh
+git clone --no-checkout https://github.com/zond/godip.git godip
+git -C godip checkout --detach cd244421928227a806808b51848ad290f88017fc
+git -C godip rev-parse HEAD
+bash scripts/check-apk-legal.sh "/path/to/waltz.apk"
+```
+
+The printed revision must match the full commit above. If you already have that revision
+locally, use its checkout or place its complete art directories at `godip/variants/*/svg/`.
+The stripped `third_party/godip/` copy lacks the art needed by the audit.
+Keep the reference art outside the app resources and published source tree.
 
 ## Project structure
 
@@ -110,6 +153,10 @@ its data, including saved games. Run it on an emulator, not on a phone with game
 - The trademarked name of the original board game must not appear in the app name, titles or
   headings. It appears only in the trademark disclaimer (READMEs, store descriptions, Authors &
   Licenses screen).
+
+The turn-results list contains the orders for the visible phase and filter. Choose a row to
+highlight its order on the map, including where signs overlap. `ResultSelectionUiTest` checks
+this route at 200% text and verifies that choosing the current row keeps the selection.
 
 ## Third-party components
 

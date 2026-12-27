@@ -6,8 +6,12 @@ import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculateCentroidSize
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import kotlin.math.abs
 
@@ -55,5 +59,22 @@ suspend fun PointerInputScope.detectMapGestures(
             }
         } while (!canceled && event.changes.any { it.pressed })
         if (pastSlop) onEnd() else if (!canceled && !multiTouch) onTap(down)
+    }
+}
+
+/** The desktop window enables wheel zoom for maps that accept input. */
+val LocalMapWheelZoom = staticCompositionLocalOf { false }
+
+internal fun Modifier.mapWheelZoom(viewport: MapViewport): Modifier = pointerInput(viewport) {
+    awaitPointerEventScope {
+        while (true) {
+            val event = awaitPointerEvent()
+            if (event.type != PointerEventType.Scroll) continue
+            val change = event.changes.firstOrNull() ?: continue
+            val scroll = change.scrollDelta.y
+            if (change.isConsumed || !scroll.isFinite() || scroll == 0f) continue
+            viewport.wheelZoom(change.position, scroll)
+            change.consume()
+        }
     }
 }

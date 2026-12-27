@@ -1,0 +1,14 @@
+<resources>
+    <string name="practice_match">Учебная партия</string>
+    <string name="practice_board_partner">Учебная партия · Франция — бот</string>
+    <string name="practice_chat_greeting">Я играю за Францию автоматически. Сообщения не читаю.</string>
+    <string name="practice_explanation">Это упражнение по сети. Вы играете за Англию. Франция — автоматический партнёр. Фаза длится 5 минут. Комната закроется через 30 минут.</string>
+    <string name="practice_preparing">Готовим учебную партию…</string>
+    <string name="practice_waiting">Ждём автоматического партнёра…</string>
+    <string name="practice_ready">Франция готова. Начните, когда будете готовы.</string>
+    <string name="practice_start">Начать</string>
+    <string name="practice_partner_unavailable">Не удалось продолжить игру с автоматическим партнёром.</string>
+    <string name="practice_unavailable">Сервер учебной партии недоступен.</string>
+    <string name="practice_ended">Учебная комната закрылась.</string>
+    <string name="practice_back">Назад к сетевым партиям</string>
+</resources>

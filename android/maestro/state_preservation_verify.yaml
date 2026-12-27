@@ -4,7 +4,7 @@ appId: com.waltzofempires
 ---
 - assertVisible:
     id: "phase-label"
-    text: "Spring 1901 Movement"
+    text: "^Spring 1901$"
 - runFlow:
     when:
       notVisible:
@@ -35,7 +35,7 @@ appId: com.waltzofempires
 - extendedWaitUntil:
     visible:
       id: "phase-label"
-      text: "Fall 1901 Movement"
+      text: "^Fall 1901$"
     timeout: 60000
 - assertVisible:
     id: "unit:bur"

@@ -123,7 +123,11 @@ class OrderMarksRenderTest {
         val vp = MapViewport(model.width, model.height)
         // A bare board: only the reference Russian army at war stands. mos (build) and war (token)
         // are close together, so both stay on screen at every zoom of the pinch.
-        val board = ShippedMap.start.copy(units = listOf(UnitDto("war", "Russia", "Army")))
+        // Keep the badge neutral so the colour mask measures the unit silhouette.
+        val board = ShippedMap.start.copy(
+            units = listOf(UnitDto("war", "Russia", "Army")),
+            supplyCenters = ShippedMap.start.supplyCenters - "war",
+        )
         val orders = listOf(listOf("mos", "Build", "Army"))
         val near = Offset((model.unitAnchor("mos")!!.x + model.unitAnchor("war")!!.x) / 2f, (model.unitAnchor("mos")!!.y + model.unitAnchor("war")!!.y) / 2f)
         setContent { MapView(model, board, Modifier.fillMaxSize(), viewport = vp, tileLoader = blankTiles, orders = orders) }
@@ -472,14 +476,144 @@ class OrderMarksRenderTest {
         assertTrue((c - coast).getDistance() < (c - base).getDistance(), "fleet build at $c nearer the base $base than the coast $coast")
     }
 
+    @Test
+    fun aShortMoveArrowReachesAnEmptyDestinationAtFitZoom() = runAt(TestScreen.SHORT) {
+        val vp = MapViewport(model.width, model.height)
+        val army = UnitDto("lvp", "England", "Army")
+        var board by mutableStateOf(ShippedMap.start.copy(units = listOf(army)))
+        val orders = listOf(listOf("lvp", "Move", "cly"))
+        setContent { MapView(model, board, Modifier.fillMaxSize(), viewport = vp, tileLoader = blankTiles, orders = orders) }
+        waitDrawn()
+        assertEquals(1f, vp.zoom)
+        val destination = anchorOnScreen("cly", vp.current())
+        val empty = onRoot().captureToImage().toPixelMap()
+        assertTrue(coloured(empty, destination, 4f, england).isNotEmpty(), "the arrow stops before Clyde")
+
+        runOnIdle { board = board.copy(units = listOf(army, UnitDto("cly", "Russia", "Army"))) }
+        waitDrawn()
+        val occupied = onRoot().captureToImage().toPixelMap()
+        assertTrue(coloured(occupied, destination, 4f, england).isEmpty(), "the arrow covers the destination token")
+    }
+
+    @Test
+    fun reciprocalPreviewsSeparateAndTheirHelpersMeetTheCorrectArcs() = runAt(TestScreen.PHONE) {
+        val vp = MapViewport(model.width, model.height)
+        val board = ShippedMap.start.copy(units = listOf(
+            UnitDto("lon", "England", "Army"), UnitDto("bel", "France", "Army"),
+            UnitDto("pic", "Germany", "Army"), UnitDto("eng", "Italy", "Fleet"),
+        ))
+        val outward = listOf("lon", "MoveViaConvoy", "bel")
+        val inward = listOf("bel", "MoveViaConvoy", "lon")
+        var orders by mutableStateOf(listOf(outward))
+        setContent { MapView(model, board, Modifier.fillMaxSize(), viewport = vp, tileLoader = blankTiles, orders = orders) }
+        waitDrawn()
+        val focus = (model.unitAnchor("lon")!! + model.unitAnchor("bel")!!) / 2f
+        pinchTo(vp, 3f, rest = true, at = focus)
+        val view = vp.current()
+        val a = anchorOnScreen("lon", view)
+        val b = anchorOnScreen("bel", view)
+        val chord = (a + b) / 2f
+        val outbound = arcMiddle(a, b)
+        val inbound = arcMiddle(b, a)
+        val france = model.powerColors.getValue("France")
+        val solo = onRoot().captureToImage().toPixelMap()
+        assertTrue(coloured(solo, chord, 9f, england).isNotEmpty(), "the lone arrow does not follow its straight axis")
+        assertTrue(coloured(solo, outbound, 9f, england).isEmpty(), "the lone arrow bends")
+
+        runOnIdle { orders = listOf(outward, inward) }
+        waitDrawn()
+        val pair = onRoot().captureToImage().toPixelMap()
+        val axis = (b - a) / (b - a).getDistance()
+        val normal = Offset(-axis.y, axis.x)
+        for ((at, colour) in listOf(outbound to england, inbound to france)) {
+            val ink = coloured(pair, at, 9f, colour)
+            assertTrue(ink.isNotEmpty(), "no arrow of colour $colour on the arc at $at")
+            val spans = ink.map { (x, y) -> (x + 0.5f - at.x) * normal.x + (y + 0.5f - at.y) * normal.y }
+            val width = spans.max() - spans.min() + 1f
+            assertTrue(width in 3f..6.5f, "the curved shaft has width $width px instead of 5 px")
+        }
+        assertTrue(coloured(pair, chord, 9f, england).isEmpty(), "the two arrows share the chord")
+
+        runOnIdle {
+            orders = listOf(listOf("pic", "Support", "lon", "bel"), listOf("eng", "Convoy", "bel", "lon"), outward, inward)
+        }
+        waitDrawn()
+        val linked = onRoot().captureToImage().toPixelMap()
+        val germany = model.powerColors.getValue("Germany")
+        val italy = model.powerColors.getValue("Italy")
+        assertTrue(coloured(linked, outbound, 7f, germany).size > 40, "support misses the English shaft")
+        assertTrue(coloured(linked, inbound, 7f, italy).size > 40, "convoy misses the French shaft")
+    }
+
+    @Test
+    fun reciprocalPreviewsUseProvincePairsAndKeepTheChosenCoasts() = runAt(TestScreen.PHONE) {
+        val vp = MapViewport(model.width, model.height)
+        val board = ShippedMap.start.copy(units = listOf(UnitDto("spa/nc", "France", "Fleet"), UnitDto("por", "England", "Fleet")))
+        val orders = listOf(listOf("spa/nc", "Move", "por"), listOf("por", "Move", "spa/sc"))
+        setContent { MapView(model, board, Modifier.fillMaxSize(), viewport = vp, tileLoader = blankTiles, orders = orders) }
+        waitDrawn()
+        pinchTo(vp, 3f, rest = true, at = model.unitAnchor("por")!!)
+        val view = vp.current()
+        val port = anchorOnScreen("por", view)
+        val north = anchorOnScreen("spa/nc", view)
+        val south = anchorOnScreen("spa/sc", view)
+        val image = onRoot().captureToImage().toPixelMap()
+        assertTrue(coloured(image, arcMiddle(north, port), 7f, model.powerColors.getValue("France")).isNotEmpty(), "missing arc from the north coast")
+        assertTrue(coloured(image, arcMiddle(port, south), 7f, england).isNotEmpty(), "missing arc to the south coast")
+    }
+
+    private fun arcMiddle(a: Offset, b: Offset): Offset = (a + headOnControl(a, b) * 2f + b) / 4f
+
+    @Test
+    fun supportMarksUseTheFleetAndItsEnteredMovesCoasts() = runAt(TestScreen.PHONE) {
+        val vp = MapViewport(model.width, model.height)
+        val units = listOf(
+            UnitDto("bar", "England", "Fleet"),
+            UnitDto("nwy", "England", "Fleet"),
+            UnitDto("stp/nc", "Russia", "Fleet"),
+        )
+        val board = ShippedMap.start.copy(units = units)
+        var orders by mutableStateOf<List<List<String>>>(emptyList())
+        setContent { MapView(model, board, Modifier.fillMaxSize(), viewport = vp, tileLoader = blankTiles, orders = orders) }
+        waitDrawn()
+        val coast = model.unitAnchor("stp/nc")!!
+        pinchTo(vp, 3f, rest = true, at = coast)
+
+        // LegalOrders sends base provinces for support. Explicit coast tokens define the same
+        // preview positions as the fleet and the entered move.
+        fun paint(shown: List<List<String>>): Set<Pair<Int, Int>> {
+            runOnIdle { orders = shown }
+            waitDrawn()
+            val image = onRoot().captureToImage().toPixelMap()
+            return coloured(image, Offset(image.width / 2f, image.height / 2f), image.width / 2f, england).toSet()
+        }
+        val hold = listOf("bar", "Support", "stp", "stp")
+        val start = listOf("bar", "Support", "stp", "nwy")
+        val arrive = listOf("bar", "Support", "nwy", "stp")
+        val arrivedMove = listOf(listOf("nwy", "Move", "stp/nc"))
+        val cases = listOf(
+            Triple(hold, listOf("bar", "Support", "stp/nc", "stp/nc"), emptyList()),
+            Triple(start, listOf("bar", "Support", "stp/nc", "nwy"), emptyList()),
+            Triple(arrive, listOf("bar", "Support", "nwy", "stp/nc"), arrivedMove),
+        )
+        val misses = cases.mapNotNull { (actual, expected, moves) ->
+            val rendered = paint(moves + listOf(actual))
+            val coastRender = paint(moves + listOf(expected))
+            assertTrue((coastRender - paint(moves)).size > 30, "missing reference mark for $expected")
+            val difference = (rendered - coastRender).size + (coastRender - rendered).size
+            "${actual.joinToString(" ")} differs at $difference pixels".takeIf { difference != 0 }
+        }
+        assertTrue(misses.isEmpty(), misses.joinToString("\n"))
+    }
+
     /**
-     * VAL-BUILD-001 (dislodged disc): the red disc beside the attacker keeps its screen offset
+     * VAL-BUILD-001 (dislodged disc): the pink disc beside the attacker keeps its screen offset
      * relative to the token mid-pinch and does not snap on finger-up.
      */
     @Test
     fun theDislodgedDiscKeepsItsScreenOffsetMidPinch() = runAt(TestScreen.PHONE) {
         val vp = MapViewport(model.width, model.height)
-        // Only the attacker (England at den) and the dislodged German army on its red disc: no
+        // Only the attacker (England at den) and the dislodged German army on its pink disc: no
         // other piece or mark is near, so the red pixels belong to the disc alone.
         val board = ShippedMap.start.copy(
             units = listOf(UnitDto("den", "England", "Army")),

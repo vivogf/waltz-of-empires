@@ -324,8 +324,10 @@ class ScSignMapTest {
      */
     @Test
     fun noBadgeDrawsOverAnotherProvincesTokenOnATable() = runAt(TestScreen.PHONE) {
+        // With the shared centre position, Kiel's badge reaches Ruhr only at 0.9×.
+        val tableCrowd = crowd.copy(units = crowd.units + UnitDto("ruh", "Germany", "Army"))
         val vp = mutableStateOf(MapViewport(model.width, model.height))
-        val board = mutableStateOf(crowd)
+        val board = mutableStateOf(tableCrowd)
         setContent { MapView(model, board.value, Modifier.fillMaxSize(), viewport = vp.value, tileLoader = blankTiles) }
         settle()
         vp.value = MapViewport(model.width, model.height, table = true)
@@ -334,13 +336,13 @@ class ScSignMapTest {
         assertEquals(MapViewport.TABLE_MIN_ZOOM, view.zoom)
         fun pairsAt(v: MapViewState): List<Pair<Piece, Piece>> {
             val (token, dot) = sizes(v)
-            return reaching(pieces(crowd.units, crowd.supplyCenters, crowd.human, dot) { v.mapToView(it.x, it.y) }, token)
+            return reaching(pieces(tableCrowd.units, tableCrowd.supplyCenters, tableCrowd.human, dot) { v.mapToView(it.x, it.y) }, token)
         }
         val pairs = pairsAt(view)
         val names = { ps: List<Pair<Piece, Piece>> -> ps.map { "${it.first.name}→${it.second.name}" }.toSet() }
         assertTrue((names(pairs) - names(pairsAt(view.copy(zoom = 1f)))).isNotEmpty(), "badges that reach a token at 0.9 only: ${names(pairs)}")
         val offenders = pairs.map { it.first.name }.toSet()
-        board.value = crowd.copy(units = crowd.units.filter { it.province !in offenders })
+        board.value = tableCrowd.copy(units = tableCrowd.units.filter { it.province !in offenders })
         val reference = settle()
         val (token, dot) = sizes(view)
         val dots = model.scAnchors().values.map { view.mapToView(it.x, it.y) }
@@ -575,38 +577,55 @@ class ScSignMapTest {
     }
 
     /**
-     * Review fix: an occupied centre shows no dot. Where the dot of an occupied centre of the 1901
-     * start would lie outside every token and badge, the map shows no dot: no white centre in a
-     * ring of the owner's colour. The shipped dots stand at the province centres, mostly under the
-     * token of a unit there; the cities of map.json lie off the tokens, so this board uses them.
+     * An occupied centre has no separate dot, even when its fleet stands on a distant coast.
+     * Recheck each visible dot after removing the fleet, with the same owner and camera.
      */
     @Test
-    fun anOccupiedCentreShowsNoDotAroundItsToken() = runAt(TestScreen.PHONE) {
-        val model = MapModel(MapJsonCodec.decode(java.io.File(ShippedMap.dir, "classical/map.json").readText(), placement = null), "classical")
-        val vp = MapViewport(model.width, model.height)
-        render(mutableStateOf(start), vp, model = model)
-        val shot = onRoot().captureToImage().toPixelMap()
-        val view = vp.current()
-        val (token, dot) = sizes(view)
-        val tokens = start.units.map { model.unitAnchor(it.province)!!.let { a -> view.mapToView(a.x, a.y) } }
-        val badges = tokens.map { scBadgeCentre(it, token) }
-        val outer = scBadgeRadius(dot, own = true)
-        fun covered(p: Offset) = tokens.any { abs(it.x - p.x) < token * 0.5f + 1f && abs(it.y - p.y) < token * 0.56f + 1f } ||
-            badges.any { (it - p).getDistance() < outer + 1f }
+    fun anOccupiedCentreShowsNoDotAroundItsToken() {
+        val scenes = mapOf(
+            "classical" to mapOf("bul/ec" to "Turkey", "spa/sc" to "France", "stp/sc" to "Russia"),
+            "treatyofverdun" to mapOf("neu/nc" to "West Francia", "sax/ec" to "East Francia", "tus/wc" to "Middle Francia"),
+        )
         var checked = 0
         val shown = mutableListOf<String>()
-        for (u in start.units) {
-            val id = base(u)
-            val sc = model.scAnchors()[id] ?: continue
-            val p = view.mapToView(sc.x, sc.y)
-            val ring = around(p, 0.5f * dot, 12).filterNot(::covered)
-            if (covered(p) || ring.size < 4) continue
-            checked++
-            val owner = model.powerColors.getValue(start.supplyCenters.getValue(id))
-            if (near(shot.at(p), Color.White) && ring.count { near(shot.at(it), owner) } * 4 >= ring.size * 3) shown += id
+        val missing = mutableListOf<String>()
+        for ((mapId, fleets) in scenes) runAt(TestScreen.PHONE) {
+            val model = ShippedMap.modelOf(mapId)
+            val vp = MapViewport(model.width, model.height)
+            val units = fleets.map { (coast, nation) -> UnitDto(coast, nation, "Fleet") }
+            val owners = units.associate { base(it) to it.nation }
+            val board = mutableStateOf(start.copy(
+                variant = mapId, human = fleets.values.first(), units = units,
+                supplyCenters = owners, control = owners, scCounts = owners.values.groupingBy { it }.eachCount(),
+            ))
+            render(board, vp, model = model)
+            val occupied = onRoot().captureToImage().toPixelMap()
+            runOnIdle { board.value = board.value.copy(units = emptyList()) }
+            val vacant = settle()
+            val view = vp.current()
+            val (token, dot) = sizes(view)
+            val tokens = units.map { model.unitAnchor(it.province)!!.let { a -> view.mapToView(a.x, a.y) } }
+            val badges = tokens.map { scBadgeCentre(it, token) }
+            val outer = scBadgeRadius(dot, own = true)
+            fun covered(p: Offset) = tokens.any { abs(it.x - p.x) < token * 0.5f + 1f && abs(it.y - p.y) < token * 0.56f + 1f } ||
+                badges.any { (it - p).getDistance() < outer + 1f }
+
+            for (u in units) {
+                val id = base(u)
+                val sc = model.scAnchors().getValue(id)
+                val p = view.mapToView(sc.x, sc.y)
+                val ring = around(p, 0.5f * dot, 12).filterNot(::covered)
+                if (covered(p) || ring.size < 4) continue
+                checked++
+                val owner = model.powerColors.getValue(owners.getValue(id))
+                fun PixelMap.showsDot() = near(at(p), Color.White) && ring.count { near(at(it), owner) } * 4 >= ring.size * 3
+                if (occupied.showsDot()) shown += "$mapId/$id"
+                if (!vacant.showsDot()) missing += "$mapId/$id"
+            }
         }
         assertTrue(checked >= 5, "occupied centres with their dot place clear of tokens and badges: $checked")
         assertTrue(shown.isEmpty(), "dots of occupied centres: $shown")
+        assertTrue(missing.isEmpty(), "missing dots after making the same centres vacant: $missing")
     }
 
     /**

@@ -55,7 +55,7 @@ class ProvinceLabelQualityReportTest {
             fun share(p: LabelPlacement): Float {
                 val r = req.getValue(p.id)
                 val t = texts.getValue(p.id)
-                return inkShare(rings[p.id].orEmpty(), NameInk.box(NameInk.inkEm(t, r.sea, r.widthOf(p.form)), p.size, p.center, p.angleDeg))
+                return inkShare(rings[p.id].orEmpty(), NameInk.box(NameInk.inkEm(t, r.sea, r.widthOf(p.form), mapId), p.size, p.center, p.angleDeg))
             }
             val shares = placed.map { share(it) }.sorted()
             val far = placed.count { p -> req.getValue(p.id).centre?.let { c -> hypot(p.center.x - c.x, p.center.y - c.y) > FAR_EM * p.size } ?: false }
@@ -135,7 +135,7 @@ class ProvinceLabelQualityReportTest {
         for (p in placed) {
             val r = req.getValue(p.id)
             val t = texts.getValue(p.id)
-            val font = garamond.deriveFont(mapOf(TextAttribute.SIZE to p.size, TextAttribute.TRACKING to provinceLetterSpacingEm(r.sea)))
+            val font = garamond.deriveFont(mapOf(TextAttribute.SIZE to p.size, TextAttribute.TRACKING to provinceLetterSpacingEm(r.sea, model.mapId)))
             val gv = font.createGlyphVector(g.fontRenderContext, t)
             val adv = r.widthOf(p.form) * p.size
             val outline = gv.getOutline(-adv / 2f, CAP_EM * p.size / 2f)

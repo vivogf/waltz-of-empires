@@ -15,6 +15,8 @@ import (
 	"greatpowers/core/variants/gen/southamerica4"
 	"greatpowers/core/variants/gen/treatyofverdun"
 	"greatpowers/core/variants/gen/wwii"
+	"greatpowers/core/variants/sengoku8"
+	"greatpowers/core/variants/veyrnel"
 )
 
 // Credit lines. Maps whose graph is godip's own credit godip (GPL-3.0); converted maps credit
@@ -315,6 +317,46 @@ var registry = []*Entry{
 			"Обычные правила: новые юниты строятся только в своих домашних центрах. " +
 			"Если до конца 1705 года никто не победил, игра заканчивается ничьей.",
 		Attribution: vdipCredit(atlanticcolonies.Attribution, atlanticcolonies.SourcePath, atlanticcolonies.SourceCommit, atlanticcolonies.License),
+	},
+	{
+		ID:          "veyrnel",
+		Variant:     veyrnel.Variant,
+		Order:       140,
+		InPicker:    true,
+		OfflineOnly: true,
+		Name:        "Veyrnel",
+		NameRu:      "Вейрнель",
+		CreatedBy:   veyrnel.Variant.CreatedBy,
+		AdaptedBy:   veyrnel.Variant.CreatedBy,
+		LastYear:    3048,
+		Rules: "Six powers start in spring 3018 with three units each. " +
+			"Control 16 of the 30 supply centres to win. Build only in vacant home centres you control. " +
+			"The game ends in a draw after 3048 if nobody wins.",
+		RulesRu: "Шесть держав начинают весной 3018 года. У каждой по три отряда. " +
+			"Для победы нужно занять 16 из 30 центров снабжения. Строить можно в своих свободных домашних центрах. " +
+			"Если к концу 3048 года никто не победит, партия закончится ничьей.",
+		Attribution: "Board design and graph: Waltz of Empires. Rules engine: godip (GPL-3.0), " + godipURL,
+	},
+	{
+		ID:              sengoku8.ID,
+		Variant:         sengoku8.Variant,
+		Order:           150,
+		InPicker:        true,
+		OfflineOnly:     true,
+		Name:            "Sengoku",
+		NameRu:          "Сэнгоку",
+		CreatedBy:       "Benjamin Hester",
+		AdaptedBy:       "Oliver Auth",
+		NeutralGarrison: sengoku8.NeutralGarrison,
+		Rules: "Eight clans start in spring 1570 with two units and two supply centres each. " +
+			"Control 25 of the 37 centres to win. Build in any vacant centre you control. " +
+			"Seven neutral armies hold and can receive support. A dislodged neutral army is removed immediately. " +
+			"If nobody wins by the end of 1600, the game ends in a draw.",
+		RulesRu: "Восемь кланов начинают весной 1570 года. У каждого два отряда и два центра снабжения. " +
+			"Для победы нужно занять 25 из 37 центров. Строить можно в любом своём свободном центре. " +
+			"Семь нейтральных армий удерживают позиции и могут получать поддержку. Вытесненная нейтральная армия сразу распускается. " +
+			"Если к концу 1600 года никто не победит, партия закончится ничьей.",
+		Attribution: godipCredit("Sengoku — designed by Benjamin Hester; eight-clan scenario rules documented by Oliver Auth on vDiplomacy.", "sengoku"),
 	},
 	{
 		ID:        "pure",
