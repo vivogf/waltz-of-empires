@@ -1,1 +1,0 @@
-Turn-based strategy. Play solo, with friends, or in an online practice match.

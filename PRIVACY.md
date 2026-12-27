@@ -61,7 +61,7 @@ encrypted packets and routing information to the server. The server can observe
 the room, participants, order of messages, traffic timing and packet sizes.
 It stores the encrypted history. Ordinary rooms and their encrypted chat may remain in
 live storage or an archive until the operator removes them.
-See the [server guide](core/cmd/friends/README.md#private-chat-api).
+See the [server guide](https://github.com/vivogf/waltz-of-empires/blob/17c632dbdbd7c8a004b1898efbf601a3bccfc321/core/cmd/friends/README.md#private-chat-api).
 
 New ordinary rooms in the closed test use a short invitation. It contains only the room code.
 For chat, the app accepts the first key it receives for each player and remembers it.
@@ -84,8 +84,8 @@ binds a pair of keys to one conversation. It does not verify a person's real-wor
 
 The app keeps readable chat text in memory. It protects invitation secrets, stored private keys and unsent
 packets with [Android Keystore](https://developer.android.com/privacy-and-security/keystore)
-on Google Play and Android Friends, DPAPI on [Windows](docs/desktop-windows.md#private-chat) and a local
-Keychain key on [macOS](docs/desktop-macos.md). This covers the packaged applications.
+on Google Play and Android Friends, DPAPI on [Windows](https://github.com/vivogf/waltz-of-empires/blob/17c632dbdbd7c8a004b1898efbf601a3bccfc321/docs/desktop-windows.md#private-chat) and a local
+Keychain key on [macOS](https://github.com/vivogf/waltz-of-empires/blob/17c632dbdbd7c8a004b1898efbf601a3bccfc321/docs/desktop-macos.md). This covers the packaged applications.
 The app stores identifiers of the table-chat messages you have read in separate encrypted
 records on this device. These records restore your unread counts. Read status stays on this device.
 Your partner can copy messages. Someone with control of either device or its keys may

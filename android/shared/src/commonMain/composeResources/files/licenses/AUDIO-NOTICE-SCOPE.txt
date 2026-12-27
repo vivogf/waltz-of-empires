@@ -1,6 +1,0 @@
-Waltz of Empires 0.3.0 — Historical soundtrack notice
-
-AUDIO-NOTICE.txt preserves the earlier soundtrack notice. For this release,
-it applies only to cue_victory.ogg and cue_defeat.ogg. The other eight
-recordings have separate terms. References to source kits and mixes describe
-the earlier release. The public source tree excludes all ten recordings.

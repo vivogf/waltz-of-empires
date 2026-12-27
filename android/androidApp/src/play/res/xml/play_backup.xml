@@ -1,4 +1,0 @@
-<full-backup-content>
-    <include domain="file" path="saves" />
-    <include domain="sharedpref" path="greatpowers.xml" />
-</full-backup-content>
