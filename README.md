@@ -8,7 +8,7 @@
 
 Your fleet sails from the North Sea to Belgium. A rival army marches there from Burgundy. At equal strength, both stay put. Can you persuade a neighbour to support you?
 
-Play **offline against bots**. The upcoming 0.3.0 closed test adds **online play by invitation** and a practice match as England. It includes 13 solo scenarios and 12 online scenarios.
+Play **offline against bots**. The 0.3.0 closed test build adds **online play by invitation** and a practice match as England. All 13 scenarios support solo play. Sengoku is solo only. The other 12 also support online play.
 
 This repository hosts the [source archives](#source-downloads) for the Android game and its online services.
 
@@ -46,13 +46,13 @@ In Civil War you place your first units during the opening builds. The thirteent
 
 В версии 0.1.0 доступны первые три сценария из [галереи](#maps-and-starting-positions). В одиночной игре за соперников играют боты. Интернет для неё не нужен.
 
-В следующей версии 0.3.0 для закрытого теста Google Play будет 13 одиночных сценариев, включая Японию эпохи Сэнгоку. В 12 из них можно будет играть с друзьями по приглашению. Освоить сетевую игру поможет учебная партия за Англию.
+В сборке 0.3.0 для закрытого теста Google Play есть 13 одиночных сценариев, включая Японию эпохи Сэнгоку. Япония доступна только в одиночной игре. В остальных 12 сценариях можно играть с друзьями по приглашению. Освоить сетевую игру поможет учебная партия за Англию.
 
 В этом репозитории можно бесплатно скачать исходники игры и сервера. В каждом архиве есть инструкции по сборке, лицензии и контрольные суммы.
 
 ## Source downloads
 
-[Android 0.1.0](#android-010) · [Android 0.3.0 · coming soon](#android-030) · [Server sources](#server-sources)
+[Android 0.1.0](#android-010) · [Android 0.3.0](#android-030) · [Server sources](#server-sources)
 
 Choose the ZIP for your version below. Each includes build instructions, licences, credits and checksums. No account or payment is required. GitHub’s automatic source archives contain only this page and the privacy policy.
 
@@ -66,11 +66,13 @@ SHA-256 `d27ec75bc51991f40a4ff9535b7221e0ba0e4c12b3bec39013a2144f3d6c288f`
 
 ## Android 0.3.0
 
-Для версии 0.3.0 выдача в Google Play ещё не началась. Ссылка на исходники появится
-здесь до передачи сборки на проверку.
+**[Android 0.3.0 · source ZIP · version code 3](https://github.com/vivogf/waltz-of-empires/releases/download/sources-android-0.3.0-3/waltz-android-0.3.0-3-source.zip)**
 
-This build has not been distributed through Google Play. The source link will be
-listed here before the app goes to Google for review.
+SHA-256 `26c05c55843bd06868433c9088923311e899e5313963e75ae0e68a547e2f9d24`
+
+The ZIP excludes the ten recordings distributed with the game under separate terms. The README inside the ZIP explains how to build without audio or add your own recordings.
+
+В ZIP нет десяти игровых записей с отдельными условиями использования. В README внутри архива описано, как собрать игру без звука или добавить свои записи.
 
 ## Server sources
 
