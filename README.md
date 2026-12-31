@@ -52,7 +52,7 @@ In Civil War you place your first units during the opening builds. The thirteent
 
 ## Source downloads
 
-[Android 0.1.0](#android-010) · [Android 0.3.0](#android-030) · [Server sources](#server-sources)
+[Android 0.1.0](#android-010) · [Android 0.3.0](#android-030) · [Android 0.5.0](#android-050) · [Server sources](#server-sources)
 
 Choose the ZIP for your version below. Each includes build instructions, licences, credits and checksums. No account or payment is required. GitHub’s automatic source archives contain only this page and the privacy policy.
 
@@ -74,6 +74,20 @@ The ZIP excludes the ten recordings distributed with the game under separate ter
 
 В ZIP нет десяти игровых записей с отдельными условиями использования. В README внутри архива описано, как собрать игру без звука или добавить свои записи.
 
+## Android 0.5.0
+
+**[Android 0.5.0 · source ZIP · version code 4](https://github.com/vivogf/waltz-of-empires/releases/download/sources-android-0.5.0-4/waltz-android-0.5.0-4-source.zip)**
+
+SHA-256 `6a245932223a297e757e230d054e6a6627f01044a534b3d4cc7d54b45330f013`
+
+This update brings the rules and lessons together under **How to play**, clarifies room and chat controls, and shows more map detail when you choose a power.
+
+В разделе **Как играть** собраны правила и уроки. Обновлены сетевая комната и чат. При выборе державы лучше видны соседние провинции.
+
+The ZIP explains how to build without the ten audio recordings included in the game under separate terms.
+
+В архиве есть инструкция по сборке без десяти аудиозаписей, которые входят в игру на отдельных условиях.
+
 ## Server sources
 
 Сетевые партии по приглашению и учебная служба Google Play используют общую
@@ -81,6 +95,8 @@ The ZIP excludes the ten recordings distributed with the game under separate ter
 
 The Play invitation and practice services use the same server program.
 Match the release identifier in the Waltz-Source-Version response header.
+
+For operators using 0.3.0-1, restart with your complete service configuration after moderation. The two flags shown in the restart note are only part of that configuration. To let every player host, keep `-hosted -play -hosted-create=any`, omit `-owners-file`, and retain the same storage and proxy settings.
 
 **[Server 0.3.0-1 · Play and Practice · ZIP](https://github.com/vivogf/waltz-of-empires/releases/download/sources-2026-12-27/waltz-server-0.3.0-1-source.zip)**
 

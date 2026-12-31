@@ -1,7 +1,7 @@
 # Privacy policy
 
-Waltz of Empires. Policy for Google Play closed test 0.3.0 and the offline and Friends builds.
-Updated 2026-12-27.
+Waltz of Empires. Policy for Google Play closed test versions 0.3.0 and 0.5.0 and the offline and Friends builds.
+Updated 2026-12-31.
 
 ## Short version
 
@@ -31,10 +31,10 @@ your device. The server lists and opens full rooms only for people who have join
 claim a seat while the invitation remains open.
 Play invitations close when the host starts the game.
 
-The Play server operator can approve an installation's fingerprint to create ordinary invitation rooms.
-The server keeps approved fingerprints in its access list. A fingerprint identifies the installation.
-Send it to the operator privately only if you are
-requesting permission to host. Your game invitation is separate from that permission.
+Any player can create an invitation room on the Play server. You do not need to
+send your installation fingerprint to the operator or request approval to host.
+A fingerprint identifies your installation. The server previously used a list of
+approved fingerprints for hosting. Joining someone else's room still requires an invitation.
 
 On Android you can grant camera access to scan an invitation QR code. The scan runs on your
 device. The app sends the lookup code when you look up the room. It does not upload the camera frames.
